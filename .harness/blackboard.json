@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-11-18T05:48:59Z",
-  "updated_by": "verifier-ui-runner-2",
+  "updated_at": "2026-12-03T22:35:08Z",
+  "updated_by": "verifier-t497b",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
     "write_rule": "NEVER hand-edit this file. All mutations go through `python3 .harness/bin/blackboard.py <command>`, which serializes writes through a guard flock and enforces the cascade gate (a task is claimable only when all depends_on are done).",
@@ -7138,6 +7138,52 @@
       "handoff": null,
       "created_at": "2026-11-18T05:47:02Z",
       "created_by": "main"
+    },
+    "T-496": {
+      "epic": "harness-ui",
+      "title": "Launch confirmation counts rounds in its session ceiling",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-496.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "app.js: maxSessions(r) = sum over tracks of 2 x (track.rounds || defaults.rounds || 2), used by the form.confirm_agents message. test_console_ui.py TestLaunchCeiling evaluates the function with node (4 cases) and checks the confirm call. Evidence: fast_tests.py test_console_ui.py test_console.py -> 36 passed; mutant 'return n + 2' fails test_rounds_multiply_the_ceiling. Semantics source: flow_runner.run_track (producer then verifier per round, up to effective rounds).",
+        "ts": "2026-11-18T07:16:45Z"
+      },
+      "created_at": "2026-11-18T07:16:07Z",
+      "created_by": "main",
+      "completed_at": "2026-11-18T07:21:46Z",
+      "completed_by": "verifier-t496"
+    },
+    "T-497": {
+      "epic": "harness-ui",
+      "title": "test_operator_desk.py must not carry a private-key marker",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-497.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Acceptance: (1) test_operator_desk.py, test_warrant.py, test_dispatch_token.py pass; (2) no tracked file holds the marker in its first 4096 bytes; (3) no board note carries the marker literal; (4) operator_desk.py commit --dry-run passes its leak scan.",
+        "ts": "2026-12-03T22:33:56Z"
+      },
+      "created_at": "2026-12-03T22:12:02Z",
+      "created_by": "main",
+      "completed_at": "2026-12-03T22:35:08Z",
+      "completed_by": "verifier-t497b"
     }
   }
 }

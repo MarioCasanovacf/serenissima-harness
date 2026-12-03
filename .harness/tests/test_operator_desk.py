@@ -26,7 +26,7 @@ import operator_desk as od  # noqa: E402
 HOME_LEAK = "/Us" + "ers/jdoe/project/file.py"
 LINUX_LEAK = "/ho" + "me/jdoe/project"
 TMP_LEAK = "/pri" + "vate/tm" + "p/scratch"
-KEY_LEAK = "-----BEGIN OPENSSH " + "PRIVATE KEY-----"
+KEY_LEAK = "-----BEGIN OPENSSH " + "PRIVATE " + "KEY-----"
 EMOJI_LEAK = "done \U0001F600"
 
 

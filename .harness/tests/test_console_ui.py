@@ -7,6 +7,8 @@ ever written into the DOM as HTML; no emoji and no em dash in what the reader se
 import json
 import pathlib
 import re
+import shutil
+import subprocess
 import unittest
 
 UI = pathlib.Path(__file__).resolve().parents[1] / "ui"
@@ -88,6 +90,30 @@ class TestNoOtherOrigin(unittest.TestCase):
         self.assertNotRegex(js, r"XMLHttpRequest|sendBeacon|new WebSocket")
         html = (UI / "index.html").read_text(encoding="utf-8")
         self.assertIn('content="__CONSOLE_TOKEN__"', html)
+
+
+class TestLaunchCeiling(unittest.TestCase):
+    """The agents confirmation names the most sessions a launch can start (T-496)."""
+
+    def ceiling(self, recipe):
+        js = (UI / "app.js").read_text(encoding="utf-8")
+        start = js.index("function maxSessions(")
+        body = js[start:js.index("\n  }\n", start) + 4]
+        out = subprocess.run(["node", "-e", body + "\nconsole.log(maxSessions(" + json.dumps(recipe) + "));"],
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return int(out.stdout)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_rounds_multiply_the_ceiling(self):
+        self.assertEqual(self.ceiling({"defaults": {"rounds": 2}, "tracks": [{}]}), 4)
+        self.assertEqual(self.ceiling({"defaults": {"rounds": 3}, "tracks": [{}, {"rounds": 1}]}), 8)
+        self.assertEqual(self.ceiling({"tracks": [{}, {}]}), 8)
+        self.assertEqual(self.ceiling({"defaults": {}, "tracks": []}), 0)
+
+    def test_the_confirmation_uses_the_ceiling(self):
+        js = (UI / "app.js").read_text(encoding="utf-8")
+        self.assertIn('t("form.confirm_agents", { n: maxSessions(r) })', js)
 
 
 if __name__ == "__main__":

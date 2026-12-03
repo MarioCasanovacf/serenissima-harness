@@ -705,6 +705,13 @@
       defaults: { model: "sonnet", effort: "high", rounds: 2 }, tracks: [Object.assign({}, BLANK_TRACK)] };
   }
 
+  // Ceiling on the sessions a launch can start: each round runs a producer and a verifier
+  // (flow_runner.run_track), and rounds fall back track, then recipe, then the built-in 2.
+  function maxSessions(r) {
+    var base = (r.defaults && r.defaults.rounds) || 2;
+    return (r.tracks || []).reduce(function (n, tr) { return n + 2 * (tr.rounds || base); }, 0);
+  }
+
   function renderFlowList() {
     fill($("flow-list"), S.flows.length ? S.flows.map(function (f) {
       return el("button", { type: "button", cls: "flow-item", "aria-current": S.flowName === f.name ? "true" : "false", onclick: function () { openFlow(f.name); } }, [
@@ -770,7 +777,7 @@
         el("button", { type: "button", cls: "btn go", text: t("form.launch_agents"), onclick: function () { S.confirm = "launch-agents"; renderFlowForm(); } }),
         el("button", { type: "button", cls: "btn", text: t("form.launch_enqueue"), onclick: function () { S.confirm = "launch-enqueue"; renderFlowForm(); } })
       ]));
-      kids.push(confirmRow("launch-agents", t("form.confirm_agents", { n: (r.tracks || []).length * 2 }), function () { launch("agents"); }));
+      kids.push(confirmRow("launch-agents", t("form.confirm_agents", { n: maxSessions(r) }), function () { launch("agents"); }));
       kids.push(confirmRow("launch-enqueue", t("form.confirm_enqueue"), function () { launch("enqueue"); }));
     }
     fill(form, kids);
