@@ -597,6 +597,28 @@ class TestReadback(Fixture):
         with self.assertRaises(od.Refused):
             fr.readback(self.root, out["id"], "T-901", "approve")
 
+    def test_a_decision_in_the_last_poll_interval_is_not_lost(self):
+        self.write_recipe(recipe(readback=True))
+        run = fr.launch(self.root, "demo", "enqueue")
+
+        def ready(r):
+            r["status"] = "awaiting_readback"
+            r["tracks"][0]["readback"] = {"status": "ready", "round": 1, "text": "t",
+                                          "decision": None}
+        fr.update_run(self.root, run["id"], ready)
+        box = {}
+        with mock.patch.dict(os.environ, {fr.READBACK_POLL_ENV: "30"}), \
+                mock.patch.object(fr, "READBACK_WAIT", 0.4):
+            th = threading.Thread(target=lambda: box.update(
+                d=fr.wait_readback(self.root, run["id"], "T-901", 1)))
+            t0 = time.monotonic()
+            th.start()
+            time.sleep(0.15)
+            fr.readback(self.root, run["id"], "T-901", "approve")
+            th.join(10)
+        self.assertEqual(box["d"]["kind"], "approve")
+        self.assertLess(time.monotonic() - t0, 5)  # it never sleeps past the deadline
+
     def test_readback_must_be_a_bool_and_lang_must_be_known(self):
         self.assertTrue(any("readback" in p for p in
                             fr.validate(self.root, recipe(readback="yes"), "demo")))

@@ -1,6 +1,8 @@
 {
   "app.branch": "Rama",
   "app.title": "Consola del arnés",
+  "asst.confirm_again": "Sí, hazlo",
+  "asst.confirm_launch": "¿Lanzar el flujo {flow}? Con agentes, esto arranca sesiones de Claude con tu suscripción.",
   "asst.dismiss": "Descartar",
   "asst.dismissed": "Descartada.",
   "asst.done": "Hecho.",

@@ -99,7 +99,7 @@ class TestAsk(Fixture):
         argv = self.call_log()[0]["argv"]
         self.assertEqual(argv[argv.index("--permission-mode") + 1], "plan")
         i = argv.index("--disallowedTools")
-        self.assertEqual(argv[i + 1:i + 4], ["Edit", "Write", "NotebookEdit"])
+        self.assertEqual(argv[i + 1:i + 5], ["Edit", "Write", "NotebookEdit", "Bash"])
         self.assertEqual(argv[argv.index("--model") + 1], "sonnet")
         for flag in ("acceptEdits", "--allowedTools", "--dangerously-skip-permissions",
                      "bypassPermissions", "--resume"):
@@ -129,6 +129,23 @@ class TestAsk(Fixture):
         self.assertEqual(out["proposals"], [{"kind": "gate", "run": "demo-20261203T000000Z",
                                              "decision": "approve", "note": "suite green"}])
         self.assertEqual(out["dropped"], 4)
+
+    def test_ids_with_a_trailing_newline_or_an_odd_kind_are_refused(self):
+        for bad in ({"kind": "verdict", "task": "T-123\n", "outcome": "done"},
+                    {"kind": "stop", "run": "r1\n"},
+                    {"kind": "rule", "decision": "D-001", "choice": "yes\nno"},
+                    {"kind": ["gate"], "run": "r1", "decision": "approve"},
+                    {"kind": {"k": 1}}, {"kind": None}, ["stop"]):
+            self.assertIsNone(asst.check_proposal(bad), bad)
+        self.answer.write_text('ok\nPROPOSE {"kind": ["stop"], "run": "r1"}\n')
+        out = asst.ask(self.root, "q", {})
+        self.assertEqual((out["state"], out["proposals"], out["dropped"]), ("ended", [], 1))
+
+    def test_a_session_id_never_looks_like_a_flag(self):
+        for bad in ("--permission-mode", "-abcdefgh", "abcdefgh\n", "short"):
+            with self.assertRaises(od.Refused):
+                asst.ask(self.root, "q", {}, session=bad)
+        self.assertEqual(self.call_log(), [])
 
     def test_proposals_are_capped_and_deduplicated(self):
         line = 'PROPOSE {"kind": "stop", "run": "r%d"}\n'

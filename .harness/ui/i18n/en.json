@@ -1,6 +1,8 @@
 {
   "app.branch": "Branch",
   "app.title": "Harness console",
+  "asst.confirm_again": "Yes, do it",
+  "asst.confirm_launch": "Launch flow {flow}? With agents, this starts Claude sessions on your subscription.",
   "asst.dismiss": "Dismiss",
   "asst.dismissed": "Dismissed.",
   "asst.done": "Done.",

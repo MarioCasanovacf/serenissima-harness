@@ -5,7 +5,8 @@ can read the repository and change nothing answers. Standard library only, Pytho
     assistant.py [--root R] ask "<question>" [--session S] [--lang es|en] [--json]
 
 Each question runs the Claude Code CLI once in print mode, in plan mode (it reads, it
-never writes), with Edit, Write and NotebookEdit also disallowed, as agent `assistant`.
+never writes), with Edit, Write, NotebookEdit and Bash also disallowed, so it reads with
+Read, Grep and Glob only, as agent `assistant`.
 The prompt carries a context packet: what the console shows right now (board, agents,
 runs, readings, gates, decisions, recent events). A follow-up passes the previous
 answer's session id, so the conversation goes on (--resume).
@@ -42,7 +43,7 @@ EFFORT_ENV = "HARNESS_ASSISTANT_EFFORT"
 DEFAULT_MODEL = "sonnet"
 DEFAULT_EFFORT = "medium"
 READ_ONLY_ARGS = ["--permission-mode", "plan", "--disallowedTools", "Edit", "Write",
-                  "NotebookEdit"]
+                  "NotebookEdit", "Bash"]
 TIMEOUT = 240
 MAX_QUESTION = 2000
 MAX_CONTEXT = 24000
@@ -51,13 +52,14 @@ MAX_PROPOSALS = 5
 MAX_NOTE = 500
 WORDS = 90
 LANGUAGES = {"es": "Spanish", "en": "English"}
-SESSION_RE = re.compile(r"^[0-9A-Za-z-]{8,64}$")
+SESSION_RE = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")  # never starts with a dash
 
-TASK = re.compile(r"^T-\d{3,}$")
-DECISION = re.compile(r"^D-\d{3,}$")
-RUN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-FLOW = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-CHOICE = re.compile(r"^.{1,200}$")
+# Every pattern is applied with fullmatch, so a trailing newline never passes.
+TASK = re.compile(r"T-\d{3,}")
+DECISION = re.compile(r"D-\d{3,}")
+RUN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+FLOW = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+CHOICE = re.compile(r"[^\n]{1,200}")
 NOTE = "note"
 
 # kind -> {field: a compiled pattern, a tuple of allowed values, or NOTE (optional text)}
@@ -76,7 +78,7 @@ repository. The operator talks to you and hears your answer read aloud.
 Rules:
 - Answer in {language}, in at most {words} words, in short spoken sentences. No markdown, \
 no lists, no code, no emoji. Write numbers in digits.
-- You may read files and run read-only commands to answer. You never change anything.
+- You may read files to answer. You never change anything and you run no commands.
 - What the console shows right now is in the context below. Trust it over memory, and \
 say so when it does not answer the question.
 - If the operator asks you to do something, do not do it: propose it. After your answer \
@@ -103,9 +105,9 @@ The operator says:
 
 def check_proposal(obj):
     """The proposal with only its known fields, or None when any field fails."""
-    if not isinstance(obj, dict):
+    if not isinstance(obj, dict) or not isinstance(obj.get("kind"), str):
         return None
-    spec = PROPOSAL_KINDS.get(obj.get("kind"))
+    spec = PROPOSAL_KINDS.get(obj["kind"])
     if spec is None:
         return None
     out = {"kind": obj["kind"]}
@@ -122,7 +124,7 @@ def check_proposal(obj):
                 return None
             out[field] = value
         else:
-            if not isinstance(value, str) or not rule.match(value):
+            if not isinstance(value, str) or not rule.fullmatch(value):
                 return None
             out[field] = value
     if out["kind"] == "readback" and out["decision"] == "correct" and not out.get("note"):
@@ -199,7 +201,8 @@ def ask(root, question, context=None, session=None, lang="es"):
         raise od.Refused("the question is longer than {} characters".format(MAX_QUESTION))
     if lang not in LANGUAGES:
         raise od.Refused("lang must be one of: {}".format(", ".join(sorted(LANGUAGES))))
-    if session is not None and (not isinstance(session, str) or not SESSION_RE.match(session)):
+    if session is not None and (not isinstance(session, str)
+                                or not SESSION_RE.fullmatch(session)):
         raise od.Refused("that is not a session id")
     argv = assistant_argv(session)
     if not _busy.acquire(blocking=False):

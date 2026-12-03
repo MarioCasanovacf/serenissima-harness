@@ -765,7 +765,7 @@ def wait_readback(root, run_id, task, n):
     decision dict, None when the run was stopped, or {"kind": "expired"}."""
     poll = float(os.environ.get(READBACK_POLL_ENV) or READBACK_POLL)
     deadline = time.monotonic() + READBACK_WAIT
-    while time.monotonic() < deadline:
+    while True:
         try:
             run = read_run(root, run_id)
         except Refused:
@@ -777,8 +777,10 @@ def wait_readback(root, run_id, task, n):
                 rb = t.get("readback") or {}
                 if rb.get("decision") and rb.get("round") == n:
                     return rb["decision"]
-        time.sleep(poll)
-    return {"kind": "expired"}
+        left = deadline - time.monotonic()
+        if left <= 0:  # the read above came after the deadline: a decision in time is seen
+            return {"kind": "expired"}
+        time.sleep(min(poll, left))
 
 
 def readback_track(root, run_id, recipe, track, lang):

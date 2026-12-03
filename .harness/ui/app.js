@@ -990,6 +990,7 @@
   };
   var PROPOSAL_KEYS = { verdict: "asst.p.verdict", gate: "asst.p.gate", readback: "asst.p.readback", rule: "asst.p.rule", launch: "asst.p.launch", stop: "asst.p.stop" };
   var EXAMPLES = ["asst.ex.now", "asst.ex.mine", "asst.ex.gate"];
+  var TWO_STEP = ["launch", "stop"];
 
   function proposalText(p) {
     var what = {
@@ -1066,9 +1067,16 @@
     if (p.note) kids.push(el("p", { cls: "meta", text: p.note }));
     if (p._state) {
       kids.push(el("p", { cls: "msg " + (p._ok ? "ok" : "bad"), text: p._state }));
-    } else {
+    } else if (TWO_STEP.indexOf(p.kind) >= 0 && !p._armed) {
+      // A launch or a stop asks twice, as their own buttons do.
       kids.push(el("div", { cls: "row" }, [
-        el("button", { type: "button", cls: "btn go", text: t("common.confirm"), onclick: function () {
+        el("button", { type: "button", cls: "btn go", text: t("common.confirm"), onclick: function () { p._armed = true; renderAssistant(); } }),
+        el("button", { type: "button", cls: "btn", text: t("asst.dismiss"), onclick: function () { p._ok = true; p._state = t("asst.dismissed"); renderAssistant(); } })
+      ]));
+    } else {
+      if (p._armed) kids.push(el("p", { cls: "msg bad", text: p.kind === "stop" ? t("op.confirm_stop", { id: p.run }) : t("asst.confirm_launch", { flow: p.flow }) }));
+      kids.push(el("div", { cls: "row" }, [
+        el("button", { type: "button", cls: "btn go", text: t(p._armed ? "asst.confirm_again" : "common.confirm"), onclick: function () {
           var route = PROPOSAL_ROUTES[p.kind] && PROPOSAL_ROUTES[p.kind](p);
           if (!route) return;
           p._state = t("asst.running");
