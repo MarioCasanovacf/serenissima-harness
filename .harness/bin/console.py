@@ -38,6 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E40
 from pathlib import Path  # noqa: E402
 from urllib.parse import parse_qs, unquote, urlparse  # noqa: E402
 
+import assistant as asst  # noqa: E402
 import flow_runner as fr  # noqa: E402
 import operator_desk as od  # noqa: E402
 
@@ -393,6 +394,51 @@ def operator_view(root):
             "pending": {"tracked": len(tracked), "untracked": len(untracked), "stat": stat}}
 
 
+def assistant_context(root):
+    """What the console shows right now, trimmed for the assistant's prompt."""
+    b = board(root)
+    op = operator_view(root)
+    keep = ("id", "title", "status", "claimed_by", "epic", "depends_on")
+    agents = []
+    for a in activity(root)["agents"]:
+        tr = a.get("tests_run") or {}
+        agents.append({"name": a["name"], "task": a.get("task"), "role": a.get("role"),
+                       "last_action": a.get("last_action"),
+                       "tests": {k: tr.get(k) for k in ("ts", "counts", "ok")} if tr else None})
+    gates = [{"run": g["id"], "flow": g.get("flow"),
+              "suite": {k: (g.get("gate") or {}).get("suite", {}).get(k)
+                        for k in ("summary", "failures")},
+              "tracks": [{"task": t.get("task"), "status": t.get("status")}
+                         for t in g.get("tracks") or []]} for g in op["gates"]]
+    return {
+        "now": od.hc.now_iso(),
+        "branch": op.get("branch"),
+        "board_counts": b.get("counts"),
+        "open_tasks": [{k: t.get(k) for k in keep} for t in b["tasks"] if t["status"] != "done"],
+        "in_review": [{"id": t["id"], "title": t.get("title")} for t in op["review"]],
+        "readings_waiting": op["readings"],
+        "gates_waiting": gates,
+        "decisions_open": [{k: d.get(k) for k in ("id", "title", "question", "options",
+                                                   "recommendation")}
+                           for d in op["decisions"] if d.get("status") == "open"],
+        "unsigned_drafts": [s.get("what") for s in op["signatures"]],
+        "uncommitted": {k: op["pending"].get(k) for k in ("tracked", "untracked")},
+        "runs": fr.list_runs(root)[:6],
+        "agents": agents[:20],
+        "recent_events": read_events(root, -1, cap=30)["events"],
+    }
+
+
+def assistant_ask(root, body):
+    session = body.get("session")
+    return asst.ask(root, str(body.get("question") or ""), redact(assistant_context(root)),
+                    session=session if isinstance(session, str) else None,
+                    lang=str(body.get("lang") or "es"))
+
+
+assistant_ask.unlocked = True  # a question takes a minute; writes must not wait on it
+
+
 def signature_card(path):
     """The operator's commands for an unsigned warrant, as text to copy. The console
     runs neither: signing happens on the operator's terminal, with the operator's key."""
@@ -537,6 +583,7 @@ POST_ROUTES = [
                                     else None,
                                     note=str(b.get("note") or ""), via="console")),
     (re.compile(r"^/api/runs/" + ROUTE_ID + r"/stop$"), lambda root, b, r: fr.stop(root, r)),
+    (re.compile(r"^/api/assistant/ask$"), assistant_ask),
     (re.compile(r"^/api/git/commit$"), lambda root, b: git_commit(root, b)),
     (re.compile(r"^/api/git/push$"), lambda root, b: git_push(root, b)),
 ]
@@ -780,8 +827,11 @@ class Handler(BaseHTTPRequestHandler):
             m = rx.match(path)
             if m:
                 try:
-                    with self.server.write_lock:
+                    if getattr(fn, "unlocked", False):
                         out = fn(self.server.root, body, *m.groups())
+                    else:
+                        with self.server.write_lock:
+                            out = fn(self.server.root, body, *m.groups())
                     return self._json(200, {"ok": True, "result": out})
                 except od.Refused as e:
                     return self._error(409, str(e), "refused")

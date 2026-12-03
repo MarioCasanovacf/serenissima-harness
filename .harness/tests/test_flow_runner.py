@@ -550,6 +550,53 @@ class TestReadback(Fixture):
         self.assertTrue(run["tracks"][0]["status"].startswith("failed"))
         self.assertEqual(len(self.call_log()), 1)
 
+    def test_a_failed_track_takes_its_reading_off_the_operators_desk(self):
+        self.write_recipe(recipe(readback=True))
+        run = fr.launch(self.root, "demo", "enqueue")
+        track2 = dict(run["tracks"][0], task="T-903", verify_task="T-904")
+
+        def two_ready(r):
+            r["status"] = "awaiting_readback"
+            r["tracks"].append(track2)
+            for t in r["tracks"]:
+                t["readback"] = {"status": "ready", "round": 1, "text": "t", "decision": None}
+        fr.update_run(self.root, run["id"], two_ready)
+        fr._set_track(self.root, run["id"], "T-901", "failed: nobody decided the reading")
+        out = fr.read_run(self.root, run["id"])
+        self.assertEqual(out["tracks"][0]["readback"]["status"], "failed")
+        self.assertEqual(out["status"], "awaiting_readback")  # T-903 still waits
+        with self.assertRaises(od.Refused):
+            fr.readback(self.root, run["id"], "T-901", "approve")
+        fr.readback(self.root, run["id"], "T-903", "approve")
+        self.assertEqual(fr.read_run(self.root, run["id"])["status"], "running")
+
+    def test_an_undecided_reading_expires_while_another_track_works(self):
+        r = recipe(readback=True)
+        r["tracks"].append({"task": "T-903", "verify_task": "T-904", "producer": "worker-b",
+                            "verifier": "verifier-b", "title": "build the other thing",
+                            "brief": "Build the other thing."})
+        self.write_recipe(r)
+        self.set_plan({"worker-a": [["read", ""]], "worker-b": [["read", ""], ["produce", "T-903"]],
+                       "verifier-b": [["approve", "T-903"]]})
+        box = {}
+        with mock.patch.object(fr, "READBACK_WAIT", 1.5):
+            th = threading.Thread(target=lambda: box.update(
+                run=fr.launch(self.root, "demo", "agents", foreground=True)))
+            th.start()
+            self.addCleanup(th.join, 30)
+            run = self.wait_for(lambda x: all((t["readback"] or {}).get("status") == "ready"
+                                              for t in x["tracks"]), "both readings")
+            fr.readback(self.root, run["id"], "T-903", "approve")
+            th.join(30)
+        out = box["run"]
+        first = out["tracks"][0]
+        self.assertEqual(first["readback"]["status"], "failed")
+        self.assertTrue(first["status"].startswith("failed"), first["status"])
+        self.assertEqual(out["tracks"][1]["status"], "done")
+        self.assertEqual(out["status"], "awaiting_operator")
+        with self.assertRaises(od.Refused):
+            fr.readback(self.root, out["id"], "T-901", "approve")
+
     def test_readback_must_be_a_bool_and_lang_must_be_known(self):
         self.assertTrue(any("readback" in p for p in
                             fr.validate(self.root, recipe(readback="yes"), "demo")))

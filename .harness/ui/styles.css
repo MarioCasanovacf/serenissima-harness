@@ -219,3 +219,15 @@ details[open] summary { margin-bottom: 6px; }
 .reading { white-space: pre-wrap; background: var(--paper-2); border-left: 3px solid var(--forest); padding: 8px 12px; max-width: 72ch; line-height: 1.5; }
 .reading.quiet { border-left-color: var(--rule); color: var(--grey); }
 pre.failures { background: var(--oxblood-soft); color: var(--ink); padding: 6px 8px; font-size: 12.5px; max-height: 12em; overflow: auto; }
+
+/* assistant */
+.asst-controls { margin-bottom: 12px; }
+.asst-log { display: flex; flex-direction: column; gap: 10px; max-width: 880px; margin-bottom: 14px; }
+.asst-q { align-self: flex-end; max-width: 72ch; background: var(--card); border-right: 3px solid var(--ochre); padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.asst-a { display: flex; flex-direction: column; gap: 8px; }
+.asst-a .row .meta { color: var(--grey); font-size: 12.5px; }
+.card.proposal { max-width: 640px; border-top-color: var(--forest); }
+.asst-ask { max-width: 880px; display: flex; flex-direction: column; gap: 8px; }
+.asst-ask .meta { color: var(--grey); font-size: 12.5px; }
+input[type="checkbox"] { accent-color: var(--forest); }
+label.check { display: inline-flex; align-items: center; gap: 6px; }

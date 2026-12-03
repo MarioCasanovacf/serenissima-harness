@@ -25,6 +25,7 @@
     <button type="button" role="tab" class="tab" data-tab="operator" data-i18n="tab.operator">Operador</button>
     <button type="button" role="tab" class="tab" data-tab="society" data-i18n="tab.society">Sociedad</button>
     <button type="button" role="tab" class="tab" data-tab="flows" data-i18n="tab.flows">Flujos</button>
+    <button type="button" role="tab" class="tab" data-tab="assistant" data-i18n="tab.assistant">Asistente</button>
   </nav>
 </header>
 
@@ -112,6 +113,26 @@
     <h2 data-i18n="flows.runs">Historial de corridas</h2>
     <div id="run-list" class="run-list"></div>
     <div id="run-detail"></div>
+  </section>
+
+  <section class="panel" id="panel-assistant" data-panel="assistant" hidden>
+    <h2 data-i18n="asst.title">Pregúntale al arnés</h2>
+    <p class="hint" data-i18n="asst.hint">Responde una sesión de Claude que lee el repositorio y no cambia nada. Si le pides un acto, te lo propone; nada pasa hasta que presionas Confirmar.</p>
+    <div class="row asst-controls">
+      <label class="check"><input type="checkbox" id="asst-speak"><span data-i18n="asst.speak">Leer las respuestas en voz alta</span></label>
+      <label class="check"><input type="checkbox" id="asst-narrate"><span data-i18n="asst.narrate">Avisarme en voz alta lo importante</span></label>
+      <button type="button" class="btn small" id="asst-hush" data-i18n="asst.hush">Callar</button>
+      <button type="button" class="btn small" id="asst-new" data-i18n="asst.new">Conversación nueva</button>
+    </div>
+    <div id="asst-log" class="asst-log"></div>
+    <div class="asst-ask">
+      <textarea id="asst-q" rows="3" data-i18n-placeholder="asst.placeholder"></textarea>
+      <div class="row">
+        <button type="button" class="btn go" id="asst-send" data-i18n="asst.send">Preguntar</button>
+        <span class="meta" data-i18n="asst.keys">Cmd o Ctrl + Enter también pregunta.</span>
+      </div>
+    </div>
+    <div id="msg-asst" class="msg" role="status"></div>
   </section>
 </main>
 

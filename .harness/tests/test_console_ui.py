@@ -12,7 +12,7 @@ import subprocess
 import unittest
 
 UI = pathlib.Path(__file__).resolve().parents[1] / "ui"
-KEY_PREFIX = r"(?:app|tab|live|op|soc|flows|ev|st|board|git|time|tip|form|chart|common)"
+KEY_PREFIX = r"(?:app|tab|live|op|soc|flows|ev|st|board|git|time|tip|form|chart|common|asst)"
 
 
 def used_keys():

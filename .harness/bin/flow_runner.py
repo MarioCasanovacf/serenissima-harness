@@ -841,6 +841,11 @@ def _set_track(root, run_id, task, status):
         for t in run["tracks"]:
             if t["task"] == task:
                 t["status"] = status
+                rb = t.get("readback")
+                if rb and rb.get("status") in ("running", "ready") and status != "reading":
+                    # a reading nobody can decide any more
+                    rb["status"] = "stopped" if status == "stopped" else "failed"
+        _refresh_status(run)
     update_run(root, run_id, fn)
 
 

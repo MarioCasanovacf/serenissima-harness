@@ -10,7 +10,8 @@
     lang: "es", dict: { es: {}, en: {} }, tab: "live", epic: null,
     board: null, activity: null, operator: null, society: null, flows: [], runs: [],
     events: [], waves: null, flow: null, flowName: null, runId: null, run: null,
-    confirm: null, gitPreview: { commit: null, push: null }
+    confirm: null, gitPreview: { commit: null, push: null },
+    asst: { session: null, log: [], busy: false }
   };
 
   // ------------------------------------------------------------ helpers
@@ -126,7 +127,8 @@
     goal_reached: "ev.goal_reached", claim_expired: "ev.claim_expired",
     session_holder_registered: "ev.session_holder_registered",
     session_holder_unregistered: "ev.session_holder_unregistered", notes_redacted: "ev.notes_redacted",
-    flow_readback_ready: "ev.flow_readback_ready", readback_decided: "ev.readback_decided"
+    flow_readback_ready: "ev.flow_readback_ready", readback_decided: "ev.readback_decided",
+    assistant_answered: "ev.assistant_answered"
   };
   var ROLE_KEYS = { producer: "flows.role.producer", verifier: "flows.role.verifier", readback: "flows.role.readback" };
   function role(r) { return ROLE_KEYS[r] ? t(ROLE_KEYS[r]) : (r || ""); }
@@ -975,12 +977,148 @@
 
   function renderFlows() { renderFlowList(); renderFlowForm(); renderRuns(); renderRun(); }
 
+  // ------------------------------------------------------------ assistant tab
+
+  // What a confirmed proposal calls: the same route the button for that act uses.
+  var PROPOSAL_ROUTES = {
+    verdict: function (p) { return ["/api/tasks/" + encodeURIComponent(p.task) + "/verdict", { outcome: p.outcome, note: p.note || "" }]; },
+    gate: function (p) { return ["/api/runs/" + encodeURIComponent(p.run) + "/gate", { decision: p.decision, note: p.note || "" }]; },
+    readback: function (p) { return ["/api/runs/" + encodeURIComponent(p.run) + "/readback", { task: p.task, decision: p.decision, note: p.note || "" }]; },
+    rule: function (p) { return ["/api/decisions/" + encodeURIComponent(p.decision) + "/rule", { choice: p.choice, note: p.note || "" }]; },
+    launch: function (p) { return ["/api/flows/" + encodeURIComponent(p.flow) + "/launch", { mode: p.mode, lang: S.lang }]; },
+    stop: function (p) { return ["/api/runs/" + encodeURIComponent(p.run) + "/stop", {}]; }
+  };
+  var PROPOSAL_KEYS = { verdict: "asst.p.verdict", gate: "asst.p.gate", readback: "asst.p.readback", rule: "asst.p.rule", launch: "asst.p.launch", stop: "asst.p.stop" };
+  var EXAMPLES = ["asst.ex.now", "asst.ex.mine", "asst.ex.gate"];
+
+  function proposalText(p) {
+    var what = {
+      verdict: p.outcome === "done" ? t("op.approve") : t("op.send_back"),
+      gate: p.decision === "approve" ? t("op.gate_approve") : t("op.gate_reject"),
+      readback: p.decision === "approve" ? t("op.reading_yes") : t("op.reading_fix"),
+      launch: p.mode === "agents" ? t("form.launch_agents") : t("form.launch_enqueue")
+    }[p.kind] || "";
+    return t(PROPOSAL_KEYS[p.kind] || "", Object.assign({ what: what }, p));
+  }
+
+  function pref(key, fallback) {
+    try { var v = localStorage.getItem("harness-console-" + key); return v == null ? fallback : v === "1"; } catch (e) { return fallback; }
+  }
+  function setPref(key, on) { try { localStorage.setItem("harness-console-" + key, on ? "1" : "0"); } catch (e) { /* storage may be off */ } }
+
+  function voiceFor(lang) {
+    if (!window.speechSynthesis) return null;
+    var voices = window.speechSynthesis.getVoices() || [];
+    var want = lang === "en" ? ["en-US", "en"] : ["es-MX", "es-US", "es"];
+    for (var i = 0; i < want.length; i++) {
+      for (var j = 0; j < voices.length; j++) if ((voices[j].lang || "").indexOf(want[i]) === 0) return voices[j];
+    }
+    return null;
+  }
+
+  function speak(text) {
+    if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    var u = new window.SpeechSynthesisUtterance(text);
+    u.lang = S.lang === "en" ? "en-US" : "es-MX";
+    var v = voiceFor(S.lang);
+    if (v) u.voice = v;
+    window.speechSynthesis.speak(u);
+  }
+  function hush() { if (window.speechSynthesis) window.speechSynthesis.cancel(); }
+
+  // Spoken notices for the events the operator acts on. Read from the live stream, so
+  // they cost no Claude session.
+  function narrate(events) {
+    if (!$("asst-narrate") || !$("asst-narrate").checked) return;
+    (events || []).forEach(function (e) {
+      var line = null;
+      if (e.event === "flow_readback_ready") line = t("asst.say.reading", { task: e.task || "" });
+      else if (e.event === "flow_gate_ready") line = t("asst.say.gate", { run: e.run || "" });
+      else if (e.event === "flow_run_ended" && e.status !== "awaiting_operator") line = t("asst.say.run_ended", { status: status(e.status) });
+      else if (e.event === "task_handoff" && e.to_role === "verifier") line = t("asst.say.review", { task: e.task || "" });
+      else if (e.event === "task_updated" && e.status === "done") line = t("asst.say.done", { task: e.task || "" });
+      else if (e.event === "claim_expired") line = t("asst.say.expired", { task: e.task || "" });
+      if (line) speak(line);
+    });
+  }
+
+  function askAssistant(question) {
+    var q = (question || "").trim();
+    if (!q || S.asst.busy) return;
+    var entry = { q: q, a: null, err: null };
+    S.asst.log.push(entry);
+    S.asst.busy = true;
+    $("asst-q").value = "";
+    renderAssistant();
+    send("POST", "/api/assistant/ask", { question: q, session: S.asst.session, lang: S.lang }).then(function (r) {
+      entry.a = r;
+      if (r.session) S.asst.session = r.session;
+      if (r.state === "ended") { if ($("asst-speak").checked) speak(r.text); }
+      else entry.err = t("asst.failed", { state: status(r.state) });
+    }).catch(function (e) { entry.err = reason(e); }).then(function () {
+      S.asst.busy = false;
+      renderAssistant();
+    });
+  }
+
+  function proposalCard(p) {
+    var kids = [el("div", { cls: "meta", text: t("asst.proposes") }), el("h3", { text: proposalText(p) })];
+    if (p.note) kids.push(el("p", { cls: "meta", text: p.note }));
+    if (p._state) {
+      kids.push(el("p", { cls: "msg " + (p._ok ? "ok" : "bad"), text: p._state }));
+    } else {
+      kids.push(el("div", { cls: "row" }, [
+        el("button", { type: "button", cls: "btn go", text: t("common.confirm"), onclick: function () {
+          var route = PROPOSAL_ROUTES[p.kind] && PROPOSAL_ROUTES[p.kind](p);
+          if (!route) return;
+          p._state = t("asst.running");
+          renderAssistant();
+          send("POST", route[0], route[1]).then(function () { p._ok = true; p._state = t("asst.done"); loadOperator(); loadRuns(); loadBoard(); })
+            .catch(function (e) { p._ok = false; p._state = reason(e); }).then(renderAssistant);
+        } }),
+        el("button", { type: "button", cls: "btn", text: t("asst.dismiss"), onclick: function () { p._ok = true; p._state = t("asst.dismissed"); renderAssistant(); } })
+      ]));
+    }
+    return el("div", { cls: "card proposal" }, kids);
+  }
+
+  function renderAssistant() {
+    var log = S.asst.log;
+    var nodes = [];
+    if (!log.length) {
+      nodes.push(el("p", { cls: "empty", text: t("asst.empty") }));
+      nodes.push(el("div", { cls: "row" }, EXAMPLES.map(function (k) {
+        return el("button", { type: "button", cls: "btn small", text: t(k), onclick: function () { askAssistant(t(k)); } });
+      })));
+    }
+    log.forEach(function (entry) {
+      nodes.push(el("div", { cls: "asst-q" }, [entry.q]));
+      if (entry.a && entry.a.state === "ended") {
+        nodes.push(el("div", { cls: "asst-a" }, [
+          el("div", { cls: "reading", text: entry.a.text || t("asst.no_text") }),
+          el("div", { cls: "row" }, [
+            el("span", { cls: "meta", text: t("asst.took", { s: entry.a.seconds }) }),
+            el("button", { type: "button", cls: "btn small", text: t("asst.say_again"), onclick: function () { hush(); speak(entry.a.text); } })
+          ])
+        ].concat((entry.a.proposals || []).map(proposalCard))
+          .concat(entry.a.dropped ? [el("p", { cls: "meta", text: t("asst.dropped", { n: entry.a.dropped }) })] : [])));
+      } else if (entry.err) {
+        nodes.push(el("p", { cls: "msg bad", text: entry.err }));
+      } else {
+        nodes.push(el("p", { cls: "meta", text: t("asst.thinking") }));
+      }
+    });
+    fill($("asst-log"), nodes);
+    $("asst-send").disabled = S.asst.busy;
+  }
+
   function renderAll() {
     renderLive();
     renderOperator();
     if (S.society) renderSociety();
     renderFlowList(); renderRuns(); renderRun();
     if (S.flow) { readForm(); renderFlowForm(); }
+    renderAssistant();
   }
 
   // ------------------------------------------------------------ loading and live updates
@@ -1008,6 +1146,7 @@
       var data = JSON.parse(m.data);
       S.events = S.events.concat(data.events || []).slice(-300);
       renderFeed();
+      narrate(data.events);
       soon("activity", loadActivity);
     });
     es.addEventListener("changed", function (m) {
@@ -1033,6 +1172,14 @@
     $("flow-new").addEventListener("click", function () {
       S.flowName = null; S.flow = blankRecipe(); $("flow-title").textContent = t("flows.new"); flowMsg("", true); renderFlowList(); renderFlowForm();
     });
+    $("asst-speak").checked = pref("speak", true);
+    $("asst-narrate").checked = pref("narrate", true);
+    $("asst-speak").addEventListener("change", function (e) { setPref("speak", e.target.checked); if (!e.target.checked) hush(); });
+    $("asst-narrate").addEventListener("change", function (e) { setPref("narrate", e.target.checked); });
+    $("asst-hush").addEventListener("click", hush);
+    $("asst-new").addEventListener("click", function () { hush(); S.asst = { session: null, log: [], busy: false }; renderAssistant(); });
+    $("asst-send").addEventListener("click", function () { askAssistant($("asst-q").value); });
+    $("asst-q").addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); askAssistant($("asst-q").value); } });
     var lang = "es", tab = "live";
     try { lang = localStorage.getItem("harness-console-lang") || "es"; tab = localStorage.getItem("harness-console-tab") || "live"; } catch (e) { /* storage may be off */ }
     var q = /[?&]tab=(\w+)/.exec(location.search), l = /[?&]lang=(\w+)/.exec(location.search);
@@ -1043,7 +1190,8 @@
       S.dict.es = d[0]; S.dict.en = d[1];
     }).catch(noop).then(function () {
       applyLang();
-      setTab(["live", "operator", "society", "flows"].indexOf(tab) >= 0 ? tab : "live");
+      setTab(["live", "operator", "society", "flows", "assistant"].indexOf(tab) >= 0 ? tab : "live");
+      renderAssistant();
       Promise.all([loadBoard(), loadActivity(), loadOperator(), loadRuns(), loadFlows(), loadWaves(), loadEvents()]).then(function () {
         if (S.flows.length && !S.flow) openFlow(S.flows[0].name);
       });
