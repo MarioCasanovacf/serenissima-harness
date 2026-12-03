@@ -50,6 +50,7 @@ MAX_CONTEXT = 24000
 MAX_ANSWER = 4000
 MAX_PROPOSALS = 5
 MAX_NOTE = 500
+MAX_PROPOSAL_LINE = 2000
 WORDS = 90
 LANGUAGES = {"es": "Spanish", "en": "English"}
 SESSION_RE = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")  # never starts with a dash
@@ -139,8 +140,9 @@ def split_answer(text):
         s = line.strip().strip("`").strip()
         if s.startswith("PROPOSE"):
             try:
-                p = check_proposal(json.loads(s[len("PROPOSE"):].strip()))
-            except ValueError:
+                p = check_proposal(json.loads(s[len("PROPOSE"):].strip())) \
+                    if len(s) <= MAX_PROPOSAL_LINE else None
+            except (ValueError, RecursionError):
                 p = None
             if p is not None and len(proposals) < MAX_PROPOSALS and p not in proposals:
                 proposals.append(p)

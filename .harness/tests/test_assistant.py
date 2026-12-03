@@ -141,6 +141,12 @@ class TestAsk(Fixture):
         out = asst.ask(self.root, "q", {})
         self.assertEqual((out["state"], out["proposals"], out["dropped"]), ("ended", [], 1))
 
+    def test_a_monstrous_proposal_line_is_dropped_and_the_answer_kept(self):
+        nested = "PROPOSE " + "[" * 5000 + "]" * 5000
+        long_one = 'PROPOSE {"kind": "stop", "run": "r1", "pad": "' + "x" * 3000 + '"}'
+        text, proposals, dropped = asst.split_answer("hola\n" + nested + "\n" + long_one)
+        self.assertEqual((text, proposals, dropped), ("hola", [], 2))
+
     def test_a_session_id_never_looks_like_a_flag(self):
         for bad in ("--permission-mode", "-abcdefgh", "abcdefgh\n", "short"):
             with self.assertRaises(od.Refused):
