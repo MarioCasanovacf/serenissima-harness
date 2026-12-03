@@ -212,6 +212,11 @@ def actor(e):
     return e.get("agent")
 
 
+# Every field the page's describe() reads, so a last action renders as fully as the feed does.
+LAST_ACTION_KEYS = ("ts", "event", "task", "path", "status", "to_role", "id", "state", "role",
+                    "run", "flow", "decision", "choice", "outcome", "file_count", "counts")
+
+
 def activity(root):
     """One entry per agent name for the tooltips: what that agent is doing right now."""
     agents = {}
@@ -260,9 +265,7 @@ def activity(root):
         if e.get("event") == "tests_run":
             a["tests_run"] = {k: e.get(k) for k in ("ts", "file_count", "counts", "seconds",
                                                     "ok", "changed")}
-        a["last_action"] = {k: e.get(k) for k in ("ts", "event", "task", "path", "status",
-                                                  "to_role", "id", "state", "role")
-                            if e.get(k) is not None}
+        a["last_action"] = {k: e.get(k) for k in LAST_ACTION_KEYS if e.get(k) is not None}
         if "events" not in a["source"]:
             a["source"].append("events")
     out = sorted(agents.values(), key=lambda a: (a["task"] is None, a["name"] or ""))
@@ -362,6 +365,18 @@ def operator_view(root):
         full = _read_json(fr.runs_dir(root) / g["id"] / "run.json") or {}
         g["gate"] = full.get("gate")
         g["tracks"] = full.get("tracks")
+    readings = []
+    for r in fr.list_runs(root):
+        if r.get("status") != "awaiting_readback":
+            continue
+        full = _read_json(fr.runs_dir(root) / r["id"] / "run.json") or {}
+        for t in full.get("tracks") or []:
+            rb = t.get("readback") or {}
+            if rb.get("status") == "ready":
+                readings.append({"run": r["id"], "flow": full.get("flow"), "task": t["task"],
+                                 "producer": t.get("producer"), "round": rb.get("round"),
+                                 "brief": rb.get("brief"), "text": rb.get("text"),
+                                 "seconds": rb.get("seconds")})
     signatures = []
     wd = _harness(root) / "warrants"
     for p in sorted(wd.glob("W-*.json")) if wd.is_dir() else []:
@@ -374,7 +389,7 @@ def operator_view(root):
     except Exception as e:  # not a git checkout, or git missing
         tracked, untracked, stat, branch = [], [], "git: {}".format(type(e).__name__), None
     return {"decisions": cards, "decision_problems": problems, "review": review,
-            "gates": gates, "signatures": signatures, "branch": branch,
+            "gates": gates, "readings": readings, "signatures": signatures, "branch": branch,
             "pending": {"tracked": len(tracked), "untracked": len(untracked), "stat": stat}}
 
 
@@ -511,10 +526,16 @@ POST_ROUTES = [
     (re.compile(r"^/api/flows/([a-z0-9][a-z0-9-]{0,63})/validate$"),
      lambda root, b, n: {"problems": fr.validate(root, b.get("recipe"), n)}),
     (re.compile(r"^/api/flows/([a-z0-9][a-z0-9-]{0,63})/launch$"),
-     lambda root, b, n: fr.launch(root, n, str(b.get("mode")), by=od.OPERATOR)),
+     lambda root, b, n: fr.launch(root, n, str(b.get("mode")), by=od.OPERATOR,
+                                  lang=str(b.get("lang") or "en"))),
     (re.compile(r"^/api/runs/" + ROUTE_ID + r"/gate$"),
      lambda root, b, r: fr.gate(root, r, str(b.get("decision")), str(b.get("note") or ""),
                                 via="console")),
+    (re.compile(r"^/api/runs/" + ROUTE_ID + r"/readback$"),
+     lambda root, b, r: fr.readback(root, r, str(b.get("task")), str(b.get("decision")),
+                                    brief=b.get("brief") if isinstance(b.get("brief"), str)
+                                    else None,
+                                    note=str(b.get("note") or ""), via="console")),
     (re.compile(r"^/api/runs/" + ROUTE_ID + r"/stop$"), lambda root, b, r: fr.stop(root, r)),
     (re.compile(r"^/api/git/commit$"), lambda root, b: git_commit(root, b)),
     (re.compile(r"^/api/git/push$"), lambda root, b: git_push(root, b)),

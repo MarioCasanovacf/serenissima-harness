@@ -3,6 +3,7 @@
   "description": "One track: fast_tests.py --changed follows imports through shared modules.",
   "tests": "changed",
   "gate": true,
+  "readback": true,
   "defaults": {
     "model": "sonnet",
     "effort": "high",

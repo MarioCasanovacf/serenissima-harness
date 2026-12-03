@@ -111,9 +111,16 @@ class TestLaunchCeiling(unittest.TestCase):
         self.assertEqual(self.ceiling({"tracks": [{}, {}]}), 8)
         self.assertEqual(self.ceiling({"defaults": {}, "tracks": []}), 0)
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_a_reading_adds_one_session_per_track(self):
+        self.assertEqual(self.ceiling({"readback": True, "defaults": {"rounds": 2}, "tracks": [{}]}), 5)
+        self.assertEqual(self.ceiling({"readback": True, "tracks": [{}, {"rounds": 1}]}), 8)
+        self.assertEqual(self.ceiling({"readback": False, "tracks": [{}]}), 4)
+
     def test_the_confirmation_uses_the_ceiling(self):
         js = (UI / "app.js").read_text(encoding="utf-8")
-        self.assertIn('t("form.confirm_agents", { n: maxSessions(r) })', js)
+        self.assertIn('t(r.readback ? "form.confirm_agents_readback" : "form.confirm_agents", '
+                      '{ n: maxSessions(r) })', js)
 
 
 if __name__ == "__main__":

@@ -80,10 +80,10 @@
     var d = parseTs(ts);
     if (!d) return "";
     var s = Math.max(0, (Date.now() - d.getTime()) / 1000);
-    if (s < 60) return t("time.seconds", { n: Math.round(s) });
-    if (s < 3600) return t("time.minutes", { n: Math.round(s / 60) });
-    if (s < 86400) return t("time.hours", { n: (s / 3600).toFixed(1) });
-    return t("time.days", { n: Math.round(s / 86400) });
+    if (s < 60) return t("time.ago_s", { n: Math.round(s) });
+    if (s < 3600) return t("time.ago_min", { n: Math.round(s / 60) });
+    if (s < 86400) return t("time.ago_h", { n: (s / 3600).toFixed(1) });
+    return t("time.ago_d", { n: Math.round(s / 86400) });
   }
 
   function clock(ts) {
@@ -100,7 +100,8 @@
   var STATUS_KEYS = {
     open: "st.open", claimed: "st.claimed", in_progress: "st.in_progress", review: "st.review",
     blocked: "st.blocked", done: "st.done", failed: "st.failed", running: "st.running",
-    awaiting_operator: "st.awaiting_operator", approved: "st.approved", rejected: "st.rejected",
+    awaiting_operator: "st.awaiting_operator", awaiting_readback: "st.awaiting_readback",
+    reading: "st.reading", corrected: "st.corrected", approved: "st.approved", rejected: "st.rejected",
     finished: "st.finished", stopped: "st.stopped", enqueued: "st.enqueued", pending: "st.pending",
     ended: "st.ended", error: "st.error", timeout: "st.timeout", none: "st.none", ruled: "st.ruled"
   };
@@ -108,7 +109,7 @@
   function statusClass(s) {
     if (["done", "approved", "finished", "ended", "ruled"].indexOf(s) >= 0) return "badge ok";
     if (["failed", "rejected", "error", "timeout", "blocked", "stopped"].indexOf(s) >= 0) return "badge bad";
-    if (["review", "running", "in_progress", "claimed", "awaiting_operator", "pending"].indexOf(s) >= 0) return "badge warn";
+    if (["review", "running", "in_progress", "claimed", "awaiting_operator", "awaiting_readback", "reading", "pending"].indexOf(s) >= 0) return "badge warn";
     return "badge";
   }
 
@@ -124,8 +125,11 @@
     operator_push: "ev.operator_push", goal_mode_start: "ev.goal_mode_start",
     goal_reached: "ev.goal_reached", claim_expired: "ev.claim_expired",
     session_holder_registered: "ev.session_holder_registered",
-    session_holder_unregistered: "ev.session_holder_unregistered"
+    session_holder_unregistered: "ev.session_holder_unregistered", notes_redacted: "ev.notes_redacted",
+    flow_readback_ready: "ev.flow_readback_ready", readback_decided: "ev.readback_decided"
   };
+  var ROLE_KEYS = { producer: "flows.role.producer", verifier: "flows.role.verifier", readback: "flows.role.readback" };
+  function role(r) { return ROLE_KEYS[r] ? t(ROLE_KEYS[r]) : (r || ""); }
 
   function describe(e) {
     if (!e) return "";
@@ -136,7 +140,7 @@
       outcome: e.outcome || "", flow: e.flow || "", n: e.file_count || 0,
       result: e.counts ? Object.keys(e.counts).map(function (k) { return e.counts[k] + " " + k; }).join(", ") : ""
     };
-    return key ? t(key, vars) : e.event;
+    return key ? t(key, vars) : String(e.event || "").replace(/_/g, " ");
   }
 
   function actor(e) { return e.holder || e.from_agent || e.step_agent || e.agent || ""; }
@@ -246,6 +250,7 @@
     document.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.getAttribute("data-panel") !== tab; });
     try { localStorage.setItem("harness-console-tab", tab); } catch (e) { /* storage may be off */ }
     if (tab === "society" && !S.society) loadSociety();
+    if (tab === "live") renderChart();  // a chart drawn while hidden had no width to fit
   }
 
   function setLive(state) {
@@ -263,6 +268,7 @@
     var active = ((S.activity && S.activity.agents) || []).filter(function (a) { return a.task; }).length;
     var running = S.runs.filter(function (r) { return r.status === "running"; }).length;
     var waiting = ((S.operator && S.operator.review) || []).length + ((S.operator && S.operator.gates) || []).length +
+      ((S.operator && S.operator.readings) || []).length +
       (((S.operator && S.operator.decisions) || []).filter(function (d) { return d.status === "open"; }).length);
     function stat(n, label) { return el("div", { cls: "stat" }, [el("span", { cls: "n", text: String(n) }), el("span", { cls: "l", text: label })]); }
     fill($("strip"), [
@@ -296,7 +302,7 @@
   }
 
   function renderLiveRuns() {
-    var live = S.runs.filter(function (r) { return r.status === "running" || r.status === "awaiting_operator"; });
+    var live = S.runs.filter(function (r) { return ["running", "awaiting_readback", "awaiting_operator"].indexOf(r.status) >= 0; });
     if (!live.length) return fill($("live-runs"), [el("p", { cls: "empty", text: t("live.no_runs") })]);
     fill($("live-runs"), live.map(function (r) {
       var m = minutesBetween(r.started, r.ended);
@@ -314,7 +320,8 @@
     var target = w.target_minutes || 10;
     if (!rows.length) return fill($("chart"), [el("p", { cls: "empty", text: t("live.no_waves") })]);
     var max = Math.max(40, Math.ceil(Math.max.apply(null, rows.map(function (r) { return r.minutes || 0; })) / 10) * 10);
-    var W = 560, labelW = 0, rowH = 34, top = 8, H = top + rows.length * rowH + 30;
+    var box = $("chart"), W = Math.max(300, Math.min(760, Math.round((box && box.clientWidth) || 560)));
+    var rowH = 34, top = 8, H = top + rows.length * rowH + 30;
     var x0 = 0, x1 = W - 44;
     function X(v) { return x0 + (v / max) * (x1 - x0); }
     var g = [];
@@ -331,9 +338,10 @@
       g.push(svg("text", { x: X(0), y: y + 11, text: label }));
       g.push(bar);
       g.push(svg("text", { x: X(r.minutes) + 6, y: y + 25, "class": "val", text: String(r.minutes) }));
+      // the target crosses the bar band only, never the row label above it
+      g.push(svg("line", { x1: X(target), x2: X(target), y1: y + 13, y2: y + 29, "class": "target" }));
     });
-    g.push(svg("line", { x1: X(target), x2: X(target), y1: top, y2: H - 24, "class": "target" }));
-    var s = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": t("live.chart") }, g);
+    var s = svg("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "img", "aria-label": t("live.chart") }, g);
     var legend = el("div", { cls: "legend" }, [
       el("span", {}, [el("span", { cls: "sw sw-measured" }), t("chart.measured")]),
       el("span", {}, [el("span", { cls: "sw sw-run" }), t("chart.runs")]),
@@ -481,6 +489,55 @@
     fill($("op-review"), nodes);
   }
 
+  // A producer's reading of its brief, before it works: the operator approves it, or
+  // corrects it with a note and an optional new brief, and the runner asks again.
+  function renderReadings() {
+    var list = (S.operator && S.operator.readings) || [];
+    var nodes = list.map(function (rd) {
+      var key = rd.run + "-" + rd.task, noteId = "rnote-" + key, briefId = "rbrief-" + key;
+      function decide(decision) {
+        var body = { task: rd.task, decision: decision };
+        if (decision === "correct") {
+          body.note = $(noteId).value;
+          var b = $(briefId).value.trim();
+          if (b && b !== (rd.brief || "").trim()) body.brief = b;
+        }
+        send("POST", "/api/runs/" + encodeURIComponent(rd.run) + "/readback", body)
+          .then(function () { S.correcting = null; say("msg-reading", t(decision === "approve" ? "op.reading_approved" : "op.reading_corrected", { task: rd.task }), true); loadOperator(); loadRuns(); })
+          .catch(function (e) { say("msg-reading", reason(e), false); });
+      }
+      var kids = [
+        el("div", { cls: "meta", text: rd.flow + "  " + rd.run }),
+        el("h3", { text: t("op.reading_title", { agent: rd.producer, task: rd.task, n: rd.round }) }),
+        el("div", { cls: "reading", text: rd.text || "" }),
+        el("details", {}, [el("summary", { text: t("op.reading_brief") }), el("div", { cls: "reading quiet", text: rd.brief || "" })])
+      ];
+      if (S.correcting === key) {
+        kids.push(field(t("op.reading_note"), el("textarea", { id: noteId, rows: "3", placeholder: t("op.reading_note_ph") })));
+        kids.push(field(t("op.reading_new_brief"), el("textarea", { id: briefId, rows: "6", text: rd.brief || "" })));
+        kids.push(el("div", { cls: "row" }, [
+          el("button", { type: "button", cls: "btn go", text: t("op.reading_send"), onclick: function () { decide("correct"); } }),
+          el("button", { type: "button", cls: "btn", text: t("common.cancel"), onclick: function () { S.correcting = null; renderOperator(); } })
+        ]));
+      } else {
+        kids.push(el("div", { cls: "row" }, [
+          el("button", { type: "button", cls: "btn go", text: t("op.reading_yes"), onclick: function () { decide("approve"); } }),
+          el("button", { type: "button", cls: "btn warn", text: t("op.reading_fix"), onclick: function () { S.correcting = key; renderOperator(); } }),
+          el("button", { type: "button", cls: "btn stop", text: t("op.reading_stop"), onclick: function () { S.confirm = "stop-" + rd.run; renderOperator(); } })
+        ]));
+        kids.push(confirmRow("stop-" + rd.run, t("op.confirm_stop", { id: rd.run }), function () {
+          send("POST", "/api/runs/" + encodeURIComponent(rd.run) + "/stop", {})
+            .then(function () { say("msg-reading", t("op.stopped", { id: rd.run }), true); loadOperator(); loadRuns(); })
+            .catch(function (e) { say("msg-reading", reason(e), false); renderOperator(); });
+        }));
+      }
+      return el("div", { cls: "card wide" }, kids);
+    });
+    if (!list.length) nodes.push(el("p", { cls: "empty", text: t("op.no_readings") }));
+    nodes.push(msgNode("msg-reading"));
+    fill($("op-readings"), nodes);
+  }
+
   function renderGates() {
     var list = (S.operator && S.operator.gates) || [];
     var nodes = list.map(function (r) {
@@ -494,6 +551,10 @@
       return el("div", { cls: "card" }, [
         el("div", { cls: "meta", text: r.flow + "  " + r.id }),
         el("h3", { text: t("op.suite", { summary: suite.summary || "-" }) }),
+        (suite.failures || []).length ? el("div", {}, [
+          el("p", { cls: "meta", text: t("op.suite_failures") }),
+          el("pre", { cls: "failures", text: suite.failures.join("\n") })
+        ]) : null,
         el("div", { cls: "chips" }, (r.tracks || []).map(function (tr) {
           return el("span", { cls: statusClass(tr.status === "done" ? "done" : (tr.status === "sent back" ? "review" : "failed")), text: tr.task + "  " + tr.status });
         })),
@@ -620,7 +681,7 @@
     if (!S.operator) return;
     $("branch").textContent = S.operator.branch || "-";
     preserving($("panel-operator"), function () {
-      renderDecisions(); renderReview(); renderGates(); renderSignatures(); renderClose(S.close); renderGit();
+      renderReadings(); renderDecisions(); renderReview(); renderGates(); renderSignatures(); renderClose(S.close); renderGit();
     });
   }
 
@@ -701,15 +762,16 @@
   var BLANK_TRACK = { task: "", verify_task: "", producer: "", verifier: "", title: "", brief: "" };
 
   function blankRecipe() {
-    return { name: "", description: "", tests: "changed", gate: true,
+    return { name: "", description: "", tests: "changed", gate: true, readback: true,
       defaults: { model: "sonnet", effort: "high", rounds: 2 }, tracks: [Object.assign({}, BLANK_TRACK)] };
   }
 
   // Ceiling on the sessions a launch can start: each round runs a producer and a verifier
   // (flow_runner.run_track), and rounds fall back track, then recipe, then the built-in 2.
+  // With readback on, each track first runs one reading; every correction adds one more.
   function maxSessions(r) {
     var base = (r.defaults && r.defaults.rounds) || 2;
-    return (r.tracks || []).reduce(function (n, tr) { return n + 2 * (tr.rounds || base); }, 0);
+    return (r.tracks || []).reduce(function (n, tr) { return n + 2 * (tr.rounds || base) + (r.readback ? 1 : 0); }, 0);
   }
 
   function renderFlowList() {
@@ -747,6 +809,7 @@
         field(t("form.timeout"), input("d_timeout", d.timeout || "", { type: "number", min: "60", max: "7200", step: "60", placeholder: "1800" }))
       ]),
       field(t("form.description"), input("description", r.description)),
+      el("label", { cls: "check" }, [el("input", { type: "checkbox", name: "readback", checked: r.readback ? true : null }), el("span", { text: t("form.readback") })]),
       el("label", { cls: "check" }, [el("input", { type: "checkbox", name: "gate", checked: r.gate !== false ? true : null }), el("span", { text: t("form.gate") })]),
       d.permissions ? el("p", { cls: "hint", text: t("form.permissions", { flags: d.permissions.join(" ") }) }) : el("p", { cls: "hint", text: t("form.permissions_default") })
     ];
@@ -777,7 +840,7 @@
         el("button", { type: "button", cls: "btn go", text: t("form.launch_agents"), onclick: function () { S.confirm = "launch-agents"; renderFlowForm(); } }),
         el("button", { type: "button", cls: "btn", text: t("form.launch_enqueue"), onclick: function () { S.confirm = "launch-enqueue"; renderFlowForm(); } })
       ]));
-      kids.push(confirmRow("launch-agents", t("form.confirm_agents", { n: maxSessions(r) }), function () { launch("agents"); }));
+      kids.push(confirmRow("launch-agents", t(r.readback ? "form.confirm_agents_readback" : "form.confirm_agents", { n: maxSessions(r) }), function () { launch("agents"); }));
       kids.push(confirmRow("launch-enqueue", t("form.confirm_enqueue"), function () { launch("enqueue"); }));
     }
     fill(form, kids);
@@ -792,6 +855,7 @@
     r.description = v("description");
     r.tests = v("tests");
     r.gate = v("gate");
+    r.readback = v("readback");
     var d = Object.assign({}, r.defaults || {});
     d.model = v("d_model") || undefined;
     d.effort = v("d_effort") || undefined;
@@ -837,7 +901,7 @@
 
   function launch(mode) {
     var name = S.flowName;
-    send("POST", "/api/flows/" + encodeURIComponent(name) + "/launch", { mode: mode }).then(function (run) {
+    send("POST", "/api/flows/" + encodeURIComponent(name) + "/launch", { mode: mode, lang: S.lang }).then(function (run) {
       flowMsg(t(mode === "agents" ? "flows.launched" : "flows.enqueued", { id: run.id, n: (run.created_tasks || []).length }), true);
       S.runId = run.id;
       renderFlowForm();
@@ -881,20 +945,29 @@
       el("div", { cls: "steps" }, (r.steps || []).map(function (s) {
         var row = el("div", { cls: "step" }, [
           el("span", { text: t("flows.round", { n: s.round || "" }) }),
-          el("span", { text: s.role || "" }),
+          el("span", { text: role(s.role) }),
           el("span", { cls: "mono", text: (s.agent || "") + "  " + (s.track || "") }),
           el("span", {}, [el("span", { cls: statusClass(s.status), text: status(s.status) })]),
           el("span", { text: s.seconds != null ? t("time.minutes", { n: (s.seconds / 60).toFixed(1) }) : ago(s.started) })
         ]);
         tipFor(row, function () {
-          return tipLines(s.agent || "", [[t("tip.task"), s.track], [t("tip.role"), s.role], [t("tip.status"), status(s.status)],
+          return tipLines(s.agent || "", [[t("tip.task"), s.track], [t("tip.role"), role(s.role)], [t("tip.status"), status(s.status)],
             [t("tip.board_after"), s.verdict ? status(s.verdict) : ""], [t("tip.last_action"), s.last_action ? describe(s.last_action) + "  (" + ago(s.last_action.ts) + ")" : ""]]);
         });
         return row;
       }))
     ];
+    (r.tracks || []).forEach(function (tr) {
+      var rb = tr.readback;
+      if (!rb || !rb.text) return;
+      var state = rb.status === "ready" ? t("flows.reading_waits") : status(rb.status);
+      nodes.push(el("details", { open: rb.status === "ready" ? true : null }, [
+        el("summary", { text: t("flows.reading_of", { task: tr.task, n: rb.round || 1, state: state }) }),
+        el("div", { cls: "reading", text: rb.text })
+      ]));
+    });
     if (r.gate && r.gate.suite) nodes.push(el("p", { cls: "meta", text: t("op.suite", { summary: r.gate.suite.summary || "-" }) }));
-    if (r.status === "running") nodes.push(el("div", { cls: "row" }, [el("button", { type: "button", cls: "btn stop", text: t("flows.stop"), onclick: function () {
+    if (r.status === "running" || r.status === "awaiting_readback") nodes.push(el("div", { cls: "row" }, [el("button", { type: "button", cls: "btn stop", text: t("flows.stop"), onclick: function () {
       send("POST", "/api/runs/" + encodeURIComponent(r.id) + "/stop", {}).then(loadRun).catch(function (e) { flowMsg(reason(e), false); });
     } })]));
     fill($("run-detail"), nodes);
@@ -976,6 +1049,11 @@
       });
       if (location.hash !== "#still") connect();  // #still: no live stream, for screenshots
       setInterval(function () { if (S.tab === "live") { renderLanes(); renderLiveRuns(); } }, 10000);
+      var resizing = null;
+      window.addEventListener("resize", function () {
+        clearTimeout(resizing);
+        resizing = setTimeout(function () { if (S.tab === "live") renderChart(); }, 150);
+      });
     });
   }
 

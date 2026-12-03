@@ -13,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -367,6 +369,20 @@ class TestAgents(Fixture):
 
 
 class TestGateAndStop(Fixture):
+    def test_the_gate_names_the_tests_that_failed(self):
+        (self.root / ".harness" / "bin" / "fast_tests.py").write_text(
+            'print("FAILED .harness/tests/test_x.py::A::test_b - AssertionError")\n'
+            'print("FAILED BATCH .harness/tests/test_x.py (exit 1)")\n'
+            'print("1 failed, 7 passed in 0.42s")\nraise SystemExit(1)\n')
+        suite = fr.run_suite(self.root)
+        self.assertEqual(suite["counts"], {"failed": 1, "passed": 7})
+        self.assertEqual(suite["failures"], [
+            "FAILED .harness/tests/test_x.py::A::test_b - AssertionError",
+            "FAILED BATCH .harness/tests/test_x.py (exit 1)"])
+
+    def test_a_clean_gate_names_no_failures(self):
+        self.assertEqual(fr.run_suite(self.root)["failures"], [])
+
     def waiting_run(self):
         self.write_recipe(recipe())
         self.set_plan({"worker-a": [["produce", "T-901"]],
@@ -407,6 +423,146 @@ class TestGateAndStop(Fixture):
         for bad in ("../x", "", ".."):
             with self.assertRaises(od.Refused):
                 fr.read_run(self.root, bad)
+
+
+class TestReadback(Fixture):
+    """Before a producer works it reads its brief back in plan mode, and the run waits
+    until the operator approves the reading or corrects it."""
+
+    KEY_LEAK = "-----BEGIN OPENSSH " + "PRIVATE " + "KEY-----"
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.dict(os.environ, {fr.READBACK_POLL_ENV: "0.05"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def start(self, worker_plan):
+        self.write_recipe(recipe(readback=True))
+        self.set_plan({"worker-a": worker_plan, "verifier-a": [["approve", "T-901"]]})
+        box = {}
+
+        def go():
+            box["run"] = fr.launch(self.root, "demo", "agents", foreground=True, lang="es")
+        th = threading.Thread(target=go)
+        th.start()
+        self.addCleanup(th.join, 30)
+        return th, box
+
+    def run_id(self):
+        runs = fr.list_runs(self.root)
+        return runs[0]["id"] if runs else None
+
+    def wait_for(self, cond, what):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            rid = self.run_id()
+            if rid:
+                run = fr.read_run(self.root, rid)
+                if cond(run):
+                    return run
+            time.sleep(0.02)
+        self.fail("timed out waiting for " + what)
+
+    def reading(self, run, n=1):
+        rb = run["tracks"][0]["readback"] or {}
+        return rb.get("status") == "ready" and rb.get("round") == n
+
+    def test_the_producer_waits_for_an_approved_reading(self):
+        th, box = self.start([["read", ""], ["produce", "T-901"]])
+        run = self.wait_for(self.reading, "the reading")
+        self.assertEqual(run["status"], "awaiting_readback")
+        self.assertEqual(run["tracks"][0]["readback"]["text"], "did read")
+        calls = self.call_log()
+        self.assertEqual([c["agent"] for c in calls], ["worker-a"])  # nobody works yet
+        argv = calls[0]["argv"]
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "plan")
+        self.assertNotIn("acceptEdits", argv)
+        self.assertNotIn("--allowedTools", argv)
+        self.assertIn("in Spanish", calls[0]["prompt"])
+        self.assertIn("Build the thing and test it.", calls[0]["prompt"])
+        out = fr.readback(self.root, run["id"], "T-901", "approve")
+        self.assertEqual(out["tracks"][0]["readback"]["status"], "approved")
+        self.assertEqual(out["status"], "running")
+        th.join(30)
+        self.assertEqual(box["run"]["status"], "awaiting_operator")
+        self.assertEqual(self.board()["T-901"]["status"], "done")
+        producer, verifier = self.call_log()[1:]
+        self.assertIn("approved this reading", producer["prompt"])
+        self.assertIn("did read", producer["prompt"])
+        self.assertIn("did read", verifier["prompt"])
+        self.assertIn("readback_decided", [e["event"] for e in self.events()])
+
+    def test_a_correction_reads_again_with_the_note_and_the_new_brief(self):
+        th, box = self.start([["read", ""], ["read", ""], ["produce", "T-901"]])
+        run = self.wait_for(self.reading, "the first reading")
+        with self.assertRaises(od.Refused):  # a correction says what to correct
+            fr.readback(self.root, run["id"], "T-901", "correct")
+        fr.readback(self.root, run["id"], "T-901", "correct", note="only the tests",
+                    brief="Build the other thing.")
+        run = self.wait_for(lambda r: self.reading(r, 2), "the second reading")
+        second = self.call_log()[1]["prompt"]
+        self.assertIn("only the tests", second)
+        self.assertIn("Build the other thing.", second)
+        self.assertIn("Your previous reading was:\ndid read", second)
+        self.assertEqual(run["tracks"][0]["readback"]["brief"], "Build the other thing.")
+        fr.readback(self.root, run["id"], "T-901", "approve")
+        th.join(30)
+        producer = self.call_log()[2]["prompt"]
+        self.assertIn("Build the other thing.", producer)
+        self.assertNotIn("Build the thing and test it.", producer)
+        self.assertEqual(box["run"]["status"], "awaiting_operator")
+
+    def test_stopping_while_it_waits_starts_no_producer(self):
+        th, box = self.start([["read", ""], ["produce", "T-901"]])
+        run = self.wait_for(self.reading, "the reading")
+        self.assertEqual(fr.stop(self.root, run["id"])["status"], "stopped")
+        th.join(30)
+        self.assertEqual(box["run"]["status"], "stopped")
+        self.assertEqual(len(self.call_log()), 1)
+        self.assertNotIn("T-901", {k for k, v in self.board().items()
+                                   if v.get("status") != "open"})
+
+    def test_a_reading_is_decided_once_and_never_with_a_leak(self):
+        th, _ = self.start([["read", ""], ["produce", "T-901"]])
+        run = self.wait_for(self.reading, "the reading")
+        with self.assertRaises(od.Refused):
+            fr.readback(self.root, run["id"], "T-901", "correct", note=self.KEY_LEAK)
+        with self.assertRaises(od.Refused):
+            fr.readback(self.root, run["id"], "T-999", "approve")
+        with self.assertRaises(od.Refused):
+            fr.readback(self.root, run["id"], "T-901", "maybe")
+        with self.assertRaises(od.Refused):
+            fr.readback(self.root, run["id"], "T-901", "correct",
+                        brief="x" * (od.MAX_BRIEF + 1))
+        rc = fr.main(["--root", str(self.root), "readback", run["id"], "--task", "T-901",
+                      "--approve"])
+        self.assertEqual(rc, 0)
+        with self.assertRaises(od.Refused):
+            fr.readback(self.root, run["id"], "T-901", "approve")
+        th.join(30)
+
+    def test_an_empty_reading_fails_the_track_without_working(self):
+        th, box = self.start([["crash", ""], ["produce", "T-901"]])
+        th.join(30)
+        run = box["run"]
+        self.assertEqual(run["tracks"][0]["readback"]["status"], "failed")
+        self.assertTrue(run["tracks"][0]["status"].startswith("failed"))
+        self.assertEqual(len(self.call_log()), 1)
+
+    def test_readback_must_be_a_bool_and_lang_must_be_known(self):
+        self.assertTrue(any("readback" in p for p in
+                            fr.validate(self.root, recipe(readback="yes"), "demo")))
+        self.write_recipe(recipe())
+        with self.assertRaises(od.Refused):
+            fr.launch(self.root, "demo", "enqueue", lang="fr")
+
+    def test_without_readback_the_producer_starts_at_once(self):
+        self.write_recipe(recipe())
+        self.set_plan({"worker-a": [["produce", "T-901"]], "verifier-a": [["approve", "T-901"]]})
+        run = fr.launch(self.root, "demo", "agents", foreground=True)
+        self.assertIsNone(run["tracks"][0]["readback"])
+        self.assertNotIn("plan", self.call_log()[0]["argv"])
 
 
 if __name__ == "__main__":

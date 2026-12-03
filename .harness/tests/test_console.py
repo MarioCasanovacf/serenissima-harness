@@ -210,6 +210,17 @@ class TestReads(Server):
         self.assertEqual(a["task"], "T-100")
         self.assertEqual(a["last_action"]["event"], "task_claimed")
 
+    def test_a_test_run_keeps_its_counts_as_the_last_act(self):
+        # The lane reads describe(last_action); without these fields it said "0 files:".
+        with open(str(self.root / ".harness" / "logs" / "events.jsonl"), "a") as f:
+            f.write(json.dumps({"ts": "2026-12-03T22:35:04Z", "event": "tests_run",
+                                "agent": "worker-q", "file_count": 3,
+                                "counts": {"passed": 173}, "seconds": 7.0, "ok": True}) + "\n")
+        _, body, _ = self.request("GET", "/api/activity")
+        a = [x for x in body["agents"] if x["name"] == "worker-q"][0]
+        self.assertEqual(a["last_action"]["file_count"], 3)
+        self.assertEqual(a["last_action"]["counts"], {"passed": 173})
+
 
 class TestRedaction(Server):
     def test_home_user_and_temp_paths_are_redacted(self):
@@ -354,6 +365,35 @@ class TestWrites(Server):
                                    {"decision": "approve", "note": "fine"})
         self.assertEqual(status, 200, out)
         self.assertEqual(fr.read_run(self.root, run_id)["gate"]["via"], "console")
+
+    def test_a_reading_is_shown_and_decided_through_the_page(self):
+        status, out, _ = self.post("/api/flows/demo/launch", {"mode": "enqueue", "lang": "es"})
+        self.assertEqual(status, 200, out)
+        run_id = out["result"]["id"]
+        self.assertEqual(out["result"]["lang"], "es")
+        body = {"task": "T-901", "decision": "approve"}
+        self.assertEqual(self.post("/api/runs/{}/readback".format(run_id), body)[0], 409)
+
+        def reading(r):
+            r["status"] = "awaiting_readback"
+            r["tracks"][0]["readback"] = {"status": "ready", "round": 1, "brief": "b",
+                                          "text": "I will build it.", "decision": None}
+        fr.update_run(self.root, run_id, reading)
+        _, op, _ = self.request("GET", "/api/operator")
+        self.assertEqual([(r["run"], r["task"], r["text"]) for r in op["readings"]],
+                         [(run_id, "T-901", "I will build it.")])
+        self.assertEqual(self.post("/api/runs/{}/readback".format(run_id), body,
+                                   token="wrong")[0], 403)
+        status, out, _ = self.post("/api/runs/{}/readback".format(run_id),
+                                   {"task": "T-901", "decision": "correct",
+                                    "note": "only the tests", "brief": "new brief"})
+        self.assertEqual(status, 200, out)
+        rb = fr.read_run(self.root, run_id)["tracks"][0]["readback"]
+        self.assertEqual((rb["status"], rb["decision"]["via"], rb["decision"]["brief"]),
+                         ("corrected", "console", "new brief"))
+        self.assertEqual(self.request("GET", "/api/operator")[1]["readings"], [])
+        self.assertEqual(self.post("/api/flows/demo/launch",
+                                   {"mode": "enqueue", "lang": "xx"})[0], 409)
 
     def test_unknown_write_routes_are_404(self):
         self.assertEqual(self.post("/api/blackboard", {})[0], 404)

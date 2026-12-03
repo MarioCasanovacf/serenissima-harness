@@ -7,6 +7,8 @@ Standard library only, Python 3.9.
     flow_runner.py [--root R] launch <name> --mode agents|enqueue [--foreground] [--json]
     flow_runner.py [--root R] status [<run-id>] [--json]
     flow_runner.py [--root R] gate <run-id> (--approve | --reject) [--note N]
+    flow_runner.py [--root R] readback <run-id> --task T (--approve | --correct)
+                   [--note N] [--brief-file F]
     flow_runner.py [--root R] stop <run-id>
 
 A recipe is .harness/flows/<name>.json (design section 3). A run is
@@ -24,6 +26,16 @@ MODES
            fast_tests.py once and stops at `awaiting_operator`; the operator's decision
            is written by operator_desk.record_gate_decision, the same function the
            console calls.
+
+THE READING (recipe key `readback: true`)
+  Before any producer works, the producer reads its brief in plan mode, where it can
+  read but not change anything, and writes back what it understood, what it will change,
+  what it will leave alone, how it will test, and its doubts, in the operator's
+  language. The run waits at `awaiting_readback` until the operator approves the reading
+  or corrects it (a note, a new brief, or both); a correction runs the reading again.
+  Only an approved reading lets the producer start, and the producer and the verifier
+  both receive the brief and the reading the operator approved. The decision is written
+  by operator_desk.record_readback_decision, the same function the console calls.
 
 WHAT IT NEVER DOES
   It never passes --dangerously-skip-permissions or the bypassPermissions mode: the
@@ -63,7 +75,8 @@ RESERVED_NAMES = frozenset(["main", "operator", RUNNER])
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 TESTS_MODES = ("changed", "named")
 
-RECIPE_KEYS = frozenset(["name", "description", "tests", "gate", "defaults", "tracks"])
+RECIPE_KEYS = frozenset(["name", "description", "tests", "gate", "readback", "defaults",
+                         "tracks"])
 DEFAULT_KEYS = frozenset(["model", "effort", "rounds", "permissions", "timeout"])
 TRACK_KEYS = DEFAULT_KEYS | frozenset(
     ["task", "verify_task", "producer", "verifier", "verify_first", "brief", "title"])
@@ -84,8 +97,8 @@ TOOL_LIST_FLAGS = ("--allowedTools", "--allowed-tools", "--disallowedTools",
 DENIED_FLAGS = ("--dangerously-skip-permissions", "--allow-dangerously-skip-permissions")
 DENIED_VALUES = ("bypassPermissions",)
 
-RUN_STATUSES = ("enqueued", "running", "awaiting_operator", "approved", "rejected",
-                "finished", "failed", "stopped")
+RUN_STATUSES = ("enqueued", "running", "awaiting_readback", "awaiting_operator", "approved",
+                "rejected", "finished", "failed", "stopped")
 
 PROTOCOL = """You are {agent}, the {role} of one track of a flow run in the Universal Agent \
 Harness, in this repository. Your board task is {own_task}. Pass --agent {agent} to \
@@ -119,6 +132,44 @@ VERIFIER_STEPS = """2. Task {task} is in review. Replay the producer's evidence 
 --agent {agent} --note "REJECTED: <what is wrong>"
 5. Record your verdict on your own task {own_task} with a note, and hand it off.
 """
+
+READBACK = """You are {agent}. You will be the producer of one track of a flow run in the \
+Universal Agent Harness, in this repository, on task {task}. Before any work starts, the \
+operator wants to check that you understood the brief.
+
+Do not change any file and do not run anything that writes. Read whatever you need.
+Then answer in {language}, in plain words and short sentences, with exactly these five \
+parts:
+1. What I understood: the goal, in two or three sentences.
+2. What I will change: each file, and what changes in it.
+3. What I will not touch.
+4. How I will know it works: the tests I will add or run.
+5. Doubts: anything ambiguous in the brief, or "none".
+
+Brief from the recipe:
+{brief}
+{correction}"""
+
+READBACK_CORRECTION = """
+The operator read your previous reading and corrected it. Their words:
+{note}
+
+Your previous reading was:
+{previous}
+"""
+
+AGREED = """
+Before work began the operator approved this reading of the brief. {use}
+{reading}
+"""
+
+READBACK_ARGS = ["--permission-mode", "plan"]
+READBACK_LANGUAGES = {"es": "Spanish", "en": "English"}
+READBACK_POLL_ENV = "HARNESS_READBACK_POLL"
+READBACK_POLL = 2.0
+READBACK_WAIT = 24 * 3600
+MAX_READBACKS = 5
+MAX_READING = 6000
 
 TESTS_RULES = {
     "changed": "run only the tests your change touches "
@@ -298,6 +349,8 @@ def validate(root, recipe, name=None):
         problems.append("tests must be changed or named")
     if not isinstance(recipe.get("gate", True), bool):
         problems.append("gate must be true or false")
+    if not isinstance(recipe.get("readback", False), bool):
+        problems.append("readback must be true or false")
     defaults = recipe.get("defaults", {})
     if not isinstance(defaults, dict):
         problems.append("defaults must be an object")
@@ -450,31 +503,34 @@ def _ensure_tasks(root, recipe, by):
     return created
 
 
-def launch(root, name, mode, by=od.OPERATOR, foreground=False):
-    """Start a run of flow `name`. Returns the run dict as written."""
+def launch(root, name, mode, by=od.OPERATOR, foreground=False, lang="en"):
+    """Start a run of flow `name`. Returns the run dict as written. `lang` is the
+    language the producer writes its reading in."""
     root = resolve_root(root)
     if mode not in ("agents", "enqueue"):
         raise Refused("mode must be agents or enqueue")
+    if lang not in READBACK_LANGUAGES:
+        raise Refused("lang must be one of: {}".format(", ".join(sorted(READBACK_LANGUAGES))))
     recipe = load_recipe(root, name)
     problems = validate(root, recipe, name)
     if problems:
         raise Refused("the recipe does not validate: " + "; ".join(problems))
     for t in recipe["tracks"]:
-        argv = claude_argv(recipe, t)
-        if any(f in DENIED_FLAGS for f in argv) or any(
-                v in f for f in argv for v in DENIED_VALUES):
-            raise Refused("refusing to start an agent that skips permissions")
+        for argv in (claude_argv(recipe, t), readback_argv(recipe, t)):
+            if any(f in DENIED_FLAGS for f in argv) or any(
+                    v in f for f in argv for v in DENIED_VALUES):
+                raise Refused("refusing to start an agent that skips permissions")
     created = _ensure_tasks(root, recipe, by)
     run_id, d = _new_run_dir(root, name)
     run = {
-        "id": run_id, "flow": name, "mode": mode, "by": by,
+        "id": run_id, "flow": name, "mode": mode, "by": by, "lang": lang,
         "status": "enqueued" if mode == "enqueue" else "running",
         "started": hc.now_iso(), "ended": hc.now_iso() if mode == "enqueue" else None,
         "created_tasks": created, "recipe": recipe, "pid": None,
         "tracks": [{"task": t["task"], "verify_task": t["verify_task"],
                     "producer": t["producer"], "verifier": t["verifier"],
                     "status": "enqueued" if mode == "enqueue" else "pending",
-                    "round": 0} for t in recipe["tracks"]],
+                    "round": 0, "readback": None} for t in recipe["tracks"]],
         "steps": [],
         "gate": {"status": "pending" if recipe.get("gate", True) else "none", "suite": None},
     }
@@ -507,14 +563,38 @@ def claude_argv(recipe, track):
             + list(effective(recipe, track, "permissions")))
 
 
-def build_prompt(recipe, track, role):
+def readback_argv(recipe, track):
+    """The reading runs in plan mode with none of the recipe's permission flags."""
+    binary = os.environ.get(CLAUDE_BIN_ENV) or "claude"
+    return ([binary, "-p", "--output-format", "json",
+             "--model", effective(recipe, track, "model"),
+             "--effort", effective(recipe, track, "effort")] + READBACK_ARGS)
+
+
+def build_prompt(recipe, track, role, agreed=None):
     agent = track["producer"] if role == "producer" else track["verifier"]
     own = track["task"] if role == "producer" else track["verify_task"]
     steps = (PRODUCER_STEPS if role == "producer" else VERIFIER_STEPS).format(
         task=track["task"], agent=agent, own_task=own)
-    return PROTOCOL.format(agent=agent, role=role, own_task=own, role_steps=steps,
+    brief = (agreed or {}).get("brief") or track["brief"]
+    text = PROTOCOL.format(agent=agent, role=role, own_task=own, role_steps=steps,
                            tests_rule=TESTS_RULES[recipe.get("tests", "changed")],
-                           brief=track["brief"].strip())
+                           brief=brief.strip())
+    if agreed and agreed.get("reading"):
+        use = ("Do what it says." if role == "producer"
+               else "Judge the work against it as well as against the brief.")
+        text += AGREED.format(use=use, reading=agreed["reading"].strip())
+    return text
+
+
+def build_readback_prompt(track, brief, lang, previous=None, note=None):
+    correction = ""
+    if previous is not None:
+        correction = READBACK_CORRECTION.format(note=(note or "").strip() or "(no note)",
+                                                previous=previous.strip())
+    return READBACK.format(agent=track["producer"], task=track["task"],
+                           language=READBACK_LANGUAGES.get(lang, "English"),
+                           brief=brief.strip(), correction=correction)
 
 
 def _final_result(stdout):
@@ -538,7 +618,39 @@ def _stopped(root, run_id):
         return True
 
 
-def run_step(root, run_id, recipe, track, role, rnd):
+def _call_cli(root, run_id, recipe, track, agent, argv, prompt, rel, limit=4000):
+    """Run one CLI session as `agent` and keep its final result under the run dir.
+    Returns (seconds, state, kept) where state is ended, error or timeout."""
+    env = dict(os.environ)
+    env["CLAUDE_HARNESS_AGENT_ID"] = agent
+    t0 = time.monotonic()
+    timeout = effective(recipe, track, "timeout")
+    try:
+        cp = subprocess.run(argv, input=prompt,
+                            cwd=str(resolve_root(root)), env=env, universal_newlines=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+        code, out, err, state = cp.returncode, cp.stdout, cp.stderr, "ended"
+    except subprocess.TimeoutExpired:
+        code, out, err, state = None, "", "", "timeout"
+    except OSError as e:
+        code, out, err, state = None, "", str(e), "error"
+    seconds = round(time.monotonic() - t0, 1)
+    final = _final_result(out)
+    if state == "ended" and (code != 0 or final is None or final.get("is_error")):
+        state = "error"
+    keep = {"exit": code, "seconds": seconds, "state": state}
+    if final:
+        for k in ("is_error", "subtype", "duration_ms", "num_turns", "total_cost_usd"):
+            if k in final:
+                keep[k] = final[k]
+        keep["result"] = str(final.get("result", ""))[:limit]
+    elif err:
+        keep["stderr_tail"] = err.strip()[-1000:]
+    hc.atomic_write_json(runs_dir(root) / run_id / rel, keep)
+    return seconds, state, keep
+
+
+def run_step(root, run_id, recipe, track, role, rnd, agreed=None):
     """One agent session. Returns the board status of the track's task afterwards, or
     None when the run was stopped."""
     if _stopped(root, run_id):
@@ -557,34 +669,10 @@ def run_step(root, run_id, recipe, track, role, rnd):
     index = len(run["steps"]) - 1
     _event(root, "flow_step_started", run=run_id, task=track["task"], role=role,
            round=rnd, step_agent=agent)
-    argv = claude_argv(recipe, track)
-    env = dict(os.environ)
-    env["CLAUDE_HARNESS_AGENT_ID"] = agent
-    t0 = time.monotonic()
-    timeout = effective(recipe, track, "timeout")
-    try:
-        cp = subprocess.run(argv, input=build_prompt(recipe, track, role),
-                            cwd=str(resolve_root(root)), env=env, universal_newlines=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
-        code, out, err, state = cp.returncode, cp.stdout, cp.stderr, "ended"
-    except subprocess.TimeoutExpired:
-        code, out, err, state = None, "", "", "timeout"
-    except OSError as e:
-        code, out, err, state = None, "", str(e), "error"
-    seconds = round(time.monotonic() - t0, 1)
-    final = _final_result(out)
-    if state == "ended" and (code != 0 or final is None or final.get("is_error")):
-        state = "error"
     rel = "{}-{}-{}.json".format(track["task"], role, rnd)
-    keep = {"exit": code, "seconds": seconds, "state": state}
-    if final:
-        for k in ("is_error", "subtype", "duration_ms", "num_turns", "total_cost_usd"):
-            if k in final:
-                keep[k] = final[k]
-        keep["result"] = str(final.get("result", ""))[:4000]
-    elif err:
-        keep["stderr_tail"] = err.strip()[-1000:]
-    hc.atomic_write_json(runs_dir(root) / run_id / rel, keep)
+    seconds, state, _ = _call_cli(root, run_id, recipe, track, agent,
+                                  claude_argv(recipe, track),
+                                  build_prompt(recipe, track, role, agreed), rel)
     board_status = _task_status(root, track["task"])
 
     def finish(run):
@@ -603,7 +691,121 @@ def run_step(root, run_id, recipe, track, role, rnd):
     return None if _stopped(root, run_id) else board_status
 
 
-def run_track(root, run_id, recipe, track):
+def _refresh_status(run):
+    """A live run waits on the operator while any of its readings is ready to decide."""
+    if run.get("status") in ("running", "awaiting_readback"):
+        ready = any((t.get("readback") or {}).get("status") == "ready"
+                    for t in run.get("tracks", []))
+        run["status"] = "awaiting_readback" if ready else "running"
+
+
+def _set_readback(root, run_id, task, **fields):
+    def fn(run):
+        for t in run["tracks"]:
+            if t["task"] == task:
+                rb = t.get("readback") or {}
+                rb.update(fields)
+                t["readback"] = rb
+        _refresh_status(run)
+    return update_run(root, run_id, fn)
+
+
+def run_readback(root, run_id, recipe, track, brief, n, lang, previous=None, note=None):
+    """One reading session in plan mode. Returns (state, text); state is None when the
+    run was stopped."""
+    if _stopped(root, run_id):
+        return None, ""
+    agent = track["producer"]
+    step = {"track": track["task"], "role": "readback", "round": n, "agent": agent,
+            "status": "running", "started": hc.now_iso(), "ended": None,
+            "verdict": None, "result_file": None}
+
+    def add(run):
+        run["steps"].append(step)
+        for t in run["tracks"]:
+            if t["task"] == track["task"]:
+                t["status"] = "reading"
+                t["readback"] = {"status": "running", "round": n, "brief": brief,
+                                 "text": None, "decision": None}
+        _refresh_status(run)
+    run = update_run(root, run_id, add)
+    index = len(run["steps"]) - 1
+    _event(root, "flow_step_started", run=run_id, task=track["task"], role="readback",
+           round=n, step_agent=agent)
+    rel = "{}-readback-{}.json".format(track["task"], n)
+    seconds, state, keep = _call_cli(
+        root, run_id, recipe, track, agent, readback_argv(recipe, track),
+        build_readback_prompt(track, brief, lang, previous, note), rel, limit=MAX_READING)
+    text = keep.get("result", "").strip() if state == "ended" else ""
+    ok = bool(text)
+
+    def finish(run):
+        s = run["steps"][index]
+        s["status"] = "stopped" if run.get("status") == "stopped" else state
+        s["ended"] = hc.now_iso()
+        s["seconds"] = seconds
+        s["result_file"] = rel
+        for t in run["tracks"]:
+            if t["task"] == track["task"]:
+                rb = t.get("readback") or {}
+                rb.update(status="ready" if ok else "failed", text=text, seconds=seconds)
+                t["readback"] = rb
+        _refresh_status(run)
+    update_run(root, run_id, finish)
+    _event(root, "flow_readback_ready" if ok else "flow_step_ended", run=run_id,
+           task=track["task"], role="readback", round=n, step_agent=agent, state=state,
+           seconds=seconds)
+    if _stopped(root, run_id):
+        return None, ""
+    return state, text
+
+
+def wait_readback(root, run_id, task, n):
+    """Poll run.json until the operator decides reading `n` of `task`. Returns the
+    decision dict, None when the run was stopped, or {"kind": "expired"}."""
+    poll = float(os.environ.get(READBACK_POLL_ENV) or READBACK_POLL)
+    deadline = time.monotonic() + READBACK_WAIT
+    while time.monotonic() < deadline:
+        try:
+            run = read_run(root, run_id)
+        except Refused:
+            return None
+        if run.get("status") == "stopped":
+            return None
+        for t in run.get("tracks", []):
+            if t["task"] == task:
+                rb = t.get("readback") or {}
+                if rb.get("decision") and rb.get("round") == n:
+                    return rb["decision"]
+        time.sleep(poll)
+    return {"kind": "expired"}
+
+
+def readback_track(root, run_id, recipe, track, lang):
+    """Readings until the operator approves one. Returns {"brief", "reading"} when one is
+    approved, None when the run was stopped, or {"failed": reason}."""
+    brief, previous, note = track["brief"], None, None
+    for n in range(1, MAX_READBACKS + 1):
+        state, text = run_readback(root, run_id, recipe, track, brief, n, lang,
+                                   previous, note)
+        if state is None:
+            return None
+        if not text:
+            return {"failed": "failed: the reading ended '{}'".format(state)}
+        d = wait_readback(root, run_id, track["task"], n)
+        if d is None:
+            return None
+        if d.get("kind") == "approve":
+            _set_readback(root, run_id, track["task"])  # refresh the run's status
+            return {"brief": brief, "reading": text}
+        if d.get("kind") != "correct":
+            return {"failed": "failed: nobody decided the reading"}
+        brief = (d.get("brief") or "").strip() or brief
+        previous, note = text, d.get("note") or ""
+    return {"failed": "failed: the reading was corrected {} times".format(MAX_READBACKS)}
+
+
+def run_track(root, run_id, recipe, track, agreed=None):
     """Producer, then verifier, up to `rounds`. Returns the track's final status."""
     rounds = effective(recipe, track, "rounds")
     outcome = "failed"
@@ -614,13 +816,13 @@ def run_track(root, run_id, recipe, track):
             break
         skip_producer = (rnd == 1 and track.get("verify_first")) or status == "review"
         if not skip_producer:
-            status = run_step(root, run_id, recipe, track, "producer", rnd)
+            status = run_step(root, run_id, recipe, track, "producer", rnd, agreed)
             if status is None:
                 return "stopped"
             if status != "review":
                 outcome = "failed: producer left the task '{}'".format(status)
                 break
-        status = run_step(root, run_id, recipe, track, "verifier", rnd)
+        status = run_step(root, run_id, recipe, track, "verifier", rnd, agreed)
         if status is None:
             return "stopped"
         if status == "done":
@@ -643,6 +845,7 @@ def _set_track(root, run_id, task, status):
 
 
 SUITE_RE = re.compile(r"(\d+) (passed|failed|skipped|errors?)")
+MAX_GATE_FAILURES = 30
 
 
 def run_suite(root):
@@ -661,8 +864,11 @@ def run_suite(root):
     counts = {}
     for n, k in SUITE_RE.findall(last):
         counts["errors" if k.startswith("error") else k] = int(n)
+    # Name what failed: a gate that only counts failures cannot be checked again later.
+    failures = [_redact(l.strip()[:300]) for l in lines
+                if l.startswith(("FAILED ", "ERROR "))][:MAX_GATE_FAILURES]
     return {"exit": cp.returncode, "summary": _redact(last[:300]), "counts": counts,
-            "seconds": round(time.monotonic() - t0, 1)}
+            "failures": failures, "seconds": round(time.monotonic() - t0, 1)}
 
 
 def _redact(text):
@@ -679,7 +885,19 @@ def drive(root, run_id):
 
     def work(track):
         try:
-            results[track["task"]] = run_track(root, run_id, recipe, track)
+            agreed = None
+            if recipe.get("readback"):
+                agreed = readback_track(root, run_id, recipe, track, run.get("lang", "en"))
+                if agreed is None:
+                    results[track["task"]] = "stopped"
+                    _set_track(root, run_id, track["task"], "stopped")
+                    return
+                if "failed" in agreed:
+                    results[track["task"]] = agreed["failed"]
+                    _set_track(root, run_id, track["task"], agreed["failed"])
+                    return
+                _set_track(root, run_id, track["task"], "pending")
+            results[track["task"]] = run_track(root, run_id, recipe, track, agreed)
         except Exception as e:  # one broken track never takes the others down
             results[track["task"]] = "failed: {}".format(type(e).__name__)
         _set_track(root, run_id, track["task"], results[track["task"]])
@@ -721,6 +939,11 @@ def gate(root, run_id, decision, note="", via="cli"):
     return od.record_gate_decision(root, run_id, decision, note=note, by=od.OPERATOR, via=via)
 
 
+def readback(root, run_id, task, decision, brief=None, note="", via="cli"):
+    return od.record_readback_decision(root, run_id, task, decision, brief=brief, note=note,
+                                       by=od.OPERATOR, via=via)
+
+
 def _is_our_driver(pid):
     try:
         os.kill(pid, 0)
@@ -741,7 +964,7 @@ def stop(root, run_id):
     state = {}
 
     def fn(run):
-        if run.get("status") not in ("running",):
+        if run.get("status") not in ("running", "awaiting_readback"):
             raise Refused("{} is '{}', only a running run can be stopped".format(
                 run_id, run.get("status")))
         state["pid"] = run.get("pid")
@@ -780,6 +1003,10 @@ def _print(obj, as_json):
         for t in obj.get("tracks", []):
             print("track    {} -> {}  {} / {}  {}".format(
                 t["task"], t["verify_task"], t["producer"], t["verifier"], t["status"]))
+            rb = t.get("readback") or {}
+            if rb.get("status") == "ready":
+                print("reading  {} (round {}), waiting for the operator:\n{}".format(
+                    t["task"], rb.get("round"), rb.get("text", "")))
         if obj.get("gate"):
             print("gate     {}  {}".format(obj["gate"].get("status"),
                                            (obj["gate"].get("suite") or {}).get("summary", "")))
@@ -800,6 +1027,8 @@ def main(argv=None):
     p.add_argument("name")
     p.add_argument("--mode", required=True, choices=("agents", "enqueue"))
     p.add_argument("--foreground", action="store_true", help="drive in this process")
+    p.add_argument("--lang", default="en", choices=sorted(READBACK_LANGUAGES),
+                   help="the language the producers write their reading in")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("status", help="runs, or one run")
     p.add_argument("run", nargs="?")
@@ -810,6 +1039,15 @@ def main(argv=None):
     g.add_argument("--approve", action="store_true")
     g.add_argument("--reject", action="store_true")
     p.add_argument("--note", default="")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("readback", help="approve or correct a producer's reading")
+    p.add_argument("run")
+    p.add_argument("--task", required=True)
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--approve", action="store_true")
+    g.add_argument("--correct", action="store_true")
+    p.add_argument("--note", default="")
+    p.add_argument("--brief-file", default=None, help="a corrected brief, read from a file")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("stop", help="stop a running run")
     p.add_argument("run")
@@ -826,11 +1064,17 @@ def main(argv=None):
             _print({"name": a.name, "valid": not problems, "problems": problems}, True)
             return 0 if not problems else 2
         elif a.cmd == "launch":
-            _print(launch(root, a.name, a.mode, foreground=a.foreground), a.json)
+            _print(launch(root, a.name, a.mode, foreground=a.foreground, lang=a.lang), a.json)
         elif a.cmd == "status":
             _print(read_run(root, a.run) if a.run else list_runs(root), a.json)
         elif a.cmd == "gate":
             _print(gate(root, a.run, "approve" if a.approve else "reject", a.note), a.json)
+        elif a.cmd == "readback":
+            brief = None
+            if a.brief_file:
+                brief = Path(a.brief_file).read_text(encoding="utf-8")
+            _print(readback(root, a.run, a.task, "approve" if a.approve else "correct",
+                            brief=brief, note=a.note), a.json)
         elif a.cmd == "stop":
             _print(stop(root, a.run), a.json)
         elif a.cmd == "_drive":

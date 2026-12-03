@@ -489,6 +489,61 @@ def record_gate_decision(root, run_id, decision, note="", by=OPERATOR, via="cli"
     return run
 
 
+MAX_BRIEF = 4000
+
+
+def record_readback_decision(root, run_id, task, decision, brief=None, note="", by=OPERATOR,
+                             via="cli"):
+    """Write the operator's decision on a producer's reading of its brief into run.json.
+
+    decision is "approve" or "correct". A correction needs a note, a new brief, or both;
+    the runner then asks for the reading again with them. Allowed only while the run is
+    `awaiting_readback` and the reading of `task` is `ready`. Sets the reading's status to
+    `approved` or `corrected` and its decision to {kind, note, brief, by, via, decided};
+    the run goes back to `running` unless another track's reading is still ready. The
+    read-modify-write runs under the run's lock. Returns the updated run dict. Raises
+    Refused (nothing written) when a rule says no. flow_runner.py calls this."""
+    if decision not in ("approve", "correct"):
+        raise Refused("decision must be approve or correct")
+    path = run_json_path(root, run_id)
+    if not path.is_file():
+        raise Refused("no such run: {}".format(run_id))
+    note = (note or "").strip()
+    brief = (brief or "").strip() or None
+    if decision == "correct" and not (note or brief):
+        raise Refused("a correction needs a note, a new brief, or both")
+    if brief is not None and len(brief) > MAX_BRIEF:
+        raise Refused("the brief is longer than {} characters".format(MAX_BRIEF))
+    hits = scan_text(note, "note") + (scan_text(brief, "brief") if brief else [])
+    if hits:
+        raise Refused("the text would be stored with a leak ({}); nothing was written".format(
+            _format_hits(hits)))
+    with _flock(path.parent / ".run.lock"):
+        run = _read_json(path)
+        if not isinstance(run, dict):
+            raise Refused("run.json of {} does not parse".format(run_id))
+        track = next((t for t in run.get("tracks", []) if t.get("task") == task), None)
+        if track is None:
+            raise Refused("{} has no track {}".format(run_id, task))
+        rb = track.get("readback") or {}
+        if run.get("status") != "awaiting_readback" or rb.get("status") != "ready":
+            raise Refused("{} is '{}' and the reading of {} is '{}'; only a ready reading "
+                          "can be decided".format(run_id, run.get("status"), task,
+                                                  rb.get("status")))
+        final = "approved" if decision == "approve" else "corrected"
+        rb["status"] = final
+        rb["decision"] = {"kind": decision, "note": note,
+                          "brief": brief if decision == "correct" else None,
+                          "by": by, "via": via, "decided": _now()}
+        track["readback"] = rb
+        if not any((t.get("readback") or {}).get("status") == "ready"
+                   for t in run.get("tracks", [])):
+            run["status"] = "running"
+        hc.atomic_write_json(path, run)
+    _event(root, "readback_decided", run=run_id, task=task, decision=final, via=via)
+    return run
+
+
 # ---------------------------------------------------------------- commit
 
 def _branch(root):
