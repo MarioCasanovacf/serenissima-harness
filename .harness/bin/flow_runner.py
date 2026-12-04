@@ -10,6 +10,7 @@ Standard library only, Python 3.9.
     flow_runner.py [--root R] readback <run-id> --task T (--approve | --correct)
                    [--note N] [--brief-file F]
     flow_runner.py [--root R] stop <run-id>
+    flow_runner.py [--root R] explain <run-id> [--lang es|en]
 
 A recipe is .harness/flows/<name>.json (design section 3). A run is
 .harness/runs/<run-id>/run.json (untracked). Exit codes: 0 done, 2 refused (a rule said
@@ -36,6 +37,15 @@ THE READING (recipe key `readback: true`)
   Only an approved reading lets the producer start, and the producer and the verifier
   both receive the brief and the reading the operator approved. The decision is written
   by operator_desk.record_readback_decision, the same function the console calls.
+
+THE EXPLANATION
+  When a run reaches its gate, one more session, in plan mode with Edit, Write,
+  NotebookEdit and Bash disallowed, reads the briefs, the agents' final results, the
+  board notes, the suite and the diff of the working tree, and writes for the operator,
+  in the operator's language, what changed, why it matters, the files, how it was
+  checked, the risks and a recommendation. It is stored as gate.explanation with the
+  changed files and their line counts. It informs the decision and never makes it; a
+  failed explanation leaves the gate as it was. `explain` writes it again on demand.
 
 WHAT IT NEVER DOES
   It never passes --dangerously-skip-permissions or the bypassPermissions mode: the
@@ -878,6 +888,204 @@ def run_suite(root):
             "failures": failures, "seconds": round(time.monotonic() - t0, 1)}
 
 
+EXPLAIN = """You are explaining a finished wave of the Universal Agent Harness to its \
+operator, who must now approve it or reject it. The operator does not work inside this \
+code base: write so that a smart person outside it understands on the first reading.
+
+Do not change any file. You may read files in this repository to check what you say.
+
+Answer in {language}, in plain words and short sentences. No markdown headings, no code \
+blocks, no backticks, no emoji; write numbers in digits. Exactly these six parts, each \
+starting with its number:
+1. What changed: two or three sentences, without jargon.
+2. Why it matters: one concrete example, with numbers when you can count them.
+3. Files: each changed file and, in a few words, what changed in it.
+4. How it was checked: the tests the producer added or ran, and what the verifier said.
+5. Risks or doubts: what could go wrong, or "none found".
+6. My recommendation: approve or reject, and the one reason that decides it.
+
+The wave, as JSON:
+{wave}
+
+The diff against the last commit of the files the wave's producers locked (it may be cut;
+if they locked none, the whole working tree):
+{diff}
+"""
+EXPLAIN_ARGS = ["--permission-mode", "plan", "--disallowedTools", "Edit", "Write",
+                "NotebookEdit", "Bash"]
+EXPLAINER = "wave-explainer"
+EXPLAIN_TIMEOUT = 600
+MAX_EXPLANATION = 6000
+MAX_DIFF = 30000
+BOOKKEEPING = (".harness/blackboard.json", ".harness/state.json", ".harness/tasks/",
+               ".harness/runs/", ".harness/logs/", ".harness/locks/")
+_explaining = threading.Lock()
+
+
+def _git(root, *args):
+    try:
+        cp = subprocess.run(["git"] + list(args), cwd=str(resolve_root(root)),
+                            universal_newlines=True, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL)
+    except OSError:
+        return ""
+    return cp.stdout if cp.returncode == 0 else ""
+
+
+def _events(root):
+    path = _harness(root) / "logs" / "events.jsonl"
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict):
+            out.append(e)
+    return out
+
+
+def wave_paths(root, run, events=None):
+    """The paths the run's producers locked while it ran: the files the wave meant to
+    change. Every write in the harness takes a lock first, so this leaves out whatever
+    else sits uncommitted in the working tree."""
+    producers = {t["producer"] for t in run["recipe"]["tracks"]}
+    start, paths = run.get("started") or "", []
+    for e in events if events is not None else _events(root):
+        if (e.get("event") == "lock_acquired" and e.get("holder") in producers
+                and (e.get("ts") or "") >= start and e.get("path") not in paths):
+            paths.append(e.get("path"))
+    return [p for p in paths if p]
+
+
+def _later_full_runs(root, run, events):
+    """Full-suite runs after the gate's own: they settle failures the gate could not name."""
+    tests = list((_harness(root) / "tests").glob("test_*.py"))
+    floor = max(10, int(0.9 * len(tests)))
+    after = (run.get("gate") or {}).get("suite") and run.get("ended") or ""
+    return [{"ts": e.get("ts"), "by": e.get("agent"), "counts": e.get("counts")}
+            for e in events if e.get("event") == "tests_run" and (e.get("ts") or "") > after
+            and (e.get("file_count") or 0) >= floor][-3:]
+
+
+def wave_files(root, paths=None):
+    """[{path, added, removed, new}] of the working tree against HEAD, without the
+    board's own bookkeeping files, and only `paths` when given."""
+    keep = (lambda path: path in paths) if paths else (lambda path: True)
+    out = []
+    for line in _git(root, "diff", "--numstat", "HEAD").splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and not parts[2].startswith(BOOKKEEPING) and keep(parts[2]):
+            a, r, path = parts
+            out.append({"path": path, "added": int(a) if a.isdigit() else None,
+                        "removed": int(r) if r.isdigit() else None, "new": False})
+    for path in _git(root, "ls-files", "--others", "--exclude-standard").splitlines():
+        if path and not path.startswith(BOOKKEEPING) and keep(path):
+            try:
+                n = len((resolve_root(root) / path).read_text(
+                    encoding="utf-8", errors="replace").splitlines())
+            except OSError:
+                n = None
+            out.append({"path": path, "added": n, "removed": 0, "new": True})
+    return out
+
+
+def _wave_diff(root, files):
+    tracked = [f["path"] for f in files if not f["new"]]
+    text = _git(root, "diff", "HEAD", "--", *tracked) if tracked else ""
+    for f in files:
+        if f["new"]:
+            try:
+                body = (resolve_root(root) / f["path"]).read_text(encoding="utf-8",
+                                                                   errors="replace")
+            except OSError:
+                continue
+            text += "\nnew file {}:\n{}".format(f["path"], body[:4000])
+    return _redact(text[:MAX_DIFF]) or "(no diff: the work may already be committed)"
+
+
+def _wave_facts(root, run, events=()):
+    tracks = []
+    for t in run.get("tracks", []):
+        spec = next((rt for rt in run["recipe"]["tracks"] if rt["task"] == t["task"]), {})
+        steps = []
+        for st in run.get("steps", []):
+            if st.get("track") == t["task"] and st.get("result_file"):
+                kept = od._read_json(runs_dir(root) / run["id"] / st["result_file"]) or {}
+                steps.append({"role": st.get("role"), "round": st.get("round"),
+                              "board_after": st.get("verdict"),
+                              "result": str(kept.get("result", ""))[:1500]})
+        notes = []
+        for task in (t["task"], t.get("verify_task")):
+            rec = od._read_json(_harness(root) / "tasks" / "{}.json".format(task)) or {}
+            notes += [{"task": task, "agent": n.get("agent"), "note": str(n.get("note"))[:800]}
+                      for n in (rec.get("notes") or [])[-4:] if isinstance(n, dict)]
+        tracks.append({"task": t["task"], "final_status": t.get("status"),
+                       "title": spec.get("title"), "brief": spec.get("brief"),
+                       "steps": steps, "notes": notes})
+    return {"run": run["id"], "flow": run.get("flow"), "tracks": tracks,
+            "suite": (run.get("gate") or {}).get("suite"),
+            "later_full_suite_runs": _later_full_runs(root, run, events)}
+
+
+def explain(root, run_id, lang=None):
+    """Write gate.explanation for a run that is no longer working. Returns the record."""
+    root = resolve_root(root)
+    run = read_run(root, run_id)
+    if run.get("status") in ("running", "awaiting_readback"):
+        raise Refused("{} is still working; it is explained at its gate".format(run_id))
+    lang = lang or run.get("lang") or "en"
+    if lang not in READBACK_LANGUAGES:
+        raise Refused("lang must be one of: {}".format(", ".join(sorted(READBACK_LANGUAGES))))
+    if not _explaining.acquire(blocking=False):
+        raise Refused("an explanation is already being written")
+    try:
+        events = _events(root)
+        paths = wave_paths(root, run, events)
+        files = wave_files(root, paths)
+        wave = json.dumps(_wave_facts(root, run, events), ensure_ascii=False, indent=1)[:20000]
+        prompt = EXPLAIN.format(language=READBACK_LANGUAGES[lang], wave=_redact(wave),
+                                diff=_wave_diff(root, files))
+        binary = os.environ.get(CLAUDE_BIN_ENV) or "claude"
+        argv = ([binary, "-p", "--output-format", "json",
+                 "--model", (run["recipe"].get("defaults") or {}).get("model") or
+                 BUILTIN_DEFAULTS["model"], "--effort", "medium"] + EXPLAIN_ARGS)
+        env = dict(os.environ)
+        env["CLAUDE_HARNESS_AGENT_ID"] = EXPLAINER
+        t0 = time.monotonic()
+        try:
+            cp = subprocess.run(argv, input=prompt, cwd=str(root), env=env,
+                                universal_newlines=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, timeout=EXPLAIN_TIMEOUT)
+            code, out, state = cp.returncode, cp.stdout, "ended"
+        except subprocess.TimeoutExpired:
+            code, out, state = None, "", "timeout"
+        except OSError:
+            code, out, state = None, "", "error"
+        seconds = round(time.monotonic() - t0, 1)
+    finally:
+        _explaining.release()
+    final = _final_result(out)
+    if state == "ended" and (code != 0 or final is None or final.get("is_error")):
+        state = "error"
+    text = _redact(str((final or {}).get("result", "")).strip())[:MAX_EXPLANATION]
+    record = {"state": state if text else ("error" if state == "ended" else state),
+              "text": text if state == "ended" else "", "seconds": seconds, "lang": lang,
+              "files": files, "scope": "locked" if paths else "working_tree",
+              "ts": hc.now_iso()}
+
+    def put(r):
+        r.setdefault("gate", {})["explanation"] = record
+    update_run(root, run_id, put)
+    _event(root, "flow_wave_explained", run=run_id, state=record["state"], seconds=seconds,
+           files=len(files))
+    return record
+
+
 def _redact(text):
     home = str(Path.home())
     return text.replace(home, "~") if home and home != "/" else text
@@ -930,6 +1138,12 @@ def drive(root, run_id):
         run = update_run(root, run_id, gate)
         _event(root, "flow_gate_ready", run=run_id, suite_exit=suite.get("exit"),
                tracks_done=sum(v == "done" for v in results.values()), tracks=len(results))
+        if run.get("status") == "awaiting_operator":
+            try:
+                explain(root, run_id)
+            except Exception:  # the explanation informs the gate; it never blocks it
+                pass
+            run = read_run(root, run_id)
     else:
         def end(run):
             if run.get("status") != "stopped":
@@ -1059,6 +1273,10 @@ def main(argv=None):
     p = sub.add_parser("stop", help="stop a running run")
     p.add_argument("run")
     p.add_argument("--json", action="store_true")
+    p = sub.add_parser("explain", help="write the plain-words explanation of a run")
+    p.add_argument("run")
+    p.add_argument("--lang", default=None, choices=sorted(READBACK_LANGUAGES))
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("_drive", help=argparse.SUPPRESS)
     p.add_argument("run")
     a = ap.parse_args(argv)
@@ -1084,6 +1302,13 @@ def main(argv=None):
                             brief=brief, note=a.note), a.json)
         elif a.cmd == "stop":
             _print(stop(root, a.run), a.json)
+        elif a.cmd == "explain":
+            rec = explain(root, a.run, a.lang)
+            if a.json:
+                _print(rec, True)
+            else:
+                print(rec["text"] or "({})".format(rec["state"]))
+            return 0 if rec["state"] == "ended" else 1
         elif a.cmd == "_drive":
             drive(root, a.run)
     except od.Refused as e:

@@ -421,6 +421,15 @@ class TestWrites(Server):
         self.assertTrue(good[0].startswith("cd "), good[0])
         self.assertIn("W-004.json", good[1])
 
+    def test_explaining_a_run_needs_the_token_and_a_run_that_stopped_working(self):
+        status, out, _ = self.post("/api/flows/demo/launch", {"mode": "enqueue"})
+        run_id = out["result"]["id"]
+        fr.update_run(self.root, run_id, lambda r: r.update(status="running"))
+        path = "/api/runs/{}/explain".format(run_id)
+        self.assertEqual(self.post(path, {"lang": "es"}, token="nope")[0], 403)
+        self.assertEqual(self.post(path, {"lang": "es"})[0], 409)
+        self.assertNotIn("explanation", fr.read_run(self.root, run_id)["gate"])
+
     def test_unknown_write_routes_are_404(self):
         self.assertEqual(self.post("/api/blackboard", {})[0], 404)
         self.assertEqual(self.post("/api/flows/demo", {"recipe": RECIPE})[0], 404)

@@ -114,10 +114,12 @@ class Fixture(unittest.TestCase):
     def board(self):
         return json.loads((self.root / ".harness" / "blackboard.json").read_text())["tasks"]
 
-    def call_log(self):
+    def call_log(self, explainer=False):
+        """The CLI calls, without the gate's explanation unless asked for."""
         if not self.calls.exists():
             return []
-        return [json.loads(l) for l in self.calls.read_text().splitlines()]
+        calls = [json.loads(l) for l in self.calls.read_text().splitlines()]
+        return [c for c in calls if explainer or c["agent"] != fr.EXPLAINER]
 
     def events(self):
         p = self.root / ".harness" / "logs" / "events.jsonl"
@@ -423,6 +425,88 @@ class TestGateAndStop(Fixture):
         for bad in ("../x", "", ".."):
             with self.assertRaises(od.Refused):
                 fr.read_run(self.root, bad)
+
+
+class TestExplanation(Fixture):
+    """At its gate a run is explained in plain words by a read-only session."""
+
+    def gated_run(self):
+        self.write_recipe(recipe())
+        self.set_plan({"worker-a": [["produce", "T-901"]], "verifier-a": [["approve", "T-901"]],
+                       fr.EXPLAINER: [["explain", ""]]})
+        return fr.launch(self.root, "demo", "agents", foreground=True, lang="es")
+
+    def test_the_gate_carries_an_explanation_written_read_only(self):
+        run = self.gated_run()
+        self.assertEqual(run["status"], "awaiting_operator")
+        exp = run["gate"]["explanation"]
+        self.assertEqual((exp["state"], exp["text"], exp["lang"]), ("ended", "did explain", "es"))
+        call = self.call_log(explainer=True)[-1]
+        self.assertEqual(call["agent"], fr.EXPLAINER)
+        argv = call["argv"]
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "plan")
+        i = argv.index("--disallowedTools")
+        self.assertEqual(argv[i + 1:i + 5], ["Edit", "Write", "NotebookEdit", "Bash"])
+        self.assertNotIn("acceptEdits", argv)
+        prompt = call["prompt"]
+        self.assertIn("in Spanish", prompt)
+        self.assertIn("Build the thing and test it.", prompt)  # the brief
+        self.assertIn("did produce", prompt)                   # the producer's result
+        self.assertIn("did approve", prompt)                   # the verifier's result
+        self.assertIn("flow_wave_explained", [e["event"] for e in self.events()])
+
+    def test_a_failed_explanation_leaves_the_gate_as_it_was(self):
+        self.write_recipe(recipe())
+        self.set_plan({"worker-a": [["produce", "T-901"]], "verifier-a": [["approve", "T-901"]],
+                       fr.EXPLAINER: [["crash", ""]]})
+        run = fr.launch(self.root, "demo", "agents", foreground=True)
+        self.assertEqual(run["status"], "awaiting_operator")
+        self.assertEqual(run["gate"]["explanation"]["state"], "error")
+        self.assertEqual(fr.gate(self.root, run["id"], "approve")["status"], "approved")
+        self.assertEqual(run["gate"]["explanation"]["text"], "")
+
+    def test_explain_again_on_demand_and_never_while_working(self):
+        run = self.gated_run()
+        rc = fr.main(["--root", str(self.root), "explain", run["id"], "--lang", "en"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(fr.read_run(self.root, run["id"])["gate"]["explanation"]["lang"], "en")
+        fr.update_run(self.root, run["id"], lambda r: r.update(status="running"))
+        with self.assertRaises(od.Refused):
+            fr.explain(self.root, run["id"])
+
+    def test_wave_files_leave_out_the_board_bookkeeping(self):
+        repo = self.root
+        subprocess.run(["git", "init", "-q"], cwd=str(repo), check=True)
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"],
+                       cwd=str(repo), check=True)
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"],
+                       cwd=str(repo), check=True)
+        (repo / ".harness" / "bin" / "flow_runner.py").write_text("changed\n")
+        (repo / ".harness" / "blackboard.json").write_text("{}")
+        (repo / ".harness" / "tasks" / "T-1.json").write_text("{}")
+        (repo / "new_module.py").write_text("a\nb\n")
+        files = {f["path"]: f for f in fr.wave_files(repo)}
+        self.assertEqual(sorted(files), [".harness/bin/flow_runner.py", "new_module.py"])
+        self.assertEqual((files["new_module.py"]["added"], files["new_module.py"]["new"]), (2, True))
+        only = fr.wave_files(repo, [".harness/bin/flow_runner.py"])
+        self.assertEqual([f["path"] for f in only], [".harness/bin/flow_runner.py"])
+
+    def test_the_wave_is_what_its_producers_locked_and_later_suites_count(self):
+        run = {"started": "2026-12-03T10:00:00Z", "ended": "2026-12-03T11:00:00Z",
+               "gate": {"suite": {"counts": {"failed": 2}}},
+               "recipe": {"tracks": [{"producer": "worker-a"}]}}
+        events = [
+            {"ts": "2026-12-03T09:00:00Z", "event": "lock_acquired", "holder": "worker-a", "path": "old.py"},
+            {"ts": "2026-12-03T10:05:00Z", "event": "lock_acquired", "holder": "worker-a", "path": "a.py"},
+            {"ts": "2026-12-03T10:06:00Z", "event": "lock_acquired", "holder": "main", "path": "mine.py"},
+            {"ts": "2026-12-03T10:07:00Z", "event": "lock_acquired", "holder": "worker-a", "path": "a.py"},
+            {"ts": "2026-12-03T12:00:00Z", "event": "tests_run", "agent": "main", "file_count": 999,
+             "counts": {"passed": 10}},
+            {"ts": "2026-12-03T12:01:00Z", "event": "tests_run", "agent": "main", "file_count": 1,
+             "counts": {"passed": 1}}]
+        self.assertEqual(fr.wave_paths(self.root, run, events), ["a.py"])
+        later = fr._later_full_runs(self.root, run, events)
+        self.assertEqual([r["counts"] for r in later], [{"passed": 10}])
 
 
 class TestReadback(Fixture):

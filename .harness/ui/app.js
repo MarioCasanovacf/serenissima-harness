@@ -128,7 +128,7 @@
     session_holder_registered: "ev.session_holder_registered",
     session_holder_unregistered: "ev.session_holder_unregistered", notes_redacted: "ev.notes_redacted",
     flow_readback_ready: "ev.flow_readback_ready", readback_decided: "ev.readback_decided",
-    assistant_answered: "ev.assistant_answered"
+    assistant_answered: "ev.assistant_answered", flow_wave_explained: "ev.flow_wave_explained"
   };
   var ROLE_KEYS = { producer: "flows.role.producer", verifier: "flows.role.verifier", readback: "flows.role.readback" };
   function role(r) { return ROLE_KEYS[r] ? t(ROLE_KEYS[r]) : (r || ""); }
@@ -553,6 +553,50 @@
     return el("div", { cls: "suite-bar" }, [g]);
   }
 
+  // Lines added and removed per changed file, one bar each, on one scale.
+  function filesChart(files) {
+    if (!files || !files.length) return null;
+    var max = Math.max.apply(null, files.map(function (f) { return (f.added || 0) + (f.removed || 0); }).concat([1]));
+    var W = 220;
+    return el("ul", { cls: "files" }, files.map(function (f) {
+      var a = Math.round(W * (f.added || 0) / max), r = Math.round(W * (f.removed || 0) / max);
+      var bar = svg("svg", { viewBox: "0 0 " + W + " 10", width: W, height: 10, "aria-hidden": "true" }, [
+        a ? svg("rect", { x: 0, y: 0, width: Math.max(1, a), height: 10, "class": "bar-ok" }) : null,
+        r ? svg("rect", { x: a + (a ? 2 : 0), y: 0, width: Math.max(1, r), height: 10, "class": "bar-bad" }) : null
+      ]);
+      return el("li", {}, [
+        el("span", { cls: "mono", text: f.path }),
+        bar,
+        el("span", { cls: "meta", text: t(f.new ? "op.file_new" : "op.file_lines", { added: f.added == null ? "?" : f.added, removed: f.removed == null ? "?" : f.removed }) })
+      ]);
+    }));
+  }
+
+  function explainBlock(r) {
+    var exp = (r.gate && r.gate.explanation) || null;
+    function ask() {
+      S.explaining = r.id;
+      renderGates();
+      send("POST", "/api/runs/" + encodeURIComponent(r.id) + "/explain", { lang: S.lang })
+        .then(function () { S.explaining = null; loadOperator(); })
+        .catch(function (e) { S.explaining = null; say("msg-gate", reason(e), false); renderGates(); });
+    }
+    if (S.explaining === r.id) return [el("p", { cls: "meta", text: t("op.explaining") })];
+    if (exp && exp.state === "ended" && exp.text) {
+      return [
+        el("p", { cls: "meta", text: t("op.explained_by") }),
+        el("div", { cls: "reading", text: exp.text }),
+        el("p", { cls: "meta", text: t("op.files_changed") }),
+        filesChart(exp.files),
+        el("div", { cls: "row" }, [el("button", { type: "button", cls: "btn small", text: t("op.explain_again"), onclick: ask })])
+      ];
+    }
+    return [
+      el("p", { cls: exp ? "msg bad" : "meta", text: t(exp ? "op.explain_failed" : "op.no_explanation") }),
+      el("div", { cls: "row" }, [el("button", { type: "button", cls: "btn go", text: t("op.explain"), onclick: ask })])
+    ];
+  }
+
   var TRACK_KEYS = { done: "op.track_done", "sent back": "op.track_sent_back" };
   function renderGates() {
     var list = (S.operator && S.operator.gates) || [];
@@ -575,7 +619,8 @@
       });
       return el("div", { cls: "card wide" }, [
         el("div", { cls: "meta", text: r.id }),
-        el("h3", { text: t("op.gate_title", { flow: r.flow || "" }) }),
+        el("h3", { text: t("op.gate_title", { flow: r.flow || "" }) })
+      ].concat(explainBlock(r)).concat([
         el("p", { cls: "meta", text: t("op.gate_what") }),
         el("ul", { cls: "plain" }, tracks),
         el("p", { cls: "meta", text: t("op.gate_suite_what") }),
@@ -592,7 +637,7 @@
           el("button", { type: "button", cls: "btn stop", text: t("op.gate_reject"), onclick: function () { decide("reject"); } })
         ]),
         el("details", {}, [el("summary", { text: t("op.technical") }), el("pre", { cls: "note", text: suite.summary || "-" })])
-      ]);
+      ]));
     });
     if (!list.length) nodes.push(el("p", { cls: "empty", text: t("op.no_gates") }));
     nodes.push(msgNode("msg-gate"));

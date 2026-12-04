@@ -471,6 +471,13 @@ def repo_cd(root):
         return "cd " + shlex.quote(str(root))
 
 
+def explain_run(root, body, run_id):
+    return fr.explain(root, run_id, lang=str(body.get("lang") or "es"))
+
+
+explain_run.unlocked = True  # a minute of reading; writes must not wait on it
+
+
 def signature_card(path):
     """The operator's commands for an unsigned warrant, as text to copy. The console
     runs neither: signing happens on the operator's terminal, with the operator's key.
@@ -620,6 +627,7 @@ POST_ROUTES = [
                                     else None,
                                     note=str(b.get("note") or ""), via="console")),
     (re.compile(r"^/api/runs/" + ROUTE_ID + r"/stop$"), lambda root, b, r: fr.stop(root, r)),
+    (re.compile(r"^/api/runs/" + ROUTE_ID + r"/explain$"), explain_run),
     (re.compile(r"^/api/assistant/ask$"), assistant_ask),
     (re.compile(r"^/api/git/commit$"), lambda root, b: git_commit(root, b)),
     (re.compile(r"^/api/git/push$"), lambda root, b: git_push(root, b)),
