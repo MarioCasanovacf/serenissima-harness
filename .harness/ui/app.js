@@ -540,37 +540,65 @@
     fill($("op-readings"), nodes);
   }
 
+  function suiteBar(c) {
+    var passed = c.passed || 0, failed = (c.failed || 0) + (c.errors || 0) + (c.error || 0), skipped = c.skipped || 0;
+    var total = passed + failed + skipped;
+    if (!total) return null;
+    var W = 320, x = 0, parts = [["passed", passed, "bar-ok"], ["failed", failed, "bar-bad"], ["skipped", skipped, "bar-skip"]];
+    var g = svg("svg", { viewBox: "0 0 " + W + " 14", width: W, height: 14, role: "img", "aria-label": t("op.suite_words", { passed: passed, failed: failed, skipped: skipped }) },
+      parts.filter(function (p) { return p[1] > 0; }).map(function (p) {
+        var w = Math.max(2, Math.round(W * p[1] / total)), r = svg("rect", { x: x, y: 0, width: Math.max(1, w - 2), height: 14, "class": p[2] });
+        x += w; return r;
+      }));
+    return el("div", { cls: "suite-bar" }, [g]);
+  }
+
+  var TRACK_KEYS = { done: "op.track_done", "sent back": "op.track_sent_back" };
   function renderGates() {
     var list = (S.operator && S.operator.gates) || [];
     var nodes = list.map(function (r) {
-      var suite = (r.gate && r.gate.suite) || {};
+      var suite = (r.gate && r.gate.suite) || {}, c = suite.counts || {};
+      var failed = (c.failed || 0) + (c.errors || 0) + (c.error || 0);
       var noteId = "gnote-" + r.id;
       function decide(decision) {
         send("POST", "/api/runs/" + encodeURIComponent(r.id) + "/gate", { decision: decision, note: $(noteId).value })
           .then(function () { say("msg-gate", t("op.gate_done", { id: r.id, decision: status(decision === "approve" ? "approved" : "rejected") }), true); loadOperator(); loadRuns(); })
           .catch(function (e) { say("msg-gate", reason(e), false); });
       }
-      return el("div", { cls: "card" }, [
-        el("div", { cls: "meta", text: r.flow + "  " + r.id }),
-        el("h3", { text: t("op.suite", { summary: suite.summary || "-" }) }),
+      var tracks = (r.tracks || []).map(function (tr) {
+        var task = taskById(tr.task), ok = tr.status === "done";
+        return el("li", {}, [
+          el("span", { cls: statusClass(ok ? "done" : (tr.status === "sent back" ? "review" : "failed")), text: tr.task }),
+          " " + ((task && task.title) || "") + ". ",
+          el("strong", { text: t(TRACK_KEYS[tr.status] || "op.track_failed") })
+        ]);
+      });
+      return el("div", { cls: "card wide" }, [
+        el("div", { cls: "meta", text: r.id }),
+        el("h3", { text: t("op.gate_title", { flow: r.flow || "" }) }),
+        el("p", { cls: "meta", text: t("op.gate_what") }),
+        el("ul", { cls: "plain" }, tracks),
+        el("p", { cls: "meta", text: t("op.gate_suite_what") }),
+        suiteBar(c),
+        el("p", { text: t("op.suite_words", { passed: c.passed || 0, failed: failed, skipped: c.skipped || 0 }) }),
         (suite.failures || []).length ? el("div", {}, [
           el("p", { cls: "meta", text: t("op.suite_failures") }),
           el("pre", { cls: "failures", text: suite.failures.join("\n") })
-        ]) : null,
-        el("div", { cls: "chips" }, (r.tracks || []).map(function (tr) {
-          return el("span", { cls: statusClass(tr.status === "done" ? "done" : (tr.status === "sent back" ? "review" : "failed")), text: tr.task + "  " + tr.status });
-        })),
+        ]) : (failed ? el("p", { cls: "meta", text: t("op.suite_no_names") }) : null),
+        el("p", { cls: "hint", text: t("op.gate_explain") }),
         el("textarea", { id: noteId, placeholder: t("op.gate_note"), rows: "2" }),
         el("div", { cls: "row" }, [
           el("button", { type: "button", cls: "btn go", text: t("op.gate_approve"), onclick: function () { decide("approve"); } }),
           el("button", { type: "button", cls: "btn stop", text: t("op.gate_reject"), onclick: function () { decide("reject"); } })
-        ])
+        ]),
+        el("details", {}, [el("summary", { text: t("op.technical") }), el("pre", { cls: "note", text: suite.summary || "-" })])
       ]);
     });
     if (!list.length) nodes.push(el("p", { cls: "empty", text: t("op.no_gates") }));
     nodes.push(msgNode("msg-gate"));
     fill($("op-gates"), nodes);
   }
+
 
   function copyButton(text) {
     return el("button", { type: "button", cls: "btn small", text: t("common.copy"), onclick: function (ev) {
@@ -587,9 +615,18 @@
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
   }
 
+  var BLOCK_KEYS = { expired: "op.sign_blocked.expired", placeholder: "op.sign_blocked.placeholder",
+    withdrawn: "op.sign_blocked.withdrawn", unreadable: "op.sign_blocked.unreadable" };
   function renderSignatures() {
     var list = (S.operator && S.operator.signatures) || [];
     var nodes = list.map(function (s) {
+      if (s.blocked) {
+        return el("div", { cls: "card blocked" }, [
+          el("h3", { text: s.what }),
+          el("p", { cls: "msg bad", text: t("op.sign_blocked") }),
+          el("p", { cls: "meta", text: t(BLOCK_KEYS[s.blocked] || "op.sign_blocked.unreadable") })
+        ]);
+      }
       return el("div", { cls: "card" }, [
         el("h3", { text: s.what }),
         el("div", { cls: "meta", text: t("op.signature_note") })
@@ -1191,6 +1228,7 @@
     $("asst-speak").addEventListener("change", function (e) { setPref("speak", e.target.checked); if (!e.target.checked) hush(); });
     $("asst-narrate").addEventListener("change", function (e) { setPref("narrate", e.target.checked); });
     $("asst-hush").addEventListener("click", hush);
+    $("asst-test").addEventListener("click", function () { hush(); speak(t("asst.sample")); });
     $("asst-new").addEventListener("click", function () { hush(); S.asst = { session: null, log: [], busy: false }; renderAssistant(); });
     $("asst-send").addEventListener("click", function () { askAssistant($("asst-q").value); });
     $("asst-q").addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); askAssistant($("asst-q").value); } });

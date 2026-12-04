@@ -231,3 +231,11 @@ pre.failures { background: var(--oxblood-soft); color: var(--ink); padding: 6px 
 .asst-ask .meta { color: var(--grey); font-size: 12.5px; }
 input[type="checkbox"] { accent-color: var(--forest); }
 label.check { display: inline-flex; align-items: center; gap: 6px; }
+
+/* gate card and blocked drafts */
+.suite-bar svg { display: block; max-width: 100%; height: auto; }
+.suite-bar .bar-ok { fill: var(--forest); }
+.suite-bar .bar-bad { fill: var(--oxblood); }
+.suite-bar .bar-skip { fill: var(--rule); }
+ul.plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.card.blocked { border-top-color: var(--oxblood); }

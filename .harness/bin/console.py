@@ -29,6 +29,7 @@ import json  # noqa: E402
 import os  # noqa: E402
 import re  # noqa: E402
 import secrets  # noqa: E402
+import shlex  # noqa: E402
 import subprocess  # noqa: E402
 import tempfile  # noqa: E402
 import threading  # noqa: E402
@@ -439,9 +440,41 @@ def assistant_ask(root, body):
 assistant_ask.unlocked = True  # a question takes a minute; writes must not wait on it
 
 
+PLACEHOLDER_MARKS = ("placeholder", "-tbd", "not a real signing key")
+
+
+def unsignable(warrant, now=None):
+    """Why a warrant draft must not be signed, or None: withdrawn, expired, or still
+    carrying a placeholder name or key."""
+    if not isinstance(warrant, dict):
+        return "unreadable"
+    if warrant.get("withdrawn"):
+        return "withdrawn"
+    until = od.hc.parse_iso(warrant.get("valid_until"))
+    if until is not None and until <= (now or od.hc.parse_iso(od.hc.now_iso())):
+        return "expired"
+    if any(m in json.dumps(warrant).lower() for m in PLACEHOLDER_MARKS):
+        return "placeholder"
+    return None
+
+
+def repo_cd(root):
+    """The `cd` into this checkout, as the operator would type it."""
+    root = Path(root).resolve()
+    try:
+        rel = root.relative_to(Path.home().resolve())
+        return "cd ~/" + shlex.quote(str(rel)) if str(rel) != "." else "cd ~"
+    except ValueError:
+        return "cd " + shlex.quote(str(root))
+
+
 def signature_card(path):
     """The operator's commands for an unsigned warrant, as text to copy. The console
-    runs neither: signing happens on the operator's terminal, with the operator's key."""
+    runs neither: signing happens on the operator's terminal, with the operator's key.
+    A draft that must not be signed carries `blocked` (the reason) and no commands."""
+    reason = unsignable(_read_json(path))
+    if reason:
+        return {"what": "warrant " + path.stem, "commands": [], "blocked": reason}
     try:
         import warrant as wr
         env, key, ns = wr.SIGN_ENV, wr.ROOT_KEY, wr.NAMESPACE
@@ -449,7 +482,8 @@ def signature_card(path):
         env, key, ns = "SSH_AUTH_SOCK= ", "<operator key>", "harness-warrant"
     rel = ".harness/warrants/" + path.name
     return {"what": "warrant " + path.stem,
-            "commands": ["{}ssh-keygen -Y sign -f {} -n {} {}".format(env, key, ns, rel),
+            "commands": [repo_cd(path.parents[2]),
+                         "{}ssh-keygen -Y sign -f {} -n {} {}".format(env, key, ns, rel),
                          "python3 .harness/bin/warrant.py apply --warrant " + path.stem],
             "note": "unsigned draft"}
 

@@ -395,6 +395,28 @@ class TestWrites(Server):
         self.assertEqual(self.post("/api/flows/demo/launch",
                                    {"mode": "enqueue", "lang": "xx"})[0], 409)
 
+    def test_drafts_that_must_not_be_signed_carry_no_commands(self):
+        wd = self.root / ".harness" / "warrants"
+        wd.mkdir()
+        base = {"warrant_id": "W-1", "valid_until": "2099-01-01T00:00:00Z",
+                "names": [{"name": "judge-a", "pubkey": "ssh-ed25519 AAAA real"}]}
+        drafts = {"W-001": dict(base, valid_until="2020-01-01T00:00:00Z"),
+                  "W-002": dict(base, names=[{"name": "judge-tbd", "pubkey": "k"}]),
+                  "W-003": dict(base, withdrawn=True),
+                  "W-004": base}
+        for name, body in drafts.items():
+            (wd / (name + ".json")).write_text(json.dumps(body))
+        _, op, _ = self.request("GET", "/api/operator")
+        cards = {s["what"]: s for s in op["signatures"]}
+        self.assertEqual({k: cards["warrant " + k].get("blocked") for k in drafts},
+                         {"W-001": "expired", "W-002": "placeholder", "W-003": "withdrawn",
+                          "W-004": None})
+        for k in ("W-001", "W-002", "W-003"):
+            self.assertEqual(cards["warrant " + k]["commands"], [])
+        good = cards["warrant W-004"]["commands"]
+        self.assertTrue(good[0].startswith("cd "), good[0])
+        self.assertIn("W-004.json", good[1])
+
     def test_unknown_write_routes_are_404(self):
         self.assertEqual(self.post("/api/blackboard", {})[0], 404)
         self.assertEqual(self.post("/api/flows/demo", {"recipe": RECIPE})[0], 404)
