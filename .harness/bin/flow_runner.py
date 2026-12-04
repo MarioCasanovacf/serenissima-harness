@@ -981,7 +981,7 @@ def wave_files(root, paths=None):
     out = []
     # -z: one NUL-terminated record per file, never quoted; --no-renames: one path each.
     for rec in _git(root, "diff", "--numstat", "-z", "--no-renames", "HEAD").split("\0"):
-        parts = rec.split("\t")
+        parts = rec.split("\t", 2)  # a path may itself hold a tab
         if len(parts) == 3 and not parts[2].startswith(BOOKKEEPING) and keep(parts[2]):
             a, r, path = parts
             out.append({"path": path, "added": int(a) if a.isdigit() else None,
@@ -1036,8 +1036,10 @@ def _wave_facts(root, run, events=()):
 
 
 def _run_bounded(argv, prompt, cwd, env, timeout):
-    """(exit code, stdout, state) of one CLI session. On timeout the session's whole
-    process group is killed, so a child still holding stdout cannot outlive the bound."""
+    """(exit code, stdout, state) of one CLI session, never waiting past `timeout`. On
+    timeout the session's process group is killed and its pipes are closed without
+    waiting for EOF: a child that left the group (setsid) keeps running, but the
+    caller is no longer held by it."""
     try:
         proc = subprocess.Popen(argv, cwd=str(cwd), env=env, universal_newlines=True,
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -1052,7 +1054,10 @@ def _run_bounded(argv, prompt, cwd, env, timeout):
             os.killpg(proc.pid, signal.SIGKILL)
         except OSError:
             proc.kill()
-        proc.communicate()
+        proc.wait()
+        for pipe in (proc.stdin, proc.stdout, proc.stderr):
+            if pipe:
+                pipe.close()
         return None, "", "timeout"
 
 

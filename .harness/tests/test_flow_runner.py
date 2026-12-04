@@ -52,6 +52,10 @@ FAKE_CLI = textwrap.dedent('''\
     elif act == "hang":  # a child keeps stdout open long after any timeout
         subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
         import time; time.sleep(30)
+    elif act == "detach":  # a child leaves the process group and keeps stdout open
+        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(6)"],
+                         start_new_session=True)
+        import time; time.sleep(6)
     # "lie_<act>" does nothing on the board but reports exactly what "<act>" reports.
     shown = act[4:] if act.startswith("lie_") else act
     print("working...")
@@ -498,17 +502,20 @@ class TestExplanation(Fixture):
         repo = self.root
         subprocess.run(["git", "init", "-q"], cwd=str(repo), check=True)
         (repo / "seed.txt").write_text("a\n")
-        subprocess.run(["git", "add", "seed.txt"], cwd=str(repo), check=True)
+        (repo / "tab\tseed.txt").write_text("a\n")
+        subprocess.run(["git", "add", "-A"], cwd=str(repo), check=True)
         subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"],
                        cwd=str(repo), check=True)
         (repo / "seed.txt").write_text("a\nb\n")
+        (repo / "tab\tseed.txt").write_text("a\nb\n")
         (repo / "naïve módulo.py").write_text("x\n")
         (repo / "plain name.py").write_text("y\n")
-        locked = ["naïve módulo.py", "plain name.py", "seed.txt"]
+        locked = ["naïve módulo.py", "plain name.py", "seed.txt", "tab\tseed.txt"]
         files = {f["path"]: f for f in fr.wave_files(repo, locked)}
         self.assertEqual(sorted(files), sorted(locked))
         self.assertEqual(files["naïve módulo.py"]["added"], 1)
         self.assertEqual(files["seed.txt"]["added"], 1)
+        self.assertEqual(files["tab\tseed.txt"]["added"], 1)
 
     def test_a_run_that_never_started_or_has_no_recipe_is_not_explained(self):
         run = self.gated_run()
@@ -531,6 +538,12 @@ class TestExplanation(Fixture):
         self.assertLess(time.monotonic() - t0, 10)
         self.assertEqual((rec["state"], rec["text"]), ("timeout", ""))
         self.assertEqual(fr.read_run(self.root, run["id"])["status"], "awaiting_operator")
+        self.set_plan({fr.EXPLAINER: [["detach", ""]]})
+        t0 = time.monotonic()
+        with mock.patch.object(fr, "EXPLAIN_TIMEOUT", 1):
+            rec = fr.explain(self.root, run["id"])
+        self.assertLess(time.monotonic() - t0, 4)
+        self.assertEqual(rec["state"], "timeout")
 
     def test_the_wave_is_what_its_producers_locked_and_later_suites_count(self):
         run = {"started": "2026-12-03T10:00:00Z", "ended": "2026-12-03T11:00:00Z",
