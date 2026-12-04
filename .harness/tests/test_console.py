@@ -403,15 +403,19 @@ class TestWrites(Server):
         drafts = {"W-001": dict(base, valid_until="2020-01-01T00:00:00Z"),
                   "W-002": dict(base, names=[{"name": "judge-tbd", "pubkey": "k"}]),
                   "W-003": dict(base, withdrawn=True),
-                  "W-004": base}
+                  "W-004": base,
+                  "W-005": dict(base, valid_until="2020-01-01"),
+                  "W-006": dict(base, valid_until="2099-01-01T00:00:00+00:00"),
+                  "W-007": {k: v for k, v in base.items() if k != "valid_until"}}
         for name, body in drafts.items():
             (wd / (name + ".json")).write_text(json.dumps(body))
         _, op, _ = self.request("GET", "/api/operator")
         cards = {s["what"]: s for s in op["signatures"]}
         self.assertEqual({k: cards["warrant " + k].get("blocked") for k in drafts},
                          {"W-001": "expired", "W-002": "placeholder", "W-003": "withdrawn",
-                          "W-004": None})
-        for k in ("W-001", "W-002", "W-003"):
+                          "W-004": None, "W-005": "undated", "W-006": "undated",
+                          "W-007": "undated"})
+        for k in ("W-001", "W-002", "W-003", "W-005", "W-006", "W-007"):
             self.assertEqual(cards["warrant " + k]["commands"], [])
         good = cards["warrant W-004"]["commands"]
         self.assertTrue(good[0].startswith("cd "), good[0])

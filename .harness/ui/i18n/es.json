@@ -232,6 +232,7 @@
   "op.sign_blocked": "No firmes este borrador.",
   "op.sign_blocked.expired": "Ya venció: su fecha de validez pasó.",
   "op.sign_blocked.placeholder": "Tiene un nombre o una llave provisional. Hay que reemplazarlos antes de firmar.",
+  "op.sign_blocked.undated": "No tiene una fecha de validez legible.",
   "op.sign_blocked.unreadable": "No se puede leer el archivo.",
   "op.sign_blocked.withdrawn": "Está retirado: no debe aplicarse nunca.",
   "op.signature_note": "Borrador sin firma. Se firma con tu llave, fuera de la consola.",

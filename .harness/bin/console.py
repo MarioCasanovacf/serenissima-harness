@@ -444,14 +444,17 @@ PLACEHOLDER_MARKS = ("placeholder", "-tbd", "not a real signing key")
 
 
 def unsignable(warrant, now=None):
-    """Why a warrant draft must not be signed, or None: withdrawn, expired, or still
-    carrying a placeholder name or key."""
+    """Why a warrant draft must not be signed, or None: withdrawn, without a readable
+    validity date, expired, or still carrying a placeholder name or key. It fails
+    closed: a date it cannot read blocks the draft."""
     if not isinstance(warrant, dict):
         return "unreadable"
     if warrant.get("withdrawn"):
         return "withdrawn"
     until = od.hc.parse_iso(warrant.get("valid_until"))
-    if until is not None and until <= (now or od.hc.parse_iso(od.hc.now_iso())):
+    if until is None:
+        return "undated"
+    if until <= (now or od.hc.parse_iso(od.hc.now_iso())):
         return "expired"
     if any(m in json.dumps(warrant).lower() for m in PLACEHOLDER_MARKS):
         return "placeholder"

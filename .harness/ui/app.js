@@ -616,7 +616,7 @@
   }
 
   var BLOCK_KEYS = { expired: "op.sign_blocked.expired", placeholder: "op.sign_blocked.placeholder",
-    withdrawn: "op.sign_blocked.withdrawn", unreadable: "op.sign_blocked.unreadable" };
+    withdrawn: "op.sign_blocked.withdrawn", undated: "op.sign_blocked.undated", unreadable: "op.sign_blocked.unreadable" };
   function renderSignatures() {
     var list = (S.operator && S.operator.signatures) || [];
     var nodes = list.map(function (s) {

@@ -232,6 +232,7 @@
   "op.sign_blocked": "Do not sign this draft.",
   "op.sign_blocked.expired": "It has expired: its validity date has passed.",
   "op.sign_blocked.placeholder": "It carries a placeholder name or key. Replace them before signing.",
+  "op.sign_blocked.undated": "It has no readable validity date.",
   "op.sign_blocked.unreadable": "The file cannot be read.",
   "op.sign_blocked.withdrawn": "It is withdrawn: it must never be applied.",
   "op.signature_note": "Unsigned draft. It is signed with your key, outside the console.",
