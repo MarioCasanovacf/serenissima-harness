@@ -123,5 +123,25 @@ class TestLaunchCeiling(unittest.TestCase):
                       '{ n: maxSessions(r) })', js)
 
 
+
+class TestVoice(unittest.TestCase):
+    """The spoken voice prefers a natural one over the first the system lists (T-502)."""
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_natural_voices_come_first(self):
+        js = (UI / "app.js").read_text(encoding="utf-8")
+        start = js.index("  var VOICE_NAMES")
+        body = js[start:js.index("\n  }\n", js.index("function voiceFor(", start)) + 4]
+        voices = [{"name": "Eddy (Spanish (Mexico))", "lang": "es-MX"},
+                  {"name": "Grandma (Spanish (Mexico))", "lang": "es-MX"},
+                  {"name": "Paulina", "lang": "es-MX"}, {"name": "Samantha", "lang": "en-US"}]
+        probe = ("var window = {speechSynthesis: {getVoices: function () { return " +
+                 json.dumps(voices) + "; }}};\n" + body +
+                 "\nconsole.log(voiceFor('es').name + '|' + voiceFor('en').name);")
+        out = subprocess.run(["node", "-e", probe], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), "Paulina|Samantha")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1007,9 +1007,15 @@
   }
   function setPref(key, on) { try { localStorage.setItem("harness-console-" + key, on ? "1" : "0"); } catch (e) { /* storage may be off */ } }
 
+  // Natural voices first: the first Spanish voice a Mac lists can be a novelty one.
+  var VOICE_NAMES = { es: ["Paulina", "Mónica", "Monica", "Juan", "Jorge"], en: ["Samantha", "Alex", "Daniel"] };
   function voiceFor(lang) {
     if (!window.speechSynthesis) return null;
     var voices = window.speechSynthesis.getVoices() || [];
+    var names = VOICE_NAMES[lang === "en" ? "en" : "es"];
+    for (var n = 0; n < names.length; n++) {
+      for (var m = 0; m < voices.length; m++) if ((voices[m].name || "").indexOf(names[n]) === 0) return voices[m];
+    }
     var want = lang === "en" ? ["en-US", "en"] : ["es-MX", "es-US", "es"];
     for (var i = 0; i < want.length; i++) {
       for (var j = 0; j < voices.length; j++) if ((voices[j].lang || "").indexOf(want[i]) === 0) return voices[j];
