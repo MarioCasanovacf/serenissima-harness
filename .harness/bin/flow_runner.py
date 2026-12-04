@@ -923,10 +923,12 @@ _explaining = threading.Lock()
 
 
 def _git(root, *args):
+    """git's output as UTF-8 text, with paths unquoted so they match the raw paths a lock
+    records ("café.py", not "caf\\303\\251.py")."""
     try:
-        cp = subprocess.run(["git"] + list(args), cwd=str(resolve_root(root)),
-                            universal_newlines=True, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL)
+        cp = subprocess.run(["git", "-c", "core.quotePath=false"] + list(args),
+                            cwd=str(resolve_root(root)), encoding="utf-8", errors="replace",
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:
         return ""
     return cp.stdout if cp.returncode == 0 else ""
@@ -953,7 +955,7 @@ def wave_paths(root, run, events=None):
     """The paths the run's producers locked while it ran: the files the wave meant to
     change. Every write in the harness takes a lock first, so this leaves out whatever
     else sits uncommitted in the working tree."""
-    producers = {t["producer"] for t in run["recipe"]["tracks"]}
+    producers = {t.get("producer") for t in (run.get("recipe") or {}).get("tracks") or []}
     start, paths = run.get("started") or "", []
     for e in events if events is not None else _events(root):
         if (e.get("event") == "lock_acquired" and e.get("holder") in producers
@@ -977,13 +979,14 @@ def wave_files(root, paths=None):
     board's own bookkeeping files, and only `paths` when given."""
     keep = (lambda path: path in paths) if paths else (lambda path: True)
     out = []
-    for line in _git(root, "diff", "--numstat", "HEAD").splitlines():
-        parts = line.split("\t")
+    # -z: one NUL-terminated record per file, never quoted; --no-renames: one path each.
+    for rec in _git(root, "diff", "--numstat", "-z", "--no-renames", "HEAD").split("\0"):
+        parts = rec.split("\t")
         if len(parts) == 3 and not parts[2].startswith(BOOKKEEPING) and keep(parts[2]):
             a, r, path = parts
             out.append({"path": path, "added": int(a) if a.isdigit() else None,
                         "removed": int(r) if r.isdigit() else None, "new": False})
-    for path in _git(root, "ls-files", "--others", "--exclude-standard").splitlines():
+    for path in _git(root, "ls-files", "-z", "--others", "--exclude-standard").split("\0"):
         if path and not path.startswith(BOOKKEEPING) and keep(path):
             try:
                 n = len((resolve_root(root) / path).read_text(
@@ -1032,12 +1035,38 @@ def _wave_facts(root, run, events=()):
             "later_full_suite_runs": _later_full_runs(root, run, events)}
 
 
+def _run_bounded(argv, prompt, cwd, env, timeout):
+    """(exit code, stdout, state) of one CLI session. On timeout the session's whole
+    process group is killed, so a child still holding stdout cannot outlive the bound."""
+    try:
+        proc = subprocess.Popen(argv, cwd=str(cwd), env=env, universal_newlines=True,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, start_new_session=True)
+    except OSError:
+        return None, "", "error"
+    try:
+        out, _ = proc.communicate(prompt, timeout=timeout)
+        return proc.returncode, out, "ended"
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+        proc.communicate()
+        return None, "", "timeout"
+
+
 def explain(root, run_id, lang=None):
     """Write gate.explanation for a run that is no longer working. Returns the record."""
     root = resolve_root(root)
     run = read_run(root, run_id)
+    if run.get("status") == "enqueued":
+        raise Refused("{} never started; there is no wave to explain".format(run_id))
     if run.get("status") in ("running", "awaiting_readback"):
         raise Refused("{} is still working; it is explained at its gate".format(run_id))
+    if not isinstance(run.get("recipe"), dict) or not isinstance(
+            run["recipe"].get("tracks"), list):
+        raise Refused("{} has no readable recipe".format(run_id))
     lang = lang or run.get("lang") or "en"
     if lang not in READBACK_LANGUAGES:
         raise Refused("lang must be one of: {}".format(", ".join(sorted(READBACK_LANGUAGES))))
@@ -1057,15 +1086,7 @@ def explain(root, run_id, lang=None):
         env = dict(os.environ)
         env["CLAUDE_HARNESS_AGENT_ID"] = EXPLAINER
         t0 = time.monotonic()
-        try:
-            cp = subprocess.run(argv, input=prompt, cwd=str(root), env=env,
-                                universal_newlines=True, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, timeout=EXPLAIN_TIMEOUT)
-            code, out, state = cp.returncode, cp.stdout, "ended"
-        except subprocess.TimeoutExpired:
-            code, out, state = None, "", "timeout"
-        except OSError:
-            code, out, state = None, "", "error"
+        code, out, state = _run_bounded(argv, prompt, root, env, EXPLAIN_TIMEOUT)
         seconds = round(time.monotonic() - t0, 1)
     finally:
         _explaining.release()

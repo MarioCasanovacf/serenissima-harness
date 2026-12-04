@@ -49,6 +49,9 @@ FAKE_CLI = textwrap.dedent('''\
     elif act == "crash":
         sys.stderr.write("the fake fell over\\n")
         sys.exit(1)
+    elif act == "hang":  # a child keeps stdout open long after any timeout
+        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        import time; time.sleep(30)
     # "lie_<act>" does nothing on the board but reports exactly what "<act>" reports.
     shown = act[4:] if act.startswith("lie_") else act
     print("working...")
@@ -490,6 +493,44 @@ class TestExplanation(Fixture):
         self.assertEqual((files["new_module.py"]["added"], files["new_module.py"]["new"]), (2, True))
         only = fr.wave_files(repo, [".harness/bin/flow_runner.py"])
         self.assertEqual([f["path"] for f in only], [".harness/bin/flow_runner.py"])
+
+    def test_wave_files_keep_non_ascii_names_as_the_lock_recorded_them(self):
+        repo = self.root
+        subprocess.run(["git", "init", "-q"], cwd=str(repo), check=True)
+        (repo / "seed.txt").write_text("a\n")
+        subprocess.run(["git", "add", "seed.txt"], cwd=str(repo), check=True)
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"],
+                       cwd=str(repo), check=True)
+        (repo / "seed.txt").write_text("a\nb\n")
+        (repo / "naïve módulo.py").write_text("x\n")
+        (repo / "plain name.py").write_text("y\n")
+        locked = ["naïve módulo.py", "plain name.py", "seed.txt"]
+        files = {f["path"]: f for f in fr.wave_files(repo, locked)}
+        self.assertEqual(sorted(files), sorted(locked))
+        self.assertEqual(files["naïve módulo.py"]["added"], 1)
+        self.assertEqual(files["seed.txt"]["added"], 1)
+
+    def test_a_run_that_never_started_or_has_no_recipe_is_not_explained(self):
+        run = self.gated_run()
+        calls = len(self.call_log(explainer=True))
+        fr.update_run(self.root, run["id"], lambda r: r.update(status="enqueued"))
+        with self.assertRaises(od.Refused):
+            fr.explain(self.root, run["id"])
+        fr.update_run(self.root, run["id"], lambda r: (r.update(status="finished"),
+                                                       r.pop("recipe")))
+        with self.assertRaises(od.Refused):
+            fr.explain(self.root, run["id"])
+        self.assertEqual(len(self.call_log(explainer=True)), calls)
+
+    def test_an_explanation_that_hangs_is_cut_at_its_bound_children_included(self):
+        run = self.gated_run()
+        self.set_plan({fr.EXPLAINER: [["hang", ""]]})
+        t0 = time.monotonic()
+        with mock.patch.object(fr, "EXPLAIN_TIMEOUT", 1):
+            rec = fr.explain(self.root, run["id"])
+        self.assertLess(time.monotonic() - t0, 10)
+        self.assertEqual((rec["state"], rec["text"]), ("timeout", ""))
+        self.assertEqual(fr.read_run(self.root, run["id"])["status"], "awaiting_operator")
 
     def test_the_wave_is_what_its_producers_locked_and_later_suites_count(self):
         run = {"started": "2026-12-03T10:00:00Z", "ended": "2026-12-03T11:00:00Z",
