@@ -86,7 +86,7 @@ Workspace Directory
 ### A. Local Observability Pillars
 1.  **Component Observability**: Keep all prompt segments, tool descriptions, and rules in explicit Markdown files under `.harness/`. Any modification to the harness is tracked via local **Git commits** for rollback safety.
 2.  **Experience Observability**: Log all workspace changes, commands executed, and output results in `.harness/logs/transcript.jsonl` in structured JSONL format.
-3.  **Decision Observability**: Log the agent's internal expectations inside `<thought_action>` blocks and match them against the actual test/compile outcomes to observe and resolve thinking-action gaps.
+3.  **Decision Observability**: Record the expected outcome in the task note before acting (expected vs actual) and match it against the actual test/compile outcomes to observe and resolve thinking-action gaps.
 
 ### B. State Synchronization Protocol
 1. **Acquire Locks**: Check and request write locks in `.harness/locks/`.
@@ -103,13 +103,13 @@ This section provides the meta-rules for **the Coordinator** to coordinate the c
 ### A. Harness Optimization Loop (AHE Implementation)
 The Coordinator coordinates the evolution of this harness file (`claude.md`) using an observability-driven feedback loop:
 1.  **Collect Trajectories**: Parse `.harness/logs/transcript.jsonl` to analyze tool failures, command errors, and execution timeouts.
-2.  **Audit Decision Gaps**: Compare the expectations recorded in task notes and `<thought_action>` blocks against the actual test outcomes. Identify files where Claude repeatedly entered wait states or made redundant edits.
+2.  **Audit Decision Gaps**: Compare the expectations recorded in task notes against the actual test outcomes. Identify files where Claude repeatedly entered wait states or made redundant edits.
 3.  **Harness Update**: Propose specific updates to the instructions (e.g., refining the reasoning guidance, adjusting lock waits, or adding tool guardrails) and apply them to `claude.md`.
 4.  **Verification Gate**: Run validation suites. If the new harness increases success rates on development tasks, commit the updated `claude.md` using Git.
 
 ### B. Structural Guardrails for Generation
 When modifying or generating this harness, the Coordinator MUST:
 *   Ensure that **no external LLM/AI APIs** are added to the tool specifications (keep tool agency strictly local).
-*   Maintain the XML-tag format constraints (`<debugging>`, `<thought_action>`, `<transition>`) for Claude agents. Reasoning itself stays in the model's native thinking, not in tags.
+*   Maintain the XML-tag format constraints (`<debugging>`, `<transition>`) for Claude agents. Reasoning stays in the model's native thinking, and expectations go in the task note, not in tags.
 *   Enforce parallel safety rules (e.g., maintaining the locks mechanism and blackboard schemas).
 *   Verify that any new role definitions or tools added can be executed entirely within local terminal/CLI subscription environments.

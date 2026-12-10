@@ -4,14 +4,15 @@ This workspace contains the foundational specifications, research digests, refer
 
 ## The Console
 
-The harness has a local web console: `python3 .harness/bin/console.py --open` serves it on 127.0.0.1:8765 (nothing leaves the machine). Four tabs, in Spanish and English:
+The harness has a local web console: `python3 .harness/bin/console.py --open` serves it on 127.0.0.1:8765; the server listens on this machine only. Five tabs, in Spanish and English:
 
 *   **Live**: agents at work, the task board, the event stream and minutes per wave.
 *   **Operator**: everything that waits on the human: decision cards, verdicts on tasks in review, wave gates, unsigned drafts shown as commands to copy (a withdrawn, expired, undated or placeholder draft is shown blocked, never offered), and commit and push behind a leak scan. At a wave's gate a read-only session explains in plain words what the wave changed, why, which files, how it was tested, the risks and a recommendation.
 *   **Society**: names, seats, signed acts, cases and precedents.
-*   **Flows**: recipes in `.harness/flows/` you can launch as a wave of agents. Before a producer works it reads its brief back in plan mode and waits for your approval or correction.
+*   **Flows**: recipes in `.harness/flows/` you can launch as a wave of agents (each agent is a Claude Code session). In a recipe with `readback: true`, a producer first reads its brief back in plan mode and waits for your approval or correction.
+*   **Assistant**: answers questions about what the console shows; it can read the repository but never changes it, and any act it proposes runs only when you press Confirm.
 
-An assistant tab answers questions about what the console shows; it can read the repository but never changes it, and any act it proposes runs only when you press Confirm. Every write needs the token the server puts in the page, and a GET writes nothing. Design and recorded deviations: [.harness/design-T-484-ui.md](.harness/design-T-484-ui.md).
+Every write needs the token the server puts in the page, and a GET writes nothing. Design and recorded deviations: [.harness/design-T-484-ui.md](.harness/design-T-484-ui.md).
 
 ---
 
