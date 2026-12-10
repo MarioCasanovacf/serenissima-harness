@@ -1,0 +1,44 @@
+{
+  "id": "T-497",
+  "title": "test_operator_desk.py must not carry a private-key marker",
+  "description": "Commit 00ccf76 tracked test_operator_desk.py, whose KEY_LEAK literal holds the contiguous bytes '<key marker>'. test_warrant and test_dispatch_token NoPrivateKeyIsEverTracked scan tracked files for exactly those bytes and now fail (2 failed, 1408 passed). Split the literal so the file never contains the marker while the runtime value stays identical.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-03T22:12:08Z",
+      "agent": "main",
+      "note": "split literal"
+    },
+    {
+      "ts": "2026-12-03T22:12:09Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: test_operator_desk.py line 29: KEY_LEAK = '-----BEGIN OPENSSH ' + 'PRIVATE ' + 'KEY-----' (same runtime value, no contiguous marker in the file). Evidence: fast_tests.py on test_operator_desk.py, test_warrant.py, test_dispatch_token.py passes; grep -c '<key marker>' on the file prints 0."
+    },
+    {
+      "ts": "2026-12-03T22:13:14Z",
+      "agent": "verifier-t497",
+      "note": "Verifier verdict: sent back to open. Passing: diff of test_operator_desk.py changes only line 29 (KEY_LEAK split into two literals; runtime value identical, confirmed by python repr). fast_tests.py on test_operator_desk.py, test_warrant.py, test_dispatch_token.py: 173 passed, exit 0; test_operator_desk.py run directly: 69 tests OK, all leak-scan tests (KEY_LEAK users) pass. Failing: step 3 grep 'git ls-files -z | xargs -0 grep -l <key marker>' prints 4 tracked files: .harness/bin/operator_desk.py:80 (regex needle), .harness/tests/test_warrant.py:511,521 and .harness/tests/test_dispatch_token.py:408 (scanner needles), and .harness/blackboard.json:7180 (a note in the working tree; 0 matches at HEAD). None of these is a key. The tests scan only the first 4096 bytes of each tracked file and all four hits sit beyond that window (offsets 4236, 24057, 19744, 897233), so the suite does not flag them. Requested: either accept a narrowed grep (scan first 4096 bytes, or exclude detector files), or reword the blackboard note so it does not carry the marker. Premise correction: the tests forbid the marker in the first 4096 bytes of tracked files, not in any tracked file."
+    },
+    {
+      "ts": "2026-12-03T22:33:56Z",
+      "agent": "main",
+      "note": "Verifier was right that my check was too broad. The real rule (NoPrivateKeyIsEverTracked) reads the first 4096 bytes of each tracked file. The marker literal in the T-497 description is redacted; the remaining hits are the detectors themselves, beyond byte 4096."
+    },
+    {
+      "ts": "2026-12-03T22:33:56Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Acceptance: (1) test_operator_desk.py, test_warrant.py, test_dispatch_token.py pass; (2) no tracked file holds the marker in its first 4096 bytes; (3) no board note carries the marker literal; (4) operator_desk.py commit --dry-run passes its leak scan."
+    },
+    {
+      "ts": "2026-12-03T22:34:08Z",
+      "agent": "main",
+      "note": "REDACTED: 3 occurrence(s) of a withheld literal in this task's records replaced with '<key marker>'. Why: remove the literal key marker from T-497 notes"
+    },
+    {
+      "ts": "2026-12-03T22:35:08Z",
+      "agent": "verifier-t497b",
+      "note": "verifier-t497b verdict PASS, all four points hold. (1) fast_tests.py on test_operator_desk, test_warrant, test_dispatch_token: 173 passed, exit 0. (2) Scan of 653 git-tracked files, key marker in first 4096 bytes: 0 hits. Past byte 4096 only the detectors hold it: .harness/bin/operator_desk.py (regex line 80), test_warrant.py, test_dispatch_token.py. test_operator_desk.py does not hold it. (3) grep -c for the key marker: blackboard.json 0, T-497.json 0, T-496.json 0. (4) operator_desk.py commit --message-file (one-line msg in mktemp dir) --dry-run: scan clean, exit 0; no real commit run. No file edited."
+    }
+  ]
+}

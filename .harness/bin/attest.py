@@ -163,6 +163,95 @@ and the regress has to terminate at an act whose only backing is the signature a
 warrant behind it.
 """
 
+RETRACT_KIND = "retract"
+"""T-406: a speaker disowning their own act, on their own chain. Unprivileged, deliberately.
+
+WHY THIS IS NOT IN PRIVILEGED_KINDS, AND NOT AN OVERSIGHT. The criterion on PRIVILEGED_KINDS
+is "the subject is a name OTHER than the signer". A retraction's subject is the signer's own
+past act, so it fails that test the same way `commit` and `filing` do, and for the same
+reason INTENT_KIND is absent: requiring a declared intent to disown one's own error would be
+a regress with no anchor -- the correction would need to wait on a second signature of
+intent-to-correct before it could exist, which is backwards for a mechanism whose entire
+point (design T-406) is that disowning a known-false act is available IMMEDIATELY.
+
+WHAT IT IS NOT. It is not `contest`: `contest` is a DISTINCT name disputing another name's
+act, filed on the ACCUSER's own chain (DIS-5), and it already exists. You cannot retract
+someone else's statement -- that is a category error this module refuses structurally,
+because `retract()` only ever looks up a target by sequence number ON THE RETRACTOR'S OWN
+chain, so there is no parameter through which a foreign name's act could even be named.
+
+WHAT IT DOES NOT DO (PR-022 clause 4, pinned by test rather than by this sentence alone).
+Filing one changes nothing but what the reporting tools (`trace`, `verify_name`, `chain`)
+say about the target act. No counter, weight, gate or quorum anywhere in this module reads
+`retracts`, `retracts_seq` or `reason`.
+
+WHAT IT DOES NOT FIX (ACCEPTED, same key as the act it corrects). Same name, same key:
+under D-17 a holder of the key can file a false retraction of a true act exactly as it can
+file a false act in the first place. DIS-2 is the entire defence here too: a forged
+retraction is credited to the name whose key signed it, so it can damage that name's record
+and cannot enrich the forger. A test below exercises this rather than merely asserting it.
+"""
+
+WINDOWS_NOT_RATIFIED = (
+    "NOT RATIFIED: the operator's ruling of 2026-10-21 (decision 3) leaves three numbers "
+    "for a later ruling -- the objection window, the pursue-or-lapse window, and the "
+    "damages cap (design .harness/design-T-452-courts.md section 6 proposes values; none "
+    "is ratified). This module computes none of the three. It attaches no deadline, no "
+    "lapse and no damages amount to anything it signs, the way currency.py prints "
+    "NO THRESHOLD RATIFIED instead of inventing one."
+)
+"""Printed wherever a window or an amount would otherwise appear, per the instruction this
+module was built under: do not compute a number decision 3 has not ratified -- say so."""
+
+OPERATIONAL_PARAMETERS = frozenset(
+    {"task", "order", "budget", "deadline", "engine", "iteration_bound"})
+"""PR-060 clause 1's own list of six, quoted in `.harness/design-T-436-contracts.md`:
+'task, order, budget, deadline, engine, iteration bound'. The sixth is spelled with an
+underscore here ONLY because a CLI value and a dict key cannot carry a space; that spelling
+is this module's own choice, not clause 1's wording, and does not bind the clause.
+
+A COMMIT ACT (below) MUST NAME ONE OF THESE SIX, OR IT IS REFUSED. PR-060 clause 5: doubt
+resolves toward constitutional, so a parameter this module does not recognize as one of
+clause 1's six operational parameters is never silently accepted as one."""
+
+COMMIT_KIND = "commit"
+"""T-436 section 1: a CONTRACT is the agent's own signed act, filed on its OWN chain before
+the work it binds begins, setting ONE of OPERATIONAL_PARAMETERS to a stated value for one
+task. Unprivileged, deliberately -- PRIVILEGED_KINDS' own criterion is 'the subject is a
+name OTHER than the signer', and a commit's subject is the signer's own future work, which
+is exactly why `PRIVILEGED_KINDS`'s docstring already names `commit` as an example of a
+kind that fails that test, alongside `filing`.
+
+THE NAME IS THIS MODULE'S CHOICE, NOT THE DESIGN'S. T-436 section 1 states only that the
+agent files a signed, self-service act 'the shape attest.py declare_intent already uses
+for an unprivileged record' and leaves the kind unnamed ('name not binding, shape is' --
+section 5, said of `file_claim`, applies here too). `commit` is chosen because it is
+already the example name PRIVILEGED_KINDS' own docstring uses for this exact case."""
+
+ANSWER_KIND = "answer"
+"""T-452 section 2: a respondent's signed act disputing a filed claim, on the RESPONDENT'S
+OWN CHAIN -- 'the same shape T-436 section 1 already uses for the self-filed commit act...
+because an answer, like an intent, costs the answerer nothing but its own signature and
+needs no prior intent of its own' (design, quoted). Unprivileged: its subject is the
+answerer's own dispute, not another name's act. NOT a PRIVILEGED_KINDS member.
+
+WHAT THIS MODULE DOES NOT DO WITH IT. Decision 3's objection window is not ratified
+(WINDOWS_NOT_RATIFIED): filing an answer here does not check, compute or enforce any
+window. Whether an answer filed late still halts a claim is for the register that holds
+the claim (precedent.py, T-468) to decide once a window exists, not for this module to
+guess at."""
+
+APPEAL_KIND = "appeal"
+"""T-452 section 5: a party's signed act naming a verdict's sequence and case, appealing to
+the operator -- 'unprivileged, the same shape as answer' (design, quoted). Unprivileged for
+the identical reason ANSWER_KIND is: the subject is the appellant's own request for review,
+not a disposal of another name's act. NOT a PRIVILEGED_KINDS member.
+
+Filing one does not freeze, execute or compute anything here either -- T-452 section 5's
+freeze is a property of what the VERDICT's consequence does while an appeal is open, which
+is precedent.py's/a judge's concern, not this module's. WINDOWS_NOT_RATIFIED applies: no
+appeal window is computed."""
+
 INTENT_MAX_AGE_S = 24 * 3600
 """How long a declared intent stays usable.
 
@@ -173,7 +262,8 @@ default this module chose. NO THRESHOLD RATIFIED by any record.
 """
 
 PUBLIC_API = ("acts_dir", "chain", "sign_act", "verify_name", "verify_all",
-              "forks", "contest", "declare_intent", "open_intents", "trace")
+              "forks", "contest", "declare_intent", "open_intents", "trace",
+              "retract", "retractions", "commit", "answer", "appeal", "file_claim")
 
 
 class AttestError(Exception):
@@ -831,6 +921,12 @@ def verify_name(root, name) -> dict:
             bad.append({"path": a["_path"], "seq": a.get("seq"), "reason": why})
         by_prev[a.get("prev")].append(a)
 
+    retr = retractions(root, name)
+    retracted = [{"seq": a.get("seq"), "digest": a["_digest"],
+                  "retracted_by_seq": retr[a["_digest"]].get("seq"),
+                  "reason": (retr[a["_digest"]].get("body") or {}).get("reason")}
+                 for a in acts if "_unparseable" not in a and a["_digest"] in retr]
+
     unverified = {b["path"] for b in bad}
     forks_found = []
     for prev, siblings in by_prev.items():
@@ -862,7 +958,14 @@ def verify_name(root, name) -> dict:
         })
     return {"name": name, "enrolled": True, "acts": len(acts),
             "signature_failures": bad, "forks": forks_found,
-            "contested": bool(forks_found)}
+            "contested": bool(forks_found),
+            "retracted": retracted,
+            "RETRACTION_IS_NOT_INVALIDITY": (
+                "a retracted act is listed here alongside the signature verdict and is NOT "
+                "counted as a signature failure. The signature is still valid -- that is a "
+                "fact about the key. What changed is what the signer stands behind "
+                "(design T-406)."),
+            }
 
 
 def verify_all(root) -> dict:
@@ -930,6 +1033,7 @@ def trace(root, name=None) -> dict:
         acts = [a for a in chain(root, n) if "_unparseable" not in a]
         for a in acts:
             by_digest[a["_digest"]] = a
+        retr = retractions(root, n)
         for a in acts:
             kind = a.get("kind", "?")
             privileged = kind in PRIVILEGED_KINDS
@@ -945,6 +1049,7 @@ def trace(root, name=None) -> dict:
             intent_names_a_target = bool(str(ibody.get("for_ref") or ""))
             ref_agrees = (not intent_names_a_target
                           or str(ibody.get("for_ref")) == str(a.get("ref") or ""))
+            retracting_act = retr.get(a["_digest"])
             row = {
                 "name": n, "seq": a.get("seq"), "kind": kind,
                 "privileged": privileged,
@@ -960,6 +1065,12 @@ def trace(root, name=None) -> dict:
                 "colegiado": issued["colegiado"] if issued else None,
                 "role": issued["role"] if issued else None,
                 "anchor": anchor,
+                # Design T-406: `complete` keeps its current meaning (the anchoring walk),
+                # so a retracted row can read `complete: true, retracted: true` -- properly
+                # signed, properly anchored, AND disowned. Collapsing the two would destroy
+                # information the whole point of retraction is to preserve.
+                "retracted": retracting_act is not None,
+                "retracted_by": retracting_act.get("seq") if retracting_act else None,
             }
             row["complete"] = bool(
                 sig_ok and issued and anchor
@@ -1010,6 +1121,7 @@ def trace(root, name=None) -> dict:
                              "missing": missing})
 
     priv = [r for r in rows if r["privileged"]]
+    retracted_rows = [r for r in rows if r["retracted"]]
     return {
         "acts_raw": len(rows),
         "acts_distinct": len({(r["name"], r["seq"]) for r in rows}),
@@ -1023,6 +1135,12 @@ def trace(root, name=None) -> dict:
         "ref_open_intent_distinct": len({(r["name"], r["seq"]) for r in ref_open}),
         "unprivileged_no_intent_raw": len(unpriv),
         "unprivileged_no_intent_distinct": len({(u["name"], u["seq"]) for u in unpriv}),
+        # TELEMETRY-PROVENANCE-A, same as every other count above: raw and distinct, never
+        # one alone. PR-022 clause 4: this is a COUNT of a report field, not a weight -- it
+        # feeds no gate, and the AST guard in test_attest_retraction.py pins that no
+        # consequence-bearing function anywhere in this module reads it or `retracted`.
+        "retracted_raw": len(retracted_rows),
+        "retracted_distinct": len({(r["name"], r["seq"]) for r in retracted_rows}),
         "anchor": anchor,
         "rows": rows,
         "gaps": gaps,
@@ -1049,6 +1167,12 @@ def trace(root, name=None) -> dict:
                                      "are files on disk, so raw and distinct agree unless "
                                      "a directory was renumbered; when they diverge the "
                                      "chain has been edited and that is the finding.",
+        "RETRACTION_DOES_NOT_CHANGE_COMPLETE": (
+            "design T-406: `retracted` and `complete` are independent fields. `complete` is "
+            "about the anchoring walk only, so a retracted row can read `complete: true, "
+            "retracted: true` -- properly signed, properly anchored, AND disowned by its own "
+            "signer. PR-022 clause 4: retracting attaches no consequence, so it changes "
+            "nothing else this report computes."),
         # The obvious way to write this note is to interpolate the on-disk fingerprint into
         # the --expect command so the operator can copy-paste it. THAT IS THE BUG, and the
         # first version of this string had it: pasting back a value read from the file under
@@ -1097,6 +1221,516 @@ def contest(root, accuser, key_path, target_name, target_seq, reason, task=None)
                           "AF_3": "this claim is permanently attributable to the "
                                   "filing name, whether or not it is upheld",
                           "AF_4": "standing requires a live binding, not an opinion"})
+
+
+# --------------------------------------------------------------------- contracts
+
+def commit(root, name, key_path, task, parameter, value) -> dict:
+    """File a CONTRACT (T-436 section 1): a signed, self-service act on `name`'s OWN chain
+    naming exactly one of OPERATIONAL_PARAMETERS and the value this name commits to, for
+    `task`, before the work it binds begins.
+
+    Unprivileged (COMMIT_KIND's own docstring says why): no prior declared intent is
+    required or consulted.
+
+    Refuses, each before anything is written:
+      - a blank task -- T-436 section 1: "a contract with no such prior act is an
+        unrecorded intention, not one a breach-finding can replay against";
+      - a parameter outside OPERATIONAL_PARAMETERS -- PR-060 clause 1's six, and clause 5's
+        own instruction that doubt resolves toward constitutional, i.e. toward refusing
+        rather than silently accepting a seventh parameter as if it were operational;
+      - a blank value -- a commit that commits to nothing sets nothing to replay against.
+
+    Does NOT compute a deadline, a breach or a damages amount. Those are what `file_claim`
+    (and, later, a judge's verdict -- outside this module) read THIS act to evaluate; this
+    function only ever writes the commitment.
+    """
+    if not str(task or "").strip():
+        raise AttestError(
+            "--task is required: a contract with no task is an unrecorded intention, not "
+            "one a breach-finding can replay against (T-436 section 1)")
+    if parameter not in OPERATIONAL_PARAMETERS:
+        raise AttestError(
+            f"{parameter!r} is not one of PR-060 clause 1's six operational parameters "
+            f"{sorted(OPERATIONAL_PARAMETERS)}. A parameter outside that list is refused: "
+            f"clause 5 resolves doubt toward constitutional, and this module treats "
+            f"silently accepting an unrecognized parameter as operational as exactly the "
+            f"wrongly-operational mistake clause 5 warns against.")
+    if not str(value or "").strip():
+        raise AttestError("--value is required: a commit with no value commits to nothing")
+    return sign_act(root, name, key_path, COMMIT_KIND, ref=parameter, task=task,
+                    body={"parameter": parameter, "value": str(value),
+                          "PR_060_CLAUSE_6": (
+                              "THIS RECORD AUTHORIZES NO CONSEQUENCE NOW. It authorizes "
+                              "the DISTINCTION and nothing else (PR-060 clause 6, quoted "
+                              "verbatim). A breach finding and any damages consequence are "
+                              "later, separate acts -- this one only records the "
+                              "commitment."),
+                          "NUMBERS_NOT_RATIFIED": WINDOWS_NOT_RATIFIED})
+
+
+def answer(root, name, key_path, task, ref, disputes) -> dict:
+    """File an answer (T-452 section 2): unprivileged, self-filed on `name`'s own chain,
+    disputing a claim -- the observed-source fact, the contract's scope, the contract's
+    existence, or a counter-claim; `disputes` says which and why.
+
+    Computes no objection window (WINDOWS_NOT_RATIFIED). Whether this answer landed "within
+    the window" is for the register that holds the claim to decide once a window exists
+    (precedent.py, T-468), not for this module to guess at.
+    """
+    if not str(disputes or "").strip():
+        raise AttestError(
+            "--disputes is required: an answer that disputes nothing is a checkbox, the "
+            "same refusal declare_intent applies to a blank --declares")
+    return sign_act(root, name, key_path, ANSWER_KIND, ref=ref, task=task,
+                    body={"disputes": disputes, "NUMBERS_NOT_RATIFIED": WINDOWS_NOT_RATIFIED})
+
+
+def appeal(root, name, key_path, task, ref, grounds) -> dict:
+    """File an appeal (T-452 section 5): unprivileged, self-filed on the appellant's own
+    chain, naming the verdict's sequence and case (`ref`) and the grounds for appeal.
+
+    Computes no appeal window and freezes nothing -- T-452 section 5's freeze is a property
+    of what a verdict's consequence does while an appeal is open, which lives outside this
+    module (a judge's/the operator's act), not here. WINDOWS_NOT_RATIFIED applies.
+    """
+    if not str(grounds or "").strip():
+        raise AttestError(
+            "--grounds is required: an appeal that states no grounds is a checkbox")
+    return sign_act(root, name, key_path, APPEAL_KIND, ref=ref, task=task,
+                    body={"grounds": grounds, "NUMBERS_NOT_RATIFIED": WINDOWS_NOT_RATIFIED})
+
+
+GAP_EQUALITY_PARAMETERS = frozenset({"task", "order", "engine"})
+GAP_ORDER_PARAMETERS = frozenset({"budget", "deadline", "iteration_bound"})
+"""T-472 acceptance criterion 4, PR-060 clause 1's six split into the two shapes a gap
+can take: `task`, `order` and `engine` disagree-or-agree (a plain mismatch IS the gap);
+`budget`, `deadline` and `iteration_bound` only breach in ONE direction -- T-436 section
+2 never names finishing early or under budget as a breach, only an OVERRUN: "tokens spent
+... exceeding the committed budget", "wall-clock time exceeding the committed deadline",
+"goal_mode.py exiting 3 after a declared lower bound than it actually ran"."""
+
+
+def _coerce_order(parameter, value):
+    """Turn a committed/observed string into something `>` can compare, for the three
+    GAP_ORDER_PARAMETERS only. `deadline` parses as an ISO instant (via `hc.parse_iso`,
+    the same parser every lease/expiry check in this harness already uses); `budget` and
+    `iteration_bound` parse as integers. Raises AttestError, not a bare exception, because
+    an unparseable committed or observed value is itself a reason this claim cannot be
+    replayed -- the same "fall closed" rule `_age_seconds` already states for a field
+    written by the party the check is meant to constrain.
+    """
+    if parameter == "deadline":
+        parsed = hc.parse_iso(str(value))
+        if parsed is None:
+            raise AttestError(
+                f"{value!r} does not parse as an ISO instant; a deadline this harness "
+                f"cannot read as a timestamp cannot be replayed against.")
+        return parsed
+    try:
+        return int(str(value).strip())
+    except ValueError:
+        raise AttestError(
+            f"{value!r} does not parse as an integer; {parameter!r} is compared as a "
+            f"count, and a value this harness cannot read as one cannot be replayed "
+            f"against.")
+
+
+def _gap(parameter, committed_value, observed_value):
+    """THE ONE COMPARATOR. Every parameter `file_claim` ever checks runs through here, and
+    nowhere else in this module decides whether a gap exists. Returns `(is_gap,
+    committed_value, observed_value)` -- a boolean and the two values, exactly what T-472's
+    acceptance criterion asks for and nothing else: no reason text, no write, no window, no
+    amount.
+
+    This is also the ONLY place in this module where an ordering comparison (`<`, `>`,
+    `<=`, `>=`) may legitimately appear outside a docstring --
+    `test_attest_contracts.py`'s `OutputShapeGuard` pins both halves of that sentence: the
+    four contract-facing functions stay clean, and this function is shown to actually use
+    one, so the guard is not vacuously trivial.
+    """
+    committed_value = str(committed_value)
+    observed_value = str(observed_value)
+    if parameter in GAP_EQUALITY_PARAMETERS:
+        return committed_value != observed_value, committed_value, observed_value
+    if parameter in GAP_ORDER_PARAMETERS:
+        committed_ord = _coerce_order(parameter, committed_value)
+        observed_ord = _coerce_order(parameter, observed_value)
+        return observed_ord > committed_ord, committed_value, observed_value
+    raise AttestError(
+        f"{parameter!r} is not one of OPERATIONAL_PARAMETERS; nothing in this module "
+        f"knows how to compare it.")
+
+
+def _events_for(root):
+    """Every parsed line of the ONE event log this `root` writes to, read fresh each call
+    (PR-010 doctrine: no cache, no side ledger). Live root -> the real
+    `.harness/logs/events.jsonl`; any other root (every test fixture) -> `<root>/events.jsonl`
+    -- the exact same `w.is_live(root)` split `_emit` already uses to decide where an act's
+    own event line goes, so a reader and a writer never disagree about which file is "the"
+    log for a given root.
+    """
+    path = hc.EVENTS if w.is_live(root) else pathlib.Path(root) / "events.jsonl"
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+def _read_deadline(root, task_id):
+    """OBSERVED SOURCE: `events.jsonl`, the task's own recorded handoff or completion.
+
+    T-436 section 2's own example: "wall-clock time exceeding the committed deadline". The
+    earliest of this task's `task_handoff` event or a `task_updated` event carrying
+    `status: "done"` is the one fact in this harness that answers "when was this task's
+    committed work actually delivered", written by a clock the committing agent does not
+    control (`blackboard.py`'s own call to `hc.now_iso()`), not a value the agent types
+    into its own commit act.
+    """
+    candidates = [e for e in _events_for(root)
+                  if str(e.get("task")) == str(task_id)
+                  and (e.get("event") == "task_handoff"
+                       or (e.get("event") == "task_updated"
+                           and e.get("status") == "done"))]
+    if not candidates:
+        raise AttestError(
+            f"no task_handoff or completed task_updated event for task {task_id!r} in "
+            f"events.jsonl. T-436 section 2: a would-be breach that cannot be stated as a "
+            f"single-task, single-comparison fact is no breach -- the harness cannot "
+            f"replay this claim.")
+    return candidates[0]["ts"], "events.jsonl"
+
+
+def _read_iteration_bound(root, task_id):
+    """OBSERVED SOURCE: `events.jsonl`'s `goal_reached`/`goal_abandoned` events, which
+    `goal_mode.py` itself writes with `iterations_used` (T-436 section 2's own example:
+    "goal_mode.py exiting 3 after a declared lower bound than it actually ran"). Only
+    present when `goal_mode.py run` was invoked with `--task <task_id>`; most historical
+    runs on this board used no `--task` at all (logged under `task: "none"`), which is
+    exactly why this reader refuses rather than guessing when nothing matches.
+    """
+    candidates = [e for e in _events_for(root)
+                  if str(e.get("task")) == str(task_id)
+                  and e.get("event") in ("goal_reached", "goal_abandoned")]
+    if not candidates:
+        raise AttestError(
+            f"no goal_mode.py run recorded against task {task_id!r} in events.jsonl "
+            f"(goal_mode.py was never invoked with --task {task_id!r}). T-436 section 2: "
+            f"the harness cannot replay this claim.")
+    return str(candidates[-1].get("iterations_used")), "goal_mode.py"
+
+
+def _usage_units_for_task(task_id):
+    """Every `usage_report.py` unit (one subagent transcript) whose own task-mention list
+    is EXACTLY `[task_id]` -- never a superset. `usage_report.py` ties tokens to task ids by
+    regex-matching `T-\\d{3}` in a unit's opening prompt, and a unit that mentions more than
+    one task has no further split between them; crediting the whole unit's tokens to any one
+    of several mentioned tasks would be exactly the cross-task aggregation T-436 section 2
+    refuses to call a replayable fact. Lazily imports `usage_report` so attest.py carries no
+    hard dependency on it at module load.
+    """
+    try:
+        import usage_report as ur
+    except ImportError as exc:
+        raise AttestError(
+            f"usage_report.py is not importable ({exc}); the harness cannot replay a "
+            f"budget or engine claim without it.")
+    units = ur.collect_units(ur.project_transcript_dir())
+    return [u for u in units if u.get("tasks") == [str(task_id)]]
+
+
+def _engine_family(model):
+    """`usage_report.py` records the raw model string (e.g. `claude-sonnet-5`); a commit
+    act's `engine` value is the coarser family this board's own ENGINE column uses (`claude`,
+    `gemini`, `any`). This maps the former to the latter by substring, falling back to the
+    raw model string unchanged when neither marker matches, so an unrecognized model is
+    reported as itself rather than silently coerced into a wrong family."""
+    low = str(model).lower()
+    if "claude" in low:
+        return "claude"
+    if "gemini" in low:
+        return "gemini"
+    return str(model)
+
+
+def _read_budget(root, task_id):
+    """OBSERVED SOURCE: `usage_report.py`'s per-run token accounting (T-436 section 2's own
+    example: "tokens spent ... exceeding the committed budget"). `raw` here is the same sum
+    `usage_report.py` itself reports as `raw` (input + cache_creation + cache_read + output)
+    for every unit that mentions this task ALONE."""
+    units = _usage_units_for_task(task_id)
+    if not units:
+        raise AttestError(
+            f"no usage_report.py unit mentions task {task_id!r} alone in its prompt; "
+            f"budget cannot be read as a single-task fact (T-436 section 2) -- the "
+            f"harness cannot replay this claim.")
+    raw = sum(u["in"] + u["out"] + u["cache_write"] + u["cache_read"] for u in units)
+    return str(raw), "usage_report.py"
+
+
+def _read_engine(root, task_id):
+    """OBSERVED SOURCE: `usage_report.py`'s per-unit model list (T-436 section 2's own
+    example: "the engine the run's transcript records differing from the one committed"),
+    mapped through `_engine_family`. Refuses when the units that mention this task alone
+    show more than one engine family -- that disagreement is itself not a single-task,
+    single-value fact."""
+    units = _usage_units_for_task(task_id)
+    if not units:
+        raise AttestError(
+            f"no usage_report.py unit mentions task {task_id!r} alone in its prompt; "
+            f"engine cannot be read as a single-task fact (T-436 section 2) -- the "
+            f"harness cannot replay this claim.")
+    families = {_engine_family(m) for u in units for m in u.get("models", [])}
+    if len(families) != 1:
+        raise AttestError(
+            f"usage_report.py units mentioning task {task_id!r} alone show "
+            f"{sorted(families)} as engine(s), not one -- the harness cannot replay this "
+            f"claim.")
+    return next(iter(families)), "usage_report.py"
+
+
+PARAMETER_READERS = {
+    "deadline": _read_deadline,
+    "iteration_bound": _read_iteration_bound,
+    "budget": _read_budget,
+    "engine": _read_engine,
+}
+"""T-472's table: PR-060 clause 1's six parameters, each mapped to the ONE harness record
+that observes it -- fixed by the PARAMETER, never chosen by the claimant, closing the
+defect the coordinator found in T-466 (`file_claim` used to take `observed_value` and
+`source` as caller-supplied arguments, so a claimant could type any value and defeat the
+gap check entirely).
+
+WHAT WAS FOUND, investigating goal_mode.py / usage_report.py / events.jsonl / the
+blackboard before building this table (T-472's own instruction):
+  - events.jsonl carries task_claimed, task_updated, task_handoff (blackboard.py's own
+    writes) and goal_mode_start/goal_reached/goal_abandoned (goal_mode.py's own writes),
+    every one of them already carrying a `task` field and a clock-stamped `ts` -- a
+    general event stream, not "the board" itself (attest.py already refuses to import
+    blackboard.py; see declare_intent's own docstring). Reading this log directly, the way
+    `_emit` already writes to it, couples this module to no board schema.
+  - goal_mode.py's `goal_reached`/`goal_abandoned` events carry `iterations_used` keyed by
+    the `--task` the caller passed it -- but most historical runs on this board never
+    passed `--task` at all (logged under `task: "none"`), so this reader is frequently
+    unable to resolve a value, not merely occasionally.
+  - usage_report.py ties tokens to task ids by regex-matching `T-\\d{3}` in a unit's
+    opening prompt, producing a SET of tasks per unit (one subagent transcript) and one
+    raw token total for the WHOLE unit -- there is no per-task split within a unit that
+    mentions more than one task. Budget and engine are therefore only ever single-task
+    facts for the subset of units whose task-mention list is a singleton; the rest are not
+    replayable, by construction, not by omission.
+  - `task` and `order` (PR-060 clause 1's remaining two) have NO reader here. T-436
+    section 2 names an independent source for budget, deadline, engine and
+    iteration_bound explicitly; it names none for task or order, and nothing found in
+    this investigation observes "which task was claimed" or "in what order" as a fact
+    about ONE task's own recorded events, independent of the self-filed commit act itself
+    -- the only existing record of a claim is the claim act that would be doing the
+    comparing. `order`, especially, is inherently a relation BETWEEN tasks (this one
+    before that one), which is exactly the cross-task aggregation T-436 section 2 refuses
+    to call a breach ("none aggregates across tasks into anything resembling a score").
+    A parameter is deliberately absent from this table rather than given a reader that
+    would guess.
+"""
+
+
+def file_claim(root, accuser, key_path, target_name, target_seq, task=None) -> dict:
+    """T-436 section 5 / T-452 section 1 / T-472: the gap-check runs INSIDE the write, not
+    before it, and the OBSERVED VALUE IS NEVER A CALLER ARGUMENT. Reads `target_name`'s own
+    commit act at `target_seq` for the committed parameter and value, looks up that
+    parameter's ONE reader in `PARAMETER_READERS` (fixed by the parameter, never chosen by
+    the accuser), and has THAT reader read the one named independent source for the commit
+    act's OWN task id. Only when the committed and observed values disagree (via `_gap`,
+    the one comparator) does this call `contest` -- kind=contest, exactly as `contest` does
+    today. When they agree, or when the parameter has no reader, this raises and returns,
+    having written nothing anywhere: no act on either chain, no event line, no file
+    (Outcome A, T-436 section 5, "There is no on-disk artifact for a future decision... to
+    read, because none was written").
+
+    T-472's OWN DEFECT, CLOSED. T-466's `file_claim` took `observed_value` and `source`
+    from the caller, so a claimant made a false claim pass the gap check by typing any
+    other value than the truth. There is no `observed_value` parameter here, and none in
+    the CLI (`--observed-value` no longer exists): a claimant cannot influence the observed
+    value through any argument, because there is no argument left that reaches it.
+
+    EVERYTHING BEFORE THE DECISION IS A READ. Nothing between opening `target_name`'s chain
+    and either raising (agreement, or no reader) or calling `contest` (gap) touches disk, so
+    Outcome A is provably inert -- the test suite checks this by hashing acts/ and the event
+    log before and after a refused filing, not by trusting this docstring.
+
+    OUTCOME B INHERITS `sign_act`'s PRIVILEGED GUARDS, UNCHANGED, BECAUSE THIS CALLS
+    `contest` RATHER THAN RE-IMPLEMENTING IT. `contest` is in PRIVILEGED_KINDS, so the
+    resulting act still needs `--task` and a prior declared intent for kind=contest on this
+    task, under the SAME held-kinds ceiling (D3b) every other privileged act uses. This
+    function adds no shortcut around any of that and no extra friction either -- a
+    claimant who lacks `contest` (held_kinds) gets the exact same "DELEGATION CEILING:
+    ... cannot sign a 'contest' act" refusal `sign_act` already raises for any other
+    delegate reaching past its ceiling, named here so the refusal is not mistaken for a
+    gap in THIS function.
+
+    Refuses, before any gap-check, if `target_seq` does not name a `commit` act that
+    actually sits on `target_name`'s OWN chain and verifies under `target_name`'s own
+    enrolled or delegated key -- "a commit reference that is not on the respondent's own
+    chain is refused".
+    """
+    acts = [a for a in chain(root, target_name) if "_unparseable" not in a]
+    commit_act = next((a for a in acts if a.get("seq") == target_seq), None)
+    if commit_act is None:
+        raise AttestError(
+            f"{target_name!r} has no act at seq {target_seq}. A claim reads the "
+            f"RESPONDENT'S OWN commit act: a reference that is not on {target_name}'s own "
+            f"chain is refused, structurally -- the same shape `retract` already uses for "
+            f"'you cannot name another chain's act'.")
+    if commit_act.get("kind") != COMMIT_KIND:
+        raise AttestError(
+            f"{target_name}#{target_seq} is kind {commit_act.get('kind')!r}, not "
+            f"{COMMIT_KIND!r}. A claim compares against a CONTRACT (T-436 section 1); only "
+            f"a {COMMIT_KIND!r} act records a committed operational value to replay "
+            f"against.")
+    keys = signing_keys(root)
+    pub = keys.get(target_name, {}).get("pubkey")
+    ok, why = (False, "no enrolled or delegated key for this name")
+    if pub:
+        ok, why = _verify_sig(root, target_name, commit_act["_path"], pub)
+    if not ok:
+        raise AttestError(
+            f"{target_name}#{target_seq} does not verify under {target_name!r}'s own key "
+            f"({why}). A claim is not filed against a reference that cannot be "
+            f"authenticated to the chain it is read from.")
+    body = commit_act.get("body") or {}
+    parameter, committed_value = body.get("parameter"), body.get("value")
+    commit_task = commit_act.get("task")
+
+    reader = PARAMETER_READERS.get(parameter)
+    if reader is None:
+        raise AttestError(
+            f"{parameter!r} has no reader in this harness. T-436 section 2: \"where it "
+            f"cannot, there is no breach, not a disputed one\" (a would-be breach that "
+            f"cannot be stated as a single-task, single-comparison fact) -- the harness "
+            f"cannot replay this claim for {parameter!r}.")
+    observed_value, source = reader(root, commit_task)
+
+    is_gap, committed_value, observed_value = _gap(parameter, committed_value,
+                                                    observed_value)
+    if not is_gap:
+        raise AttestError(
+            f"no gap: {target_name!r} committed {parameter!r}={committed_value!r} at "
+            f"{target_name}#{target_seq}, and {source!r} also reads {observed_value!r} "
+            f"for task {commit_task!r}. Outcome A (T-436 section 5): this claim is "
+            f"refused and writes nothing, anywhere -- no act, no event, no file.")
+    reason = (
+        f"breach claim against {target_name}#{target_seq} "
+        f"(commit digest {commit_act['_digest']}): committed {parameter!r}="
+        f"{committed_value!r}; observed {observed_value!r} via {source!r} for task "
+        f"{commit_task!r}. {WINDOWS_NOT_RATIFIED}")
+    return contest(root, accuser, key_path, target_name, target_seq, reason, task=task)
+
+
+# ----------------------------------------------------------------------------- retract
+
+def retractions(root, name) -> dict:
+    """Digest of a retracted act -> the retracting act, for `name`'s OWN chain, computed
+    on read (PR-010, the same doctrine `open_intents` and `delegated_keys` already apply).
+
+    There is no side ledger, and there must not be one: a mutable index of "what is
+    retracted" is exactly the roster.py cache defect a panel exploited by hand-appending one
+    entry. This re-derives the map from the chain every call.
+
+    Scoped to one name on purpose. `retract` structurally cannot target another name's act
+    (there is no parameter through which a foreign act could even be named), so a retracting
+    act can only ever carry a digest drawn from THIS SAME chain, and looking further afield
+    would be looking for something that cannot exist.
+
+    If more than one retracting act somehow names the same target -- which `retract()`
+    refuses at sign time, but a direct editor of the acts directory bypasses every refusal
+    this module ships, same as always -- the FIRST one in chain order wins here, so the
+    report is deterministic rather than last-write-wins.
+    """
+    acts = [a for a in chain(root, name) if "_unparseable" not in a]
+    out = {}
+    for a in acts:
+        if a.get("kind") != RETRACT_KIND:
+            continue
+        target_digest = (a.get("body") or {}).get("retracts")
+        if target_digest and target_digest not in out:
+            out[target_digest] = a
+    return out
+
+
+def retract(root, name, key_path, target_seq, reason) -> dict:
+    """Disown one of `name`'s own past acts, as a new signed act on the SAME chain (T-406).
+
+    Append-only, like everything else here: the target act's file is never touched. What
+    changes is that `trace`, `verify_name` and `chain` now report the retraction alongside
+    it (PR-022 clause 4: no consequence, only a changed report).
+
+    `retract` needs no declared intent -- see RETRACT_KIND's docstring for why requiring one
+    would be a regress with no anchor.
+
+    Refusals, each pinned by a test, each for a reason already learned in this module:
+
+      - the target must EXIST on `name`'s own chain at `target_seq`. There is no parameter
+        for a foreign name, so "you cannot disown another name's act" is a structural
+        property of this function's signature, not a check that could be forgotten;
+      - the target must VERIFY under `name`'s own enrolled or delegated key. Retracting a
+        digest that does not verify corrects nothing -- it would be noise wearing the shape
+        of a correction;
+      - ONE retraction per target. A second is refused rather than filed as a silent
+        duplicate, the same shape as `grant_privilege`'s second-grant refusal (T-401);
+      - a RETRACTION CANNOT BE RETRACTED. Un-disowning is not a speech act this chain can
+        represent honestly, and allowing it opens a flip-flop with no terminal state. A
+        signer who changes their mind signs a NEW act saying so; the retraction stays.
+    """
+    reason = str(reason or "").strip()
+    if not reason:
+        raise AttestError(
+            "--reason is required: a retraction that says nothing is a checkbox, the same "
+            "refusal declare_intent applies to --declares, and a checkbox anchors nothing")
+    acts = [a for a in chain(root, name) if "_unparseable" not in a]
+    target = next((a for a in acts if a.get("seq") == target_seq), None)
+    if target is None:
+        raise AttestError(
+            f"{name!r} has no act at seq {target_seq}. A retraction targets an act ON THE "
+            f"RETRACTOR'S OWN CHAIN: you cannot disown another name's act -- that is "
+            f"`contest`, a different, already-existing verb, filed on the ACCUSER's own "
+            f"chain instead.")
+    if target.get("kind") == RETRACT_KIND:
+        raise AttestError(
+            f"seq {target_seq} is itself a retraction. A retraction cannot be retracted: "
+            f"un-disowning is not a speech act this chain can represent honestly. Sign a "
+            f"NEW act saying you changed your mind; the retraction at seq {target_seq} "
+            f"stays exactly as it is.")
+    keys = signing_keys(root)
+    pub = keys.get(name, {}).get("pubkey")
+    ok, why = (False, "no enrolled or delegated key for this name")
+    if pub:
+        ok, why = _verify_sig(root, name, target["_path"], pub)
+    if not ok:
+        raise AttestError(
+            f"the target act at seq {target_seq} does not verify under {name!r}'s own key "
+            f"({why}). Retracting a digest that does not verify corrects nothing -- it is "
+            f"noise wearing the shape of a correction.")
+    existing = retractions(root, name)
+    if target["_digest"] in existing:
+        prior = existing[target["_digest"]]
+        raise AttestError(
+            f"{name!r} already retracted seq {target_seq} at seq {prior.get('seq')}. A "
+            f"second retraction of the same target is refused rather than filed as a silent "
+            f"duplicate -- the same shape as grant_privilege's second-grant refusal.")
+    return sign_act(root, name, key_path, RETRACT_KIND, ref=f"{name}#{target_seq}",
+                    body={"retracts": target["_digest"], "retracts_seq": target_seq,
+                          "reason": reason,
+                          "PR_022_CLAUSE_4": "no counter, weight, gate or quorum anywhere "
+                                            "in this module reads these fields. Filing this "
+                                            "changes only what trace/verify_name/chain say "
+                                            "about the target act."})
 
 
 # ----------------------------------------------------------------------------- cli
@@ -1173,6 +1807,56 @@ def main(argv=None) -> int:
     k.add_argument("--task", help="board task id; contest is privileged, so this is "
                                  "required and an intent must be on file first (D3a)")
 
+    rt = sub.add_parser("retract", help="disown one of your OWN past acts (design T-406); "
+                                        "unprivileged, no intent required")
+    rt.add_argument("--name", required=True, help="the retractor; must be the same name "
+                                                   "that signed the target act")
+    rt.add_argument("--key", required=True)
+    rt.add_argument("--seq", required=True, type=int, dest="target_seq",
+                    help="the sequence number, on --name's own chain, being disowned")
+    rt.add_argument("--reason", required=True, help="why; a blank reason is refused")
+
+    cm = sub.add_parser("commit", help="file a CONTRACT (T-436 S1): commit one operational "
+                                       "parameter's value for a task; unprivileged")
+    cm.add_argument("--name", required=True, help="the committing name")
+    cm.add_argument("--key", required=True)
+    cm.add_argument("--task", required=True)
+    cm.add_argument("--parameter", required=True,
+                    help="one of %s" % ", ".join(sorted(OPERATIONAL_PARAMETERS)))
+    cm.add_argument("--value", required=True)
+
+    an = sub.add_parser("answer", help="file an answer (T-452 S2): dispute a claim, on "
+                                       "your own chain; unprivileged, no window computed")
+    an.add_argument("--name", required=True, help="the respondent")
+    an.add_argument("--key", required=True)
+    an.add_argument("--task", required=True)
+    an.add_argument("--ref", default="", help="the suit/claim this answers")
+    an.add_argument("--disputes", required=True, help="what is disputed, and why")
+
+    ap_ = sub.add_parser("appeal", help="file an appeal (T-452 S5): naming the verdict's "
+                                        "seq and case; unprivileged, no window computed")
+    ap_.add_argument("--name", required=True, help="the appellant")
+    ap_.add_argument("--key", required=True)
+    ap_.add_argument("--task", required=True)
+    ap_.add_argument("--ref", required=True, help="the verdict seq and/or case appealed")
+    ap_.add_argument("--grounds", required=True)
+
+    fc = sub.add_parser("file-claim", help="T-436 S5/T-452 S1/T-472: replay a commit act "
+                                           "against the ONE independent source its own "
+                                           "parameter fixes (PARAMETER_READERS); writes "
+                                           "nothing on no gap or no reader (Outcome A), "
+                                           "signs one contest on a gap (Outcome B). No "
+                                           "--observed-value/--source: T-472 closed that "
+                                           "defect by removing them entirely.")
+    fc.add_argument("--by", required=True, dest="accuser", help="the claimant")
+    fc.add_argument("--key", required=True)
+    fc.add_argument("--name", required=True, dest="target_name",
+                    help="the respondent whose commit act is being replayed")
+    fc.add_argument("--seq", required=True, type=int, dest="target_seq",
+                    help="the respondent's commit act's sequence number")
+    fc.add_argument("--task", help="required to reach Outcome B: contest is privileged "
+                                   "(D3a) and needs a prior declared intent for this task")
+
     args = ap.parse_args(argv)
     root = w.resolve_root(args.root)
     try:
@@ -1230,13 +1914,37 @@ def main(argv=None) -> int:
         elif args.cmd == "forks":
             print(json.dumps(forks(root), indent=2, ensure_ascii=False))
         elif args.cmd == "chain":
+            retr = retractions(root, args.name)
             for a in chain(root, args.name):
+                inline = ""
+                if a.get("_digest") in retr:
+                    inline = f"  RETRACTED by seq {retr[a['_digest']].get('seq')}"
                 print(f"  {a.get('seq'):>3} {a.get('kind','?'):12s} "
                       f"prev={str(a.get('prev'))[:20]:22s} "
-                      f"{'signed' if a.get('_signed') else 'UNSIGNED'}")
+                      f"{'signed' if a.get('_signed') else 'UNSIGNED'}{inline}")
         elif args.cmd == "contest":
             print(json.dumps(contest(root, args.by, args.key, args.name, args.seq,
                                      args.reason, task=args.task),
+                             indent=2, ensure_ascii=False))
+        elif args.cmd == "retract":
+            print(json.dumps(retract(root, args.name, args.key, args.target_seq,
+                                     args.reason),
+                             indent=2, ensure_ascii=False))
+        elif args.cmd == "commit":
+            print(json.dumps(commit(root, args.name, args.key, args.task, args.parameter,
+                                    args.value),
+                             indent=2, ensure_ascii=False))
+        elif args.cmd == "answer":
+            print(json.dumps(answer(root, args.name, args.key, args.task, args.ref,
+                                    args.disputes),
+                             indent=2, ensure_ascii=False))
+        elif args.cmd == "appeal":
+            print(json.dumps(appeal(root, args.name, args.key, args.task, args.ref,
+                                    args.grounds),
+                             indent=2, ensure_ascii=False))
+        elif args.cmd == "file-claim":
+            print(json.dumps(file_claim(root, args.accuser, args.key, args.target_name,
+                                        args.target_seq, task=args.task),
                              indent=2, ensure_ascii=False))
     except (AttestError, ValueError, json.JSONDecodeError) as exc:
         print(f"refused: {exc}", file=sys.stderr)
@@ -1293,13 +2001,16 @@ def _render_trace(out) -> None:
           f"{out['names_distinct']} distintos")
     print(f"sin intencion exigida  {out['unprivileged_no_intent_raw']} crudos / "
           f"{out['unprivileged_no_intent_distinct']} distintos")
+    print(f"retractados            {out['retracted_raw']} crudos / "
+          f"{out['retracted_distinct']} distintos")
     print(f"ancla                  {out['anchor'] or 'NINGUNA'}")
     for r in out["rows"]:
         mark = "ok " if r["complete"] else "INC"
+        retr = f"  RETRACTADO por seq {r['retracted_by']}" if r["retracted"] else ""
         print(f"  {mark} {r['name']:20s} seq {str(r['seq']):>3} {r['kind']:12s} "
               f"{'PRIV' if r['privileged'] else '    '} "
               f"tarea={r['task'] or '-':8s} "
-              f"warrant={r['granted_by_warrant'] or 'NINGUNO'}")
+              f"warrant={r['granted_by_warrant'] or 'NINGUNO'}{retr}")
     for g in out["gaps"]:
         print(f"\nHUECO {g['name']} seq {g['seq']} ({g['kind']})")
         for m in g["missing"]:

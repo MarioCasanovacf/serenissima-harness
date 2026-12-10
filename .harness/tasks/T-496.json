@@ -1,0 +1,24 @@
+{
+  "id": "T-496",
+  "title": "Launch confirmation counts rounds in its session ceiling",
+  "description": "The Flows tab confirmation says 'up to N Claude sessions' with N = tracks x 2, but run_track runs producer then verifier up to rounds times, so the ceiling is sum over tracks of 2 x effective rounds (track, then recipe defaults, then the built-in 2). example-wave shows 2 when it can spend 4. Fix app.js and add a test that evaluates the function with node (skip when node is absent).",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-11-18T07:16:45Z",
+      "agent": "main",
+      "note": "maxSessions(r) in app.js; confirm uses it"
+    },
+    {
+      "ts": "2026-11-18T07:16:45Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: app.js: maxSessions(r) = sum over tracks of 2 x (track.rounds || defaults.rounds || 2), used by the form.confirm_agents message. test_console_ui.py TestLaunchCeiling evaluates the function with node (4 cases) and checks the confirm call. Evidence: fast_tests.py test_console_ui.py test_console.py -> 36 passed; mutant 'return n + 2' fails test_rounds_multiply_the_ceiling. Semantics source: flow_runner.run_track (producer then verifier per round, up to effective rounds)."
+    },
+    {
+      "ts": "2026-11-18T07:21:46Z",
+      "agent": "verifier-t496",
+      "note": "Verifier verdict: ceiling matches flow_runner (run_track: 1 producer + 1 verifier session per round, rounds = track, recipe defaults, built-in 2; validation limits rounds to 1-3 so no 0 case; verify_first and early-done only reduce the count). fast_tests on test_console_ui.py + test_console.py: 36 passed. Mutant (a) drop rounds factor: caught (TestLaunchCeiling::test_rounds_multiply_the_ceiling, 2 != 4). Mutant (b) ignore track rounds override: caught (same test, 12 != 8). app.js restored; grep count = 1."
+    }
+  ]
+}

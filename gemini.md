@@ -8,7 +8,7 @@ The goal of this harness is to leverage Gemini's massive context window and nati
 
 ## 1. Harness Metadata (HarnessCard)
 
-* **Target Engine**: Gemini (Model-agnostic; optimized for Gemini 1.5 Pro / 2.0 Flash / 3.5 Flash subscription runners)
+* **Target Engine**: Gemini (model-agnostic; runs on the current Pro and Flash models available to the subscription runner)
 * **Execution Paradigm**: Subscription-based IDE Integration / Local CLI agent
 * **State Substrate**: Local workspace file system (`.harness/` directory)
 * **Orchestration Coordinator**: the strongest Claude model available in the main Claude Code session (tested with Fable 5; runs identically on Opus or Sonnet), coordinating creation and multi-agent topologies
@@ -47,7 +47,7 @@ Gemini agents execute tools in a file-based workspace environment.
 *   **Tool Discovery (do this first)**: The deterministic control plane lives in `.harness/bin/` — list that directory and read each tool's docstring/`--help` before proposing new tooling; several affordances (e.g. `lock.py status`) already exist.
 *   **Goal Mode Loop**: Run iterative edit-compile-test cycles via `python3 .harness/bin/goal_mode.py run --cmd "<test command>"` — the iteration bound is enforced mechanically (exit 3 = bound reached: stop and mark the task `blocked`).
 *   **AST Semantic Indexing**: `python3 .harness/bin/ast_index.py query <symbol>` (after `build`) retrieves structural codebase elements (classes, functions, methods) quickly.
-*   **Remote Hook Notifications**: Trigger external webhook scripts (for WeChat, Feishu, or Telegram) to report execution milestones or halt for user feedback.
+*   **Remote Hook Notifications**: `python3 .harness/bin/notify.py {init|status|send}` posts a status message to a Telegram bot or a generic JSON webhook when a long task ends or needs a human. It ships disabled (`enabled=false`, `dry_run=true`, empty url); sending real traffic for the first time is a human gate, enforced by the tool itself.
 
 ### B. Tool Call Handling
 * **Parallel Execution Rule**: Group and run non-conflicting parallel operations (e.g., multiple file reads or file searches) together. Do NOT run parallel write operations to the same file.

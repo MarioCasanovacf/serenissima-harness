@@ -21,6 +21,9 @@
 # AST index cache.
 .harness/index/
 
+# Flow runs (flow_runner.py): run state and per-step results, per machine.
+.harness/runs/
+
 # Reversible-deletion quarantine, and the archives `blackboard.py reset` writes.
 .harness/trash/
 
@@ -59,3 +62,6 @@ GEMINI_DEEPMIND_INTEGRATION_RESEARCH.md
 universal_harness_architecture.jpg
 .harness/logs/bench_sync_recommendation.md
 .harness/logs/audit_t303_protected_paths.md
+
+# Per-machine test timings written by fast_tests.py (only orders its queue).
+.harness/logs/test_durations.json

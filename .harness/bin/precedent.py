@@ -376,6 +376,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -978,11 +979,27 @@ def resolve_harness_root(args, prec_root):
     return Path(prec_root).parent
 
 
-def open_case(hroot, question, task, agent=None):
+def open_case(hroot, question, task, agent=None, claimant=None, respondent=None,
+             contract=None, damages_claimed=None):
     """Open a new registered case (T-412/S-1).
 
     Registration precedes disposal: opening is intentionally cheap and biased
     toward over-registration, while closing is gated.
+
+    T-452/T-468 extends this with an OPTIONAL suit block (claimant, respondent,
+    contract, damages_claimed), stored as `rec["suit"]` so a suit-case and an
+    ordinary case stay one schema rather than inventing a second denominator
+    (T-412's own point). When none of the four is supplied, `rec` is
+    byte-for-byte the pre-T-468 schema -- pinned by a test, since a silent
+    extra key on every case would be exactly the kind of "the two populations
+    no longer match" failure T-412 itself exists to avoid.
+
+    `damages_claimed` is the claimant's own allegation (operational-budget
+    units: tokens, tasks, deadline days -- never reputation, ruling
+    2026-10-08) and is stored here ONLY: nothing downstream in this module
+    reads it to compute a consequence (T-436 round 1/2's own rejected
+    failure mode, named in `design-T-452-courts.md` section 1), which is why
+    it is written straight into the suit dict with no further handling.
     """
     if not (question or "").strip():
         return None, "question must be non-empty"
@@ -1007,6 +1024,13 @@ def open_case(hroot, question, task, agent=None):
         "status": "open",
         "disposal": None,
     }
+    if any(v is not None for v in (claimant, respondent, contract, damages_claimed)):
+        rec["suit"] = {
+            "claimant": claimant,
+            "respondent": respondent,
+            "contract": contract,
+            "damages_claimed": damages_claimed,
+        }
     cpath = cdir / "{}.json".format(case_id)
     hc.atomic_write_json(cpath, rec)
     return rec, None
@@ -1073,7 +1097,11 @@ def dispose_case(hroot, case_id, verb, ref, by, task, ts=None):
 def cmd_case_open(args):
     prec = resolve_root(args)
     hroot = resolve_harness_root(args, prec)
-    rec, err = open_case(hroot, args.question, args.task, args.agent)
+    rec, err = open_case(hroot, args.question, args.task, args.agent,
+                         claimant=getattr(args, "claimant", None),
+                         respondent=getattr(args, "respondent", None),
+                         contract=getattr(args, "contract", None),
+                         damages_claimed=getattr(args, "damages_claimed", None))
     if err:
         return refuse("case_open_refused", err, prec, task=args.task)
     emit_event(prec, "case_opened", id=rec["id"], question=rec["question"],
@@ -1131,6 +1159,26 @@ def cmd_case_show(args):
     print("  Task:      {}".format(data.get("task")))
     print("  Opened by: {} at {}".format(data.get("opened_by"), data.get("ts")))
     print("  Status:    {}".format(data.get("status")))
+    if data.get("suit"):
+        s = data["suit"]
+        print("  Suit:      claimant={} respondent={} contract={} "
+              "damages_claimed={} (informational only)".format(
+                  s.get("claimant"), s.get("respondent"), s.get("contract"),
+                  s.get("damages_claimed")))
+        state = _suit_state(data)
+        print("  Suit state: {}".format(state))
+        if state == "appealed to the operator":
+            print("  Consequence: FROZEN until the operator rules "
+                 "(design-T-452-courts.md section 5). Appeal window: {}."
+                 .format(_SUIT_WINDOW_UNRATIFIED))
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import attest
+        for label, name, seq in _linked_acts(data):
+            line = "  Linked {} act: {}#{}".format(label, name, seq)
+            note = _act_retraction_note(attest, hroot, name, seq)
+            if note:
+                line += " [{}]".format(note)
+            print(line)
     if data.get("disposal"):
         d = data["disposal"]
         print("  Disposal:  {} via {} by {} at {}".format(d.get("verb"), d.get("ref"), d.get("by"), d.get("ts")))
@@ -1196,6 +1244,576 @@ def cmd_case_publisher_report(args):
         if report["note"]:
             print("  note:           {}".format(report["note"]))
     return 0
+
+
+# --------------------------------------------------------------------------
+# T-452/T-468: case verdict -- dispose a suit-case through a judge's signed
+# verdict act (design-T-452-courts.md section 9 item 1; section 4).
+#
+# What this does NOT build (operator rulings 2026-10-21, decision 3's three
+# unratified numbers): no deadline, no lapse window, no damages amount is
+# computed anywhere below. The damages consequence, if any, lives entirely
+# inside the judge's own signed act body (written by the judge, never by
+# this module) -- this CLI only validates the act and disposes the case.
+# --------------------------------------------------------------------------
+
+VERDICT_KIND = "verdict"
+JUDGE_COLEGIADO = "judge"
+
+
+def _judge_issue_check(hroot, name):
+    """Is `name` issued into the `judge` colegiado (T-452 section 3)?
+
+    A REFUSAL gate, unlike `classify_seat`/`eligible_report` above, which are
+    reports that never refuse (T-428 item 5, PR-017). Reads roster.json
+    directly, the same manual-read discipline `classify_seat` already uses in
+    this file, rather than importing roster.py (no cycle risk either way, but
+    this file already has the pattern). Returns None when issued into the
+    judge colegiado, else a refusal string.
+    """
+    roster_path = Path(hroot) / "roster.json"
+    if not roster_path.exists():
+        return ("{!r} is not issued in the {!r} colegiado: {} has no roster.json"
+                .format(name, JUDGE_COLEGIADO, roster_path))
+    try:
+        data = json.loads(roster_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return ("{!r} is not issued in the {!r} colegiado: roster.json unreadable: {}"
+                .format(name, JUDGE_COLEGIADO, exc))
+    names = data.get("names", {}) or {}
+    entry = names.get(name)
+    if entry is None:
+        return ("{!r} holds no name issued in this roster; a verdict must be signed by "
+                "a name issued in the {!r} colegiado (T-452 section 3)"
+                .format(name, JUDGE_COLEGIADO))
+    if entry.get("colegiado") != JUDGE_COLEGIADO:
+        return ("{!r} is issued in colegiado {!r}, not {!r}; a verdict must be signed by "
+                "a name issued in the {!r} colegiado (T-452 section 3)"
+                .format(name, entry.get("colegiado"), JUDGE_COLEGIADO, JUDGE_COLEGIADO))
+    return None
+
+
+def _verdict_ref(judge, seq):
+    """The `disposal.ref` a verdict act writes -- matches `distinguish`'s own
+    `"{by}_{seq}"` convention (cmd_distinguish, above) so both disposal verbs
+    name their act the same way."""
+    return "{}_{}".format(judge, seq)
+
+
+def _ref_already_disposes_a_case(hroot, ref, exclude_case):
+    """Is `ref` already recorded as the disposal of some OTHER registered case?
+
+    One verdict act may dispose exactly one case (T-452 section 4's own
+    reading of the T-412/S-1 refusal, extended to the act rather than only to
+    the case): without this check, a single signed verdict could be replayed
+    across every open case a judge can see.
+    """
+    cdir = cases_dir(hroot)
+    if not cdir.exists():
+        return None
+    for p in sorted(cdir.glob("C-*.json")):
+        if p.stem == exclude_case:
+            continue
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        disp = data.get("disposal") or {}
+        if data.get("status") == "disposed" and disp.get("verb") == "verdict" and disp.get("ref") == ref:
+            return data.get("id")
+    return None
+
+
+def cmd_case_verdict(args):
+    """`case verdict --case --judge --seq --task`: dispose a case through the
+    existing `dispose_case()`, verb `verdict`, after validating the referenced
+    act exactly as design-T-452-courts.md section 4 and board T-468 require.
+    """
+    prec = resolve_root(args)
+    hroot, why = harness_root_for_acts(args, prec)
+    if hroot is None:
+        return refuse("case_verdict_refused", why, prec, case=args.case, judge=args.judge,
+                      seq=args.seq, task=args.task)
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import attest
+
+    acts = attest.chain(hroot, args.judge)
+    act = next((a for a in acts if "_unparseable" not in a and a.get("seq") == args.seq), None)
+    if act is None:
+        return refuse("case_verdict_refused",
+                      "no act #{} found on {!r}'s chain in {}".format(args.seq, args.judge, hroot),
+                      prec, case=args.case, judge=args.judge, seq=args.seq, task=args.task)
+
+    if act.get("kind") != VERDICT_KIND:
+        return refuse("case_verdict_refused",
+                      "act {}#{} is kind {!r}, not {!r}: a case verdict must reference a "
+                      "signed verdict act (design-T-452-courts.md section 4)"
+                      .format(args.judge, args.seq, act.get("kind"), VERDICT_KIND),
+                      prec, case=args.case, judge=args.judge, seq=args.seq, task=args.task)
+
+    keys = attest.signing_keys(hroot)
+    if args.judge not in keys:
+        return refuse("case_verdict_refused",
+                      "{!r} holds no enrolled or delegated signing key in {}; act {}#{} "
+                      "does not verify under any key".format(args.judge, hroot, args.judge, args.seq),
+                      prec, case=args.case, judge=args.judge, seq=args.seq, task=args.task)
+    pub = keys[args.judge]["pubkey"]
+    verified, verify_why = attest._verify_sig(hroot, args.judge, act["_path"], pub)
+    if not verified:
+        return refuse("case_verdict_refused",
+                      "act {}#{} does not verify under {!r}'s own key: {}"
+                      .format(args.judge, args.seq, args.judge, verify_why),
+                      prec, case=args.case, judge=args.judge, seq=args.seq, task=args.task)
+
+    colegiado_err = _judge_issue_check(hroot, args.judge)
+    if colegiado_err:
+        return refuse("case_verdict_refused", colegiado_err, prec, case=args.case,
+                      judge=args.judge, seq=args.seq, task=args.task)
+
+    if str(act.get("task") or "") != str(args.task):
+        return refuse("case_verdict_refused",
+                      "act {}#{} was signed for task {!r}, not {!r} (task mismatch)"
+                      .format(args.judge, args.seq, act.get("task"), args.task),
+                      prec, case=args.case, judge=args.judge, seq=args.seq, task=args.task)
+
+    case_err = validate_case_for_disposal(hroot, args.case, "case verdict")
+    if case_err:
+        return refuse("case_verdict_refused", case_err, prec, case=args.case, judge=args.judge,
+                      seq=args.seq, task=args.task)
+
+    ref = _verdict_ref(args.judge, args.seq)
+    dup = _ref_already_disposes_a_case(hroot, ref, args.case)
+    if dup:
+        return refuse("case_verdict_refused",
+                      "verdict act {}#{} already disposes case {}: one verdict act may "
+                      "dispose exactly one case".format(args.judge, args.seq, dup),
+                      prec, case=args.case, judge=args.judge, seq=args.seq, task=args.task)
+
+    dispose_case(hroot, args.case, "verdict", ref, args.judge, args.task, act.get("ts"))
+    emit_event(prec, "case_verdict", case=args.case, judge=args.judge, seq=args.seq,
+              task=args.task, ref=ref)
+    print("case {} disposed by verdict: {} act #{} (task {})"
+         .format(args.case, args.judge, args.seq, args.task))
+    print("The debit this verdict orders, if any, is the judge's own act body (section 4's "
+         "published record); this CLI computes none of the unratified numbers itself.")
+    return 0
+
+
+# --------------------------------------------------------------------------
+# T-452/T-468: notice -- the respondent's board task (design-T-452-courts.md
+# section 9 item 3; section 2).
+#
+# The three numbers of operator ruling 2026-10-21 decision 3 (objection
+# window, pursue-or-lapse window, damages cap) are NOT ratified. Nothing
+# below computes a deadline: the title's deadline slot always reads the
+# literal string "window not ratified", mirroring currency.py's own
+# "NO THRESHOLD RATIFIED" convention for an unratified number.
+# --------------------------------------------------------------------------
+
+NOTICE_WINDOW_UNRATIFIED = "window not ratified"
+
+
+def cmd_case_notice(args):
+    """`case notice --case --respondent --task-id [--agent]`: publish the
+    respondent's board task through the REAL `blackboard.py add-task`
+    (design section 9 item 3), never a hand-written task file.
+    """
+    prec = resolve_root(args)
+    hroot = resolve_harness_root(args, prec)
+    case_rec = load_case(hroot, args.case)
+    if case_rec is None:
+        return refuse("case_notice_refused",
+                      "--case {} is not registered in {}".format(args.case, cases_dir(hroot)),
+                      prec, case=args.case, respondent=args.respondent, task_id=args.task_id)
+
+    title = "NOTICE to {}: answer suit {} by {}".format(
+        args.respondent, args.case, NOTICE_WINDOW_UNRATIFIED)
+    bb_script = Path(hroot) / "bin" / "blackboard.py"
+    if not bb_script.exists():
+        return refuse("case_notice_refused",
+                      "no blackboard.py at {}: notice must go through the real "
+                      "blackboard.py add-task (T-468), never a hand-written task file"
+                      .format(bb_script),
+                      prec, case=args.case, respondent=args.respondent, task_id=args.task_id)
+
+    description = ("answer suit {} (claimant/respondent/contract: see `precedent.py case "
+                   "show {}`). Objection/answer window: {}."
+                   .format(args.case, args.case, NOTICE_WINDOW_UNRATIFIED))
+    cmd = [sys.executable, str(bb_script), "add-task",
+          "--agent", args.agent, "--id", args.task_id, "--title", title,
+          "--description", description, "--role", "worker", "--engine", "any"]
+    r = subprocess.run(cmd, cwd=str(Path(hroot).parent), capture_output=True, text=True)
+    if r.returncode != 0:
+        return refuse("case_notice_refused",
+                      "blackboard.py add-task refused: {}".format((r.stderr or r.stdout).strip()),
+                      prec, case=args.case, respondent=args.respondent, task_id=args.task_id)
+
+    # T-474: stamp the notice into the suit block, ONLY when one exists, so
+    # `case show`/`_suit_state` below has a fact to read for the "noticed"
+    # word -- `case notice` itself still never requires a suit block (T-468's
+    # own behavior, unchanged) and never touches a non-suit case's schema.
+    if case_rec.get("suit"):
+        case_rec["suit"]["notice"] = {
+            "respondent": args.respondent, "task_id": args.task_id, "ts": hc.now_iso(),
+        }
+        _save_case(hroot, args.case, case_rec)
+
+    emit_event(prec, "case_notice", case=args.case, respondent=args.respondent,
+              task_id=args.task_id, deadline=NOTICE_WINDOW_UNRATIFIED)
+    print("notice filed: {!r} (board task {})".format(title, args.task_id))
+    out = (r.stdout or "").strip()
+    if out:
+        print(out)
+    return 0
+
+
+# --------------------------------------------------------------------------
+# T-452/T-474: link the claimant's contest act, the respondent's answer act
+# and a party's appeal act into the suit record; `case show` renders the
+# suit's state in words (design-T-452-courts.md sections 1, 2, 5; board
+# T-474's acceptance criteria; the state vocabulary in `_suit_state` is the
+# one AC3 names).
+#
+# Built directly against attest.py's EXISTING contest/answer/appeal/verdict
+# verbs (T-474's own scope note: T-472 is changing `file_claim`'s signature
+# in parallel, so nothing here goes through `file_claim`).
+#
+# What this does NOT build (operator ruling 2026-10-21, decision 3's three
+# UNRATIFIED numbers, same discipline `cmd_case_verdict`/`cmd_case_notice`
+# already keep above): no objection window, no pursue-or-lapse window, no
+# damages amount is computed anywhere below. `_SUIT_WINDOW_UNRATIFIED` is
+# printed wherever a window would otherwise appear, mirroring currency.py's
+# own "NO THRESHOLD RATIFIED" convention.
+# --------------------------------------------------------------------------
+
+_SUIT_WINDOW_UNRATIFIED = "not ratified"
+
+
+def _load_suit_case(hroot, case_id, verb_name):
+    """Load a registered, suit-bearing case, or a refusal string. Shared by
+    `case claim`/`case answer`/`case appeal`, none of which take the
+    claimant/respondent as flags -- they are read off the suit block itself,
+    exactly as `case verdict` already reads the judge requirement off the
+    roster rather than trusting a caller-supplied claim."""
+    if not case_id:
+        return None, None, "--case is required on every {} (T-412/S-1)".format(verb_name)
+    if not CASE_ID_RE.match(case_id):
+        return None, None, ("--case '{}' is not a valid case id format (must match "
+                            "^C-\\d+$)".format(case_id))
+    case_rec = load_case(hroot, case_id)
+    if case_rec is None:
+        return None, None, ("--case {} is not registered in {}. Call 'precedent.py case "
+                            "open' first.".format(case_id, cases_dir(hroot)))
+    suit = case_rec.get("suit")
+    if not suit:
+        return case_rec, None, (
+            "case {} has no suit block; {} applies only to a suit-case opened with "
+            "--claimant/--respondent/--contract (design-T-452-courts.md section 1)"
+            .format(case_id, verb_name))
+    return case_rec, suit, None
+
+
+def _save_case(hroot, case_id, case_rec):
+    cpath = cases_dir(hroot) / "{}.json".format(case_id)
+    hc.atomic_write_json(cpath, case_rec)
+
+
+def _find_act(acts, seq):
+    return next((a for a in acts if "_unparseable" not in a and a.get("seq") == seq), None)
+
+
+def _verify_act_sig(attest_mod, hroot, name, act):
+    keys = attest_mod.signing_keys(hroot)
+    if name not in keys:
+        return False, "{!r} holds no enrolled or delegated signing key in {}".format(name, hroot)
+    pub = keys[name]["pubkey"]
+    return attest_mod._verify_sig(hroot, name, act["_path"], pub)
+
+
+def cmd_case_claim(args):
+    """`case claim --case --claimant-seq`: record the suit's claimant's own
+    `contest` act in the suit block (section 1: "the contest act is filed,
+    named by the suit-case"). Refuses unless the act is kind `contest` on
+    the suit's CLAIMANT'S OWN chain (structural: read off that chain alone,
+    so a seq that is not there simply is not found), verifies under the
+    claimant's own key, and names the suit's respondent and contract.
+
+    "Names the suit's respondent" reads `contest`'s own fixed
+    `ref=f"{target_name}#{target_seq}"` shape (attest.py, unedited by this
+    task) -- the ref's name half must equal the suit's respondent.  "Names
+    the suit's contract" is a substring check against the act's free-text
+    `body.reason`: `contest`'s signature carries no dedicated contract
+    field and this task may not add one to attest.py, so the suit's
+    `contract` string must appear, verbatim, inside the reason the claimant
+    already wrote when filing -- disclosed here as this module's own
+    reading of "names", not a quote from any design file.
+    """
+    prec = resolve_root(args)
+    hroot, why = harness_root_for_acts(args, prec)
+    if hroot is None:
+        return refuse("case_claim_refused", why, prec, case=args.case,
+                      claimant_seq=args.claimant_seq)
+
+    case_rec, suit, err = _load_suit_case(hroot, args.case, "case claim")
+    if err:
+        return refuse("case_claim_refused", err, prec, case=args.case,
+                      claimant_seq=args.claimant_seq)
+
+    claimant = suit.get("claimant")
+    respondent = suit.get("respondent")
+    contract = suit.get("contract")
+    if not claimant:
+        return refuse("case_claim_refused",
+                      "case {}'s suit has no claimant on file".format(args.case),
+                      prec, case=args.case, claimant_seq=args.claimant_seq)
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import attest
+
+    acts = attest.chain(hroot, claimant)
+    act = _find_act(acts, args.claimant_seq)
+    if act is None:
+        return refuse("case_claim_refused",
+                      "no act #{} on {!r}'s own chain in {}: a claim act must be read off "
+                      "the SUIT'S CLAIMANT's own chain".format(args.claimant_seq, claimant, hroot),
+                      prec, case=args.case, claimant_seq=args.claimant_seq)
+    if act.get("kind") != "contest":
+        return refuse("case_claim_refused",
+                      "{}#{} is kind {!r}, not 'contest': a case claim must reference the "
+                      "claimant's own contest act"
+                      .format(claimant, args.claimant_seq, act.get("kind")),
+                      prec, case=args.case, claimant_seq=args.claimant_seq)
+    verified, verify_why = _verify_act_sig(attest, hroot, claimant, act)
+    if not verified:
+        return refuse("case_claim_refused",
+                      "{}#{} does not verify under {!r}'s own key: {}"
+                      .format(claimant, args.claimant_seq, claimant, verify_why),
+                      prec, case=args.case, claimant_seq=args.claimant_seq)
+
+    ref = act.get("ref") or ""
+    ref_target = ref.rsplit("#", 1)[0] if "#" in ref else None
+    if ref_target != respondent:
+        return refuse("case_claim_refused",
+                      "{}#{}'s ref {!r} does not name the suit's respondent {!r}"
+                      .format(claimant, args.claimant_seq, ref, respondent),
+                      prec, case=args.case, claimant_seq=args.claimant_seq)
+    reason = (act.get("body") or {}).get("reason") or ""
+    if not contract or contract not in reason:
+        return refuse("case_claim_refused",
+                      "{}#{}'s reason does not name the suit's contract {!r}"
+                      .format(claimant, args.claimant_seq, contract),
+                      prec, case=args.case, claimant_seq=args.claimant_seq)
+
+    case_rec.setdefault("suit", {})["claim"] = {
+        "by": claimant, "seq": args.claimant_seq, "ref": ref, "ts": act.get("ts"),
+    }
+    _save_case(hroot, args.case, case_rec)
+    emit_event(prec, "case_claimed", case=args.case, claimant=claimant, seq=args.claimant_seq)
+    print("case {} claimed: {}#{} linked".format(args.case, claimant, args.claimant_seq))
+    return 0
+
+
+def cmd_case_answer(args):
+    """`case answer --case --seq`: record the suit's respondent's own
+    `answer` act in the suit block (section 2: "only an answer act on the
+    respondent's own chain counts as an answer"). Refuses unless the act is
+    kind `answer` on the suit's RESPONDENT'S OWN chain, verifies under the
+    respondent's own key, and references this case (its `ref` must equal
+    `--case`, exactly)."""
+    prec = resolve_root(args)
+    hroot, why = harness_root_for_acts(args, prec)
+    if hroot is None:
+        return refuse("case_answer_refused", why, prec, case=args.case, seq=args.seq)
+
+    case_rec, suit, err = _load_suit_case(hroot, args.case, "case answer")
+    if err:
+        return refuse("case_answer_refused", err, prec, case=args.case, seq=args.seq)
+
+    respondent = suit.get("respondent")
+    if not respondent:
+        return refuse("case_answer_refused",
+                      "case {}'s suit has no respondent on file".format(args.case),
+                      prec, case=args.case, seq=args.seq)
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import attest
+
+    acts = attest.chain(hroot, respondent)
+    act = _find_act(acts, args.seq)
+    if act is None:
+        return refuse("case_answer_refused",
+                      "no act #{} on {!r}'s own chain in {}: an answer act must be read off "
+                      "the SUIT'S RESPONDENT's own chain".format(args.seq, respondent, hroot),
+                      prec, case=args.case, seq=args.seq)
+    if act.get("kind") != "answer":
+        return refuse("case_answer_refused",
+                      "{}#{} is kind {!r}, not 'answer': a case answer must reference the "
+                      "respondent's own answer act".format(respondent, args.seq, act.get("kind")),
+                      prec, case=args.case, seq=args.seq)
+    verified, verify_why = _verify_act_sig(attest, hroot, respondent, act)
+    if not verified:
+        return refuse("case_answer_refused",
+                      "{}#{} does not verify under {!r}'s own key: {}"
+                      .format(respondent, args.seq, respondent, verify_why),
+                      prec, case=args.case, seq=args.seq)
+    if (act.get("ref") or "") != args.case:
+        return refuse("case_answer_refused",
+                      "{}#{}'s ref {!r} does not reference case {!r}: an answer act must "
+                      "name the case it answers (design-T-452-courts.md section 2)"
+                      .format(respondent, args.seq, act.get("ref"), args.case),
+                      prec, case=args.case, seq=args.seq)
+
+    case_rec.setdefault("suit", {})["answer"] = {
+        "by": respondent, "seq": args.seq, "ts": act.get("ts"),
+    }
+    _save_case(hroot, args.case, case_rec)
+    emit_event(prec, "case_answered", case=args.case, respondent=respondent, seq=args.seq)
+    print("case {} answered: {}#{} linked".format(args.case, respondent, args.seq))
+    return 0
+
+
+def cmd_case_appeal(args):
+    """`case appeal --case --by --seq`: record an appeal act, by the suit's
+    claimant or respondent only, in the suit block (section 5), after a
+    verdict exists. Refuses unless `--by` is one of the suit's two parties,
+    the case is already disposed by a `verdict`, the act is kind `appeal`
+    on `--by`'s own chain and verifies, and `--by` has not already appealed
+    this case once (a second appeal by the same party is refused)."""
+    prec = resolve_root(args)
+    hroot, why = harness_root_for_acts(args, prec)
+    if hroot is None:
+        return refuse("case_appeal_refused", why, prec, case=args.case, by=args.by,
+                      seq=args.seq)
+
+    case_rec, suit, err = _load_suit_case(hroot, args.case, "case appeal")
+    if err:
+        return refuse("case_appeal_refused", err, prec, case=args.case, by=args.by,
+                      seq=args.seq)
+
+    claimant, respondent = suit.get("claimant"), suit.get("respondent")
+    if args.by not in (claimant, respondent):
+        return refuse("case_appeal_refused",
+                      "{!r} is neither the suit's claimant ({!r}) nor its respondent "
+                      "({!r}); only a party to the suit may appeal "
+                      "(design-T-452-courts.md section 5)"
+                      .format(args.by, claimant, respondent),
+                      prec, case=args.case, by=args.by, seq=args.seq)
+
+    disp = case_rec.get("disposal") or {}
+    if case_rec.get("status") != "disposed" or disp.get("verb") != "verdict":
+        return refuse("case_appeal_refused",
+                      "case {} has no verdict on file yet; an appeal may be filed only "
+                      "after `case verdict` disposes the case (design-T-452-courts.md "
+                      "section 5)".format(args.case),
+                      prec, case=args.case, by=args.by, seq=args.seq)
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import attest
+
+    acts = attest.chain(hroot, args.by)
+    act = _find_act(acts, args.seq)
+    if act is None:
+        return refuse("case_appeal_refused",
+                      "no act #{} on {!r}'s own chain in {}: an appeal act must be read off "
+                      "the APPELLANT's own chain".format(args.seq, args.by, hroot),
+                      prec, case=args.case, by=args.by, seq=args.seq)
+    if act.get("kind") != "appeal":
+        return refuse("case_appeal_refused",
+                      "{}#{} is kind {!r}, not 'appeal'".format(args.by, args.seq, act.get("kind")),
+                      prec, case=args.case, by=args.by, seq=args.seq)
+    verified, verify_why = _verify_act_sig(attest, hroot, args.by, act)
+    if not verified:
+        return refuse("case_appeal_refused",
+                      "{}#{} does not verify under {!r}'s own key: {}"
+                      .format(args.by, args.seq, args.by, verify_why),
+                      prec, case=args.case, by=args.by, seq=args.seq)
+
+    existing = suit.get("appeals") or []
+    prior = next((a for a in existing if a.get("by") == args.by), None)
+    if prior:
+        return refuse("case_appeal_refused",
+                      "{!r} already appealed this case (seq {}); a second appeal by the "
+                      "same party is refused (design-T-452-courts.md section 5)"
+                      .format(args.by, prior.get("seq")),
+                      prec, case=args.case, by=args.by, seq=args.seq)
+
+    suit_block = case_rec.setdefault("suit", {})
+    suit_block.setdefault("appeals", []).append({
+        "by": args.by, "seq": args.seq, "ts": act.get("ts"),
+    })
+    _save_case(hroot, args.case, case_rec)
+    emit_event(prec, "case_appealed", case=args.case, by=args.by, seq=args.seq)
+    print("case {} appealed by {}#{}: the verdict's consequence is FROZEN until the "
+         "operator rules (design-T-452-courts.md section 5). Appeal window: {}."
+         .format(args.case, args.by, args.seq, _SUIT_WINDOW_UNRATIFIED))
+    return 0
+
+
+def _suit_state(case_rec):
+    """The suit's state in words -- board T-474 AC-3's own vocabulary, quoted
+    exactly: "opened, claimed, noticed, answered, judged, appealed to the
+    operator". Computed ON READ, like `computed_force()` elsewhere in this
+    file: nothing here is stored, so there is no second index of suit state
+    that could go stale against the acts it is read from. Reports the most
+    advanced stage with a fact on the record behind it (most advanced first,
+    so an appealed-and-judged suit reports "appealed to the operator" rather
+    than "judged")."""
+    suit = case_rec.get("suit") or {}
+    if suit.get("appeals"):
+        return "appealed to the operator"
+    disp = case_rec.get("disposal") or {}
+    if case_rec.get("status") == "disposed" and disp.get("verb") == "verdict":
+        return "judged"
+    if suit.get("answer"):
+        return "answered"
+    if suit.get("notice"):
+        return "noticed"
+    if suit.get("claim"):
+        return "claimed"
+    return "opened"
+
+
+def _linked_acts(case_rec):
+    """Every SIGNED act linked into this suit's record, as (label, name, seq)
+    triples. `notice` is deliberately absent: `case notice` publishes a
+    board task (`cmd_case_notice`), not a signed act, so there is no chain
+    to check a retraction against."""
+    suit = case_rec.get("suit") or {}
+    out = []
+    claim = suit.get("claim")
+    if claim:
+        out.append(("claim", claim.get("by"), claim.get("seq")))
+    answer = suit.get("answer")
+    if answer:
+        out.append(("answer", answer.get("by"), answer.get("seq")))
+    disp = case_rec.get("disposal") or {}
+    if disp.get("verb") == "verdict":
+        judge = disp.get("by")
+        ref = disp.get("ref") or ""
+        prefix = "{}_".format(judge) if judge else None
+        if prefix and ref.startswith(prefix):
+            try:
+                out.append(("verdict", judge, int(ref[len(prefix):])))
+            except ValueError:
+                pass
+    for appeal in suit.get("appeals") or []:
+        out.append(("appeal", appeal.get("by"), appeal.get("seq")))
+    return out
+
+
+def _act_retraction_note(attest_mod, hroot, name, seq):
+    """Any retraction attest.py reports for `name`#`seq` -- reuses
+    `attest.verify_name`'s own "retracted" list rather than re-deriving a
+    retraction index here, so this module never carries a second, divergent
+    reading of what is retracted."""
+    if not name or seq is None:
+        return None
+    report = attest_mod.verify_name(hroot, name)
+    for r in report.get("retracted", []):
+        if r.get("seq") == seq:
+            return "RETRACTED by {}#{}: {}".format(name, r.get("retracted_by_seq"), r.get("reason"))
+    return None
 
 
 def cmd_distinguish(args):
@@ -3430,6 +4048,17 @@ def main(argv):
     p_case_open.add_argument("--question", default=None, help="the question being presented")
     p_case_open.add_argument("--task", default=None, help="issuing task, T-NNN")
     p_case_open.add_argument("--agent", default=hc.agent_id())
+    # T-452/T-468: optional suit fields. Absent entirely -> rec is byte-for-byte
+    # the pre-T-468 schema (pinned by test). damages_claimed is informational
+    # only (design-T-452-courts.md section 1): nothing in this file reads it
+    # to compute anything.
+    p_case_open.add_argument("--claimant", default=None)
+    p_case_open.add_argument("--respondent", default=None)
+    p_case_open.add_argument("--contract", default=None,
+                             help="the T-436 section 1 commit act this suit alleges breach of")
+    p_case_open.add_argument("--damages-claimed", dest="damages_claimed", default=None,
+                             help="claimant's own allegation, informational only -- never "
+                                  "read to compute a consequence (section 1)")
     p_case_open.add_argument("--json", action="store_true", default=False)
     p_case_open.add_argument("--harness-root", dest="harness_root", default=None)
     add_root_arg(p_case_open)
@@ -3459,6 +4088,71 @@ def main(argv):
     p_case_pub.add_argument("--harness-root", dest="harness_root", default=None)
     add_root_arg(p_case_pub)
     p_case_pub.set_defaults(func=cmd_case_publisher_report)
+
+    # ---- case verdict (T-452/T-468, section 9 item 1 + section 4) ----
+    p_case_verdict = case_sub.add_parser(
+        "verdict", help="dispose a case through a judge's signed verdict act "
+                        "(design-T-452-courts.md section 4)")
+    p_case_verdict.add_argument("--case", required=True, metavar="C-NNN")
+    p_case_verdict.add_argument("--judge", required=True, help="the signing name")
+    p_case_verdict.add_argument("--seq", required=True, type=int,
+                                help="the verdict act's sequence number on --judge's chain")
+    p_case_verdict.add_argument("--task", required=True,
+                                help="board task id the referenced act was signed for")
+    p_case_verdict.add_argument("--harness-root", dest="harness_root", default=None)
+    add_root_arg(p_case_verdict)
+    p_case_verdict.set_defaults(func=cmd_case_verdict)
+
+    # ---- case notice (T-452/T-468, section 9 item 3 + section 2) ----
+    p_case_notice = case_sub.add_parser(
+        "notice", help="publish the respondent's board task through blackboard.py "
+                       "add-task (design-T-452-courts.md section 2)")
+    p_case_notice.add_argument("--case", required=True, metavar="C-NNN")
+    p_case_notice.add_argument("--respondent", required=True)
+    p_case_notice.add_argument("--task-id", dest="task_id", required=True, metavar="T-NNN",
+                               help="the board task id to publish (must not already exist)")
+    p_case_notice.add_argument("--agent", default=hc.agent_id())
+    p_case_notice.add_argument("--harness-root", dest="harness_root", default=None)
+    add_root_arg(p_case_notice)
+    p_case_notice.set_defaults(func=cmd_case_notice)
+
+    # ---- case claim (T-452/T-474, section 1) ----
+    p_case_claim = case_sub.add_parser(
+        "claim", help="link the suit's claimant's own contest act into the suit record "
+                     "(design-T-452-courts.md section 1)")
+    p_case_claim.add_argument("--case", required=True, metavar="C-NNN")
+    p_case_claim.add_argument("--claimant-seq", dest="claimant_seq", required=True, type=int,
+                              help="the contest act's sequence number on the suit's "
+                                   "claimant's own chain")
+    p_case_claim.add_argument("--harness-root", dest="harness_root", default=None)
+    add_root_arg(p_case_claim)
+    p_case_claim.set_defaults(func=cmd_case_claim)
+
+    # ---- case answer (T-452/T-474, section 2) ----
+    p_case_answer = case_sub.add_parser(
+        "answer", help="link the suit's respondent's own answer act into the suit record "
+                       "(design-T-452-courts.md section 2)")
+    p_case_answer.add_argument("--case", required=True, metavar="C-NNN")
+    p_case_answer.add_argument("--seq", required=True, type=int,
+                               help="the answer act's sequence number on the suit's "
+                                    "respondent's own chain")
+    p_case_answer.add_argument("--harness-root", dest="harness_root", default=None)
+    add_root_arg(p_case_answer)
+    p_case_answer.set_defaults(func=cmd_case_answer)
+
+    # ---- case appeal (T-452/T-474, section 5) ----
+    p_case_appeal = case_sub.add_parser(
+        "appeal", help="link a party's appeal act into the suit record, after a verdict "
+                       "exists (design-T-452-courts.md section 5)")
+    p_case_appeal.add_argument("--case", required=True, metavar="C-NNN")
+    p_case_appeal.add_argument("--by", required=True,
+                               help="the appealing name: must be the suit's claimant or "
+                                    "respondent")
+    p_case_appeal.add_argument("--seq", required=True, type=int,
+                               help="the appeal act's sequence number on --by's own chain")
+    p_case_appeal.add_argument("--harness-root", dest="harness_root", default=None)
+    add_root_arg(p_case_appeal)
+    p_case_appeal.set_defaults(func=cmd_case_appeal)
 
     # T-376: refuse a repeated single-value flag rather than silently keeping the last.
     # Applied to `publish`, `confirm`, `distinguish`, and `case open`.
