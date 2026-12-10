@@ -8,7 +8,7 @@ The goal of this harness is to enable Claude-based agents to operate in parallel
 
 ## 1. Harness Metadata (HarnessCard)
 
-* **Target Engine**: Claude (model-agnostic; runs on the current Opus, Sonnet and Haiku models in a Claude Code subscription. Verifiers are dispatched on the smallest model that does the job)
+* **Target Engine**: Claude (model-agnostic; runs on the current Opus, Sonnet and Haiku models in a Claude Code subscription)
 * **Execution Paradigm**: Subscription-based CLI / Local Terminal agent
 * **State Substrate**: Local workspace file system (`.harness/` directory)
 * **Orchestration Coordinator**: the strongest Claude model available in the main Claude Code session (tested with Fable 5; runs identically on Opus or Sonnet), coordinating creation and multi-agent topologies
