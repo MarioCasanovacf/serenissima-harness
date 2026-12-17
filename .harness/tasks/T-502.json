@@ -1,0 +1,19 @@
+{
+  "id": "T-502",
+  "title": "Console voice prefers Paulina or Monica over novelty voices",
+  "description": "voiceFor tried the first es-MX voice the browser lists; on a Mac that is a novelty voice. VOICE_NAMES lists natural voices first; fallback by language as before.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-04T00:30:09Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Commit cce89aa on gen-9/identity-2026-09-23 (not yet pushed). TestVoice in test_console_ui.py; 13 passed."
+    },
+    {
+      "ts": "2026-12-04T00:30:27Z",
+      "agent": "verifier-console-r3",
+      "note": "VERIFIED (commit cce89aa, main checkout): node replay of voiceFor extracted from app.js. Paulina present: picked. es with no named voice: falls back to first es-MX voice (Grandma). en with Samantha: picked. en with no named voice: falls back to en-GB Zarvox. No voices: null. No speechSynthesis: null. Only app.js changed, 6 insertions, no other hunk. node --check OK. fast_tests.py test_console_ui.py: 13 passed."
+    }
+  ]
+}

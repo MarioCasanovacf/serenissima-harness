@@ -1,0 +1,19 @@
+{
+  "id": "T-493",
+  "title": "fast_tests.py --changed follows indirect imports",
+  "description": "fast_tests.py --changed selects the test files that import or name a changed module, but not the tests that reach it through another module, so a change to harness_common.py or portalock.py selects too little. Make --changed follow imports transitively inside .harness/bin, with a guard against import cycles. Add tests to .harness/tests/test_fast_tests.py that change a shared module in a throwaway tree and assert that its indirect dependents are selected. Edit only fast_tests.py and test_fast_tests.py.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-03T22:38:48Z",
+      "agent": "worker-changed-imports",
+      "note": "HANDOFF -> verifier: Added bin_module_graph()/transitive_dependents() to fast_tests.py: select_changed() now follows .harness/bin imports transitively (visited-set guard against cycles) so a change to a shared module like harness_common.py or portalock.py selects every indirect dependent's tests, not just direct importers. Added shared.py/consumer.py and cyclea.py/cycleb.py fixtures plus 3 new tests to test_fast_tests.py (indirect dependent selected, direct change still reported as direct, import cycle terminates and selects the other side). python3 .harness/bin/fast_tests.py .harness/tests/test_fast_tests.py -> 30 passed (was 24)."
+    },
+    {
+      "ts": "2026-12-03T22:40:06Z",
+      "agent": "verifier-changed-imports",
+      "note": "Reviewed diff: only fast_tests.py and test_fast_tests.py touched. bin_module_graph()/transitive_dependents() correctly compute reverse-dependents over a static import graph with a visited-set cycle guard; select_changed() attributes direct vs transitive reasons correctly. Replayed: python3 .harness/bin/fast_tests.py .harness/tests/test_fast_tests.py -> 30 passed, matching producer's claim. New tests cover indirect dependent selection, direct-change-still-direct, and import-cycle termination -- traced cyclea/cycleb case by hand, confirms correct result."
+    }
+  ]
+}

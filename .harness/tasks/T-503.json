@@ -1,0 +1,34 @@
+{
+  "id": "T-503",
+  "title": "Console: block signing of withdrawn, expired or placeholder warrant drafts; plain-words wave card",
+  "description": "The Operator tab offered sign commands for W-001 (withdrawn, expired 2026-11-10) and W-003 (placeholder name and key). console.unsignable() blocks withdrawn/expired/placeholder drafts; signable cards start with a cd into the checkout. Wave card in plain words with a suite bar. Probar la voz button.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-04T00:36:57Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Commit cce89aa on gen-9/identity-2026-09-23 (not pushed). test_drafts_that_must_not_be_signed_carry_no_commands; 57 passed over test_console, test_console_ui, test_assistant."
+    },
+    {
+      "ts": "2026-12-04T00:37:07Z",
+      "agent": "main",
+      "note": "Correction to the handoff note: the commit is 5231f36, not cce89aa (the first commit attempt failed on a shell quoting error)."
+    },
+    {
+      "ts": "2026-12-04T00:38:32Z",
+      "agent": "verifier-console-sign",
+      "note": "REJECTED: console.py:453-454 unsignable() fails open. parse_iso (harness_common.py:47-51) returns None for any valid_until not in exact %Y-%m-%dT%H:%M:%SZ form, and an absent valid_until also yields None, so the expiry check passes and signature_card (console.py:475-487) emits sign commands. Reproduce: write a draft with valid_until 2020-01-01 (date only), or 2020-01-01T00:00:00+00:00, or 2020-01-01T00:00:00.000Z, or delete the key; unsignable() returns None and commands are non-empty. Fix: a missing or unparseable valid_until must block (for example as unreadable or no-valid-date), with a test. Verified OK: live GET /api/operator shows W-001 blocked=expired and W-003 blocked=placeholder, both with commands []; shipped drafts W-001 (expired), W-002 (signed, listed out), W-003 (placeholder marks placeholder, -tbd, not a real signing key); cd-first command built at runtime; 57 passed over the three test files; all 207 app.js i18n keys present in en and es; no absolute user paths in diff. Note: W-001.json carries no withdrawn field, so it is blocked only by expiry; the withdrawn arm is covered only by a synthetic test."
+    },
+    {
+      "ts": "2026-12-04T00:39:13Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Fix for the REJECTED fail-open defect in commit 453a090: missing or unparseable valid_until blocks as 'undated'. Test covers date-only, +00:00 offset and missing key. 41 passed over test_console and test_console_ui. Locks released."
+    },
+    {
+      "ts": "2026-12-04T00:48:26Z",
+      "agent": "verifier-t503b",
+      "note": "VERIFIED (verifier-t503b, replayed): fast_tests.py test_console.py test_console_ui.py -> 42 passed. Adversarial unsignable() probe, 40 cases, direct import of .harness/bin/console.py with now=2026-12-03T12:00Z: every block reason fires (withdrawn; undated for missing, empty, null, numeric, bool, list, date-only, +00:00, .000Z, tz-less, 2027-02-30, garbage; expired incl. exactly-now; placeholder in name, persona, key, nested, mixed case PLACEHOLDER/-TBD/NOT A REAL SIGNING KEY, \\u-escaped; unreadable for list/str/None), precedence withdrawn>undated>expired>placeholder holds, valid/future/9999/withdrawn=False offered. Real drafts via signature_card(): W-001 blocked=expired commands=[]; W-003 blocked=placeholder commands=[]; W-002 has .sig so not listed. Synthetic valid draft in scratch root gets cd-first 3-step commands; corrupt JSON blocked unreadable; date-only blocked undated. Only mismatch in probe was my own expectation for lowercase 'z' (strptime is case-insensitive, date is legible, not a fail-open). Non-blocking notes: naive now= raises TypeError (no production caller passes now); literal PLACEHOLDER_MARKS miss Cyrillic lookalikes; far-future dates are not capped. trust/, constitutional/, keys/ git status clean; no signing performed. Housekeeping: lock.py status = no active locks; sweep = 0 expired."
+    }
+  ]
+}

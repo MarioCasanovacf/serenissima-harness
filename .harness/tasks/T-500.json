@@ -1,0 +1,29 @@
+{
+  "id": "T-500",
+  "title": "Console assistant: read-only Claude session, spoken answers, proposals run only on Confirm",
+  "description": "assistant.py asks one Claude Code session per question in plan mode with Edit/Write/NotebookEdit disallowed, with a context packet from console.assistant_context; --resume continues. PROPOSE lines are filtered to PROPOSAL_KINDS with checked fields; the page runs a proposal only on Confirm through the existing route of that act. POST /api/assistant/ask is token-guarded and does not hold the write lock. Browser speechSynthesis reads answers; the SSE stream narrates operator-relevant events. Branch gen-9/console-assistant-2026-12-03.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-03T23:01:45Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Commit c9413cd on branch gen-9/console-assistant-2026-12-03 (local). Tests: 162 passed over test_flow_runner, test_console, test_console_ui, test_operator_desk, test_assistant. Live check against the real CLI: one question answered in 8.5 s with one gate proposal, nothing executed; a follow-up resumed the same session in 13.4 s; git status unchanged."
+    },
+    {
+      "ts": "2026-12-03T23:06:54Z",
+      "agent": "verifier-console-assistant",
+      "note": "REJECTED: commit c9413cd, assistant.py id and proposal checks. (1) Trailing newline passes: RUN, TASK, DECISION and SESSION_RE (assistant.py:54, 56-58) use re.match with ^...$, and $ matches before a final newline. split_answer('PROPOSE {\"kind\":\"verdict\",\"task\":\"T-123\\n\",\"outcome\":\"done\"}') returns the proposal with task 'T-123' plus newline. The criterion says refuse bad ids. Use fullmatch or \\Z. (2) Flag-shaped session ids pass SESSION_RE (leading dash allowed): assistant_argv('--permission-mode') returns ...,'--resume','--permission-mode' (assistant.py:54, 175-185). The denylist catches the skip flags, but the id check should refuse a leading dash. (3) Non-string kind crashes the answer: check_proposal line 108 PROPOSAL_KINDS.get(obj.get('kind')) raises TypeError for a list or dict kind, and split_answer (line 140-142) catches only ValueError. split_answer('ok\\nPROPOSE {\"kind\": [\"verdict\"]}') raises TypeError; the console returns 500 and the answer is lost. It should return None. Replay: python3 -I probe with assistant_argv and split_answer from <worktree>/.harness/bin. Verified OK: argv has plan mode and the three disallowed tools, no skip flags; lock released in finally; console token check precedes the route; unlocked route; app.js has no innerHTML and no new fetch; Confirm-only proposals through the existing routes; no leak strings in the commit diff."
+    },
+    {
+      "ts": "2026-12-03T23:08:25Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Fixes for the second REJECTED round in commit 5428f36 (branch gen-9/console-assistant-2026-12-03): wait_readback re-reads at the deadline and sleeps min(poll, left); fullmatch on every id; session id cannot start with a dash; non-string kind dropped; Bash disallowed for the assistant; launch and stop proposals confirm twice. 165 passed over the five touched files."
+    },
+    {
+      "ts": "2026-12-03T23:10:47Z",
+      "agent": "verifier-console-r3",
+      "note": "VERIFIED (commit 5428f36, worktree <worktree>): defect 2, 'T-123' plus newline as task, 'r1' plus newline as run, and trailing-newline readback, gate, launch, rule values, all return no proposal with dropped=1. Defect 3, session ids '--permission-mode', '-abcdefgh', '--resume' fail SESSION_RE.fullmatch and ask() refuses before any CLI call (test_a_session_id_never_looks_like_a_flag passes); 'abcdefgh' still accepted. Defect 4, kind as list, dict, null, int, bool, or a bare list gives answer 'ok' with 0 proposals and dropped=1, no exception. Argv: plan mode, --disallowedTools Edit Write NotebookEdit Bash, no skip flags. app.js: launch and stop show Confirm then 'Yes, do it' (proposalCard, TWO_STEP); other kinds keep a single Confirm; node --check OK; en and es i18n parse with equal key sets. Tests: 165 passed over the five files. Residual, not in the listed defects and not caused by 5428f36: split_answer catches only ValueError, so a PROPOSE line with about 5000 nested brackets raises RecursionError."
+    }
+  ]
+}
