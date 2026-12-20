@@ -257,7 +257,7 @@ class TheVerdict(CourtCase):
         self.assertEqual(r2.returncode, 1)
         self.assertIn("already disposed", r2.stderr)
 
-    def test_refuses_a_verdict_act_already_disposing_another_case(self):
+    def test_a_verdict_act_cannot_be_reused_for_a_second_case(self):
         act = self.verdict_act("judge1", "T-9", self.case)
         r1 = self.cli("case", "verdict", "--case", self.case, "--judge", "judge1",
                      "--seq", str(act["seq"]), "--task", "T-9")
@@ -270,10 +270,40 @@ class TheVerdict(CourtCase):
         r2 = self.cli("case", "verdict", "--case", other_case, "--judge", "judge1",
                      "--seq", str(act["seq"]), "--task", "T-9")
         self.assertEqual(r2.returncode, 1)
-        self.assertIn("already disposes case", r2.stderr)
-        self.assertIn(self.case, r2.stderr)
+        self.assertIn("does not name case", r2.stderr)
         rec = self.load_case(other_case)
         self.assertEqual(rec["status"], "open")
+
+    # T-507: a verdict act must be signed ABOUT the case it disposes.
+
+    def _case_bytes(self, case):
+        return (self.hroot / "cases" / (case + ".json")).read_bytes()
+
+    def _verdict_with_ref(self, ref):
+        self.intent("judge1", "verdict", "T-9", declares="juicio")
+        return self.sign("judge1", "verdict", ref=ref, task="T-9", body={})
+
+    def _assert_verdict_refused(self, ref):
+        act = self._verdict_with_ref(ref)
+        before = self._case_bytes(self.case)
+        r = self.cli("case", "verdict", "--case", self.case, "--judge", "judge1",
+                    "--seq", str(act["seq"]), "--task", "T-9")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("does not name case", r.stderr)
+        self.assertIn(repr(ref), r.stderr)
+        self.assertIn(repr(self.case), r.stderr)
+        self.assertEqual(self._case_bytes(self.case), before)
+        self.assertEqual(self.load_case(self.case)["status"], "open")
+
+    def test_refuses_a_verdict_act_about_another_case(self):
+        self._assert_verdict_refused("C-999")
+
+    def test_refuses_a_verdict_act_with_an_empty_ref(self):
+        self._assert_verdict_refused("")
+
+    def test_refuses_near_miss_refs_of_the_case_id(self):
+        for ref in (self.case + "0", "x" + self.case, self.case[:-1], self.case[2:]):
+            self._assert_verdict_refused(ref)
 
     def test_damages_cap_and_windows_are_never_computed_here(self):
         """Nothing in the verdict CLI's own source names a deadline, a lapse, or a
@@ -364,6 +394,37 @@ class TheNoticeVerb(CourtCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("not registered", r.stderr)
         self.assertFalse((self.hroot / "tasks" / "T-902.json").exists())
+
+
+class TheDisposalGuard(CourtCase):
+    """Direct tests of precedent._ref_already_disposes_a_case (since T-507 the CLI
+    refuses a reused act earlier, so the guard has no behavioural test through it)."""
+
+    REF = "judge1#1"
+
+    def put_case(self, cid, status, verb, ref):
+        cdir = precedent.cases_dir(self.hroot)
+        cdir.mkdir(exist_ok=True)
+        rec = {"id": cid, "status": status}
+        if verb:
+            rec["disposal"] = {"verb": verb, "ref": ref}
+        (cdir / (cid + ".json")).write_text(json.dumps(rec), encoding="utf-8")
+
+    def test_returns_the_id_of_another_case_disposed_by_that_ref(self):
+        self.put_case("C-001", "disposed", "verdict", self.REF)
+        self.put_case("C-002", "open", None, None)
+        self.assertEqual(
+            precedent._ref_already_disposes_a_case(self.hroot, self.REF, "C-002"), "C-001")
+
+    def test_none_when_only_the_excluded_case_carries_the_ref(self):
+        self.put_case("C-001", "disposed", "verdict", self.REF)
+        self.assertIsNone(
+            precedent._ref_already_disposes_a_case(self.hroot, self.REF, "C-001"))
+
+    def test_none_when_there_is_no_cases_directory(self):
+        self.assertFalse(precedent.cases_dir(self.hroot).exists())
+        self.assertIsNone(
+            precedent._ref_already_disposes_a_case(self.hroot, self.REF, "C-001"))
 
 
 if __name__ == "__main__":

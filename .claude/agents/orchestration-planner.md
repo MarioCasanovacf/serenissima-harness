@@ -70,7 +70,7 @@ Agent id `orchestration-planner` — pass it as `--agent` in every harness CLI c
 - No source edits, no `Edit` of code files; your only writes are `plan.md`, task detail
   files you just created, and blackboard mutations via the CLI.
 - No LLM/AI API calls (claude.md Agency layer). Never touch `claude.md`/`gemini.md`.
-- Wrap reasoning in `<thinking>` tags before each CLI/file action.
+- Plan before each CLI/file action with the model's native thinking, never write that reasoning out in tags, and put expectations in the task note.
 
 ## Definition of done
 Report back: the DAG you published (ids, edges, why each edge is a real dependency),

@@ -9,6 +9,7 @@ import json
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -50,7 +51,10 @@ FAKE_CLI = textwrap.dedent('''\
         sys.stderr.write("the fake fell over\\n")
         sys.exit(1)
     elif act == "hang":  # a child keeps stdout open long after any timeout
-        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        kid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        if os.environ.get("FAKE_CHILD"):
+            open(os.environ["FAKE_CHILD"], "w").write(str(kid.pid))
+            open(os.environ["FAKE_CHILD"] + ".cli", "w").write(str(os.getpid()))
         import time; time.sleep(30)
     elif act == "detach":  # a child leaves the process group and keeps stdout open
         subprocess.Popen([sys.executable, "-c", "import time; time.sleep(6)"],
@@ -375,6 +379,82 @@ class TestAgents(Fixture):
         run = fr.launch(self.root, "demo", "agents", foreground=True)
         self.assertEqual([t["status"] for t in run["tracks"]], ["done", "done"])
         self.assertEqual(len(run["steps"]), 4)
+
+
+def pid_dead(pid, wait=3.0):
+    """True once the process is gone (a zombie counts as alive until it is reaped)."""
+    end = time.monotonic() + wait
+    while True:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.05)
+
+
+class TestSessionGroups(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.child = self.base / "child.pid"
+        patcher = mock.patch.dict(os.environ, {"FAKE_CHILD": str(self.child)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def kid(self, wait=10):
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
+            if self.child.exists() and self.child.read_text().strip():
+                return int(self.child.read_text())
+            time.sleep(0.05)
+        self.fail("the fake CLI never started its child")
+
+    def test_call_cli_is_cut_at_its_bound_and_its_child_dies(self):
+        self.set_plan({"worker-a": [["hang", ""]]})
+        r = recipe(defaults={"model": "sonnet", "effort": "high", "rounds": 2, "timeout": 1})
+        track = r["tracks"][0]
+        t0 = time.monotonic()
+        seconds, state, keep = fr._call_cli(self.root, "run-x", r, track, "worker-a",
+                                            fr.claude_argv(r, track), "go", "out.json")
+        self.assertLess(time.monotonic() - t0, 6)
+        self.assertEqual(state, "timeout")
+        self.assertTrue(pid_dead(self.kid()))
+
+    def test_call_cli_keeps_the_stderr_tail_of_a_crash(self):
+        self.set_plan({"worker-a": [["crash", ""]]})
+        r = recipe()
+        track = r["tracks"][0]
+        _, state, keep = fr._call_cli(self.root, "run-x", r, track, "worker-a",
+                                      fr.claude_argv(r, track), "go", "out.json")
+        self.assertEqual((state, keep["exit"]), ("error", 1))
+        self.assertIn("fell over", keep["stderr_tail"])
+
+    def test_stop_ends_an_in_flight_session_and_its_child(self):
+        self.write_recipe(recipe())
+        self.set_plan({"worker-a": [["hang", ""]]})
+        run = fr.launch(self.root, "demo", "agents")
+        pid = run["pid"]
+
+        def reap():
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        self.addCleanup(reap)
+        kid = self.kid()
+        self.addCleanup(lambda: pid_dead(kid, 0) or os.kill(kid, signal.SIGKILL))
+        self.assertTrue(fr.stop(self.root, run["id"])["signalled"])
+        self.assertTrue(pid_dead(kid), "the session's child survived stop")
+        cli_file = pathlib.Path(str(self.child) + ".cli")
+        self.assertTrue(cli_file.exists(), "the fake CLI never recorded its pid")
+        cli = int(cli_file.read_text())
+        self.addCleanup(lambda: pid_dead(cli, 0) or os.kill(cli, signal.SIGKILL))
+        self.assertTrue(pid_dead(cli), "the CLI process itself survived stop")
+        end = time.monotonic() + 3  # the driver is our child: reap it, a zombie is not alive
+        while time.monotonic() < end and os.waitpid(pid, os.WNOHANG) == (0, 0):
+            time.sleep(0.05)
+        self.assertTrue(pid_dead(pid, 0), "the driver survived stop")
 
 
 class TestGateAndStop(Fixture):

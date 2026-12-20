@@ -143,7 +143,7 @@ cite. The 4-task onboarding example and the start-clean recipe are in
 |---|---|
 | Component | Everything under `.harness/` + NLAHs are explicit files, tracked by **git**; harness changes = commits (rollback = revert). |
 | Experience | `logs/events.jsonl` (semantic lifecycle events, written by the CLIs — the engine-agnostic floor) + `logs/transcript.jsonl` (hook-fed tool calls, ONLY in Claude Code sessions rooted in this workspace; coordination sessions rooted elsewhere do not populate it). |
-| Decision | Task notes record *expected vs actual*; verifier verdicts expose thinking–action gaps; `<thinking>` blocks stay in-session (subscription CLIs don't expose them to hooks — the notes are the durable proxy). |
+| Decision | Task notes record *expected vs actual*; verifier verdicts expose thinking–action gaps; the model's reasoning stays in the session and hooks never see it, so the task notes are the durable record. |
 
 ### Governance (harness evolution, claude.md §5)
 `claude.md` / `gemini.md` are **never** edited casually. Mutations flow:

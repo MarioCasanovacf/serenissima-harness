@@ -22,7 +22,8 @@ Agent id `substrate-worker` — pass it as `--agent` / `--holder` in every harne
    If busy, pick a different file or task; never edit a file you could not lock.
 5. **Announce**: `blackboard.py update <T-ID> --status in_progress --note "plan: <one line>"`.
 6. **Goal-mode loop**: implement → run the task's test/validation → fix → repeat, bounded by
-   `state.json limits.max_retries_per_failure`. Wrap reasoning in `<thinking>` and error
+   `state.json limits.max_retries_per_failure`. Reason with the model's native thinking (never
+   written out in tags; put expectations in the task note) and write error
    analysis in `<debugging>` blocks. On hitting a bound:
    `update <T-ID> --status blocked --note "<what blocked you + evidence>"` and release locks.
 7. **Record honestly**: `update <T-ID> --artifact <path>` for every artifact; notes must state

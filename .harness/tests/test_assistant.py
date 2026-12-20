@@ -34,6 +34,11 @@ FAKE_CLI = textwrap.dedent('''\
     mode = os.environ.get("FAKE_MODE", "ok")
     if mode == "slow":
         time.sleep(float(os.environ.get("FAKE_SLEEP", "1.5")))
+    if mode == "hang":  # a child holds stdout long after any bound
+        import subprocess
+        kid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        open(os.environ["FAKE_CHILD"], "w").write(str(kid.pid))
+        time.sleep(30)
     if mode == "crash":
         sys.stderr.write("the fake fell over\\n")
         sys.exit(1)
@@ -187,6 +192,29 @@ class TestAsk(Fixture):
         with self.assertRaises(od.Refused):
             asst.ask(self.root, "otra", {})
         th.join(30)
+        self.assertEqual(asst.ask(self.root, "ya", {})["state"], "ended")
+
+    def test_a_hanging_session_is_cut_at_its_bound_with_its_child_and_frees_the_lock(self):
+        child = self.base / "child.pid"
+        os.environ["FAKE_MODE"] = "hang"
+        os.environ["FAKE_CHILD"] = str(child)
+        self.addCleanup(os.environ.pop, "FAKE_CHILD", None)
+        t0 = time.monotonic()
+        with mock.patch.object(asst, "TIMEOUT", 1):
+            out = asst.ask(self.root, "hola", {})
+        self.assertLess(time.monotonic() - t0, 6)
+        self.assertEqual((out["state"], out["text"]), ("timeout", ""))
+        pid = int(child.read_text())
+        end = time.monotonic() + 3
+        while time.monotonic() < end:
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                break
+            time.sleep(0.05)
+        else:
+            self.fail("the child of the session survived the timeout")
+        os.environ["FAKE_MODE"] = "ok"
         self.assertEqual(asst.ask(self.root, "ya", {})["state"], "ended")
 
     def test_the_event_keeps_counts_and_no_text(self):

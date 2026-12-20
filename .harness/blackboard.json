@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-10T22:36:54Z",
-  "updated_by": "verifier-t505d",
+  "updated_at": "2026-12-19T22:18:32Z",
+  "updated_by": "verifier-t511",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
     "write_rule": "NEVER hand-edit this file. All mutations go through `python3 .harness/bin/blackboard.py <command>`, which serializes writes through a guard flock and enforces the cascade gate (a task is claimable only when all depends_on are done).",
@@ -7411,6 +7411,167 @@
       "created_by": "main",
       "completed_at": "2026-12-10T22:36:54Z",
       "completed_by": "verifier-t505d"
+    },
+    "T-506": {
+      "epic": "console-voice",
+      "title": "Spec: --changed follows indirect imports",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-506.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Commit f94fa93: one sentence in claude.md section 3.A (Tests, Fast). Check it against fast_tests.py's import graph and test_fast_tests.py.",
+        "ts": "2026-12-17T04:54:31Z"
+      },
+      "created_at": "2026-12-17T04:54:31Z",
+      "created_by": "main",
+      "completed_at": "2026-12-17T04:55:02Z",
+      "completed_by": "verifier-t506"
+    },
+    "T-507": {
+      "epic": "codex-review-pr5",
+      "title": "precedent.py: a verdict or an appeal must name the case it is filed against",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-507.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t507",
+        "note": "CHANGED: precedent.py cmd_case_verdict and cmd_case_appeal now refuse (refuse() with case_verdict_refused / case_appeal_refused, non-zero, nothing written, no success event) unless the signed act's ref equals --case exactly. Message names the act's ref and the case. Verdict check sits after the task check and before case validation; appeal check after signature verification and before the duplicate-appeal check.\nREF CONVENTION: tests and attest.answer/appeal docstring show verdict and appeal acts carry the bare case id as ref (same as answer, which cmd_case_answer already binds by exact equality). So exact string equality, no parsing, no substring. The appeal CLI help says \"verdict seq and/or case\"; I did not accept a composite ref (nothing writes one); if one is wanted later it needs an explicit parse.\ncmd_case_answer: already binds ref to the case exactly; no change. cmd_case_claim binds via respondent and contract; untouched.\nFIXTURE: test_refuses_a_verdict_act_already_disposing_another_case relied on reusing one act for two cases (the defect); renamed test_a_verdict_act_cannot_be_reused_for_a_second_case, now asserts the ref refusal. The _ref_already_disposes_a_case check in the code is now unreachable by that path but kept as defense in depth.\nTESTS ADDED: t468 TheVerdict: other case, empty ref, near misses (suffix 0, prefix x, truncations); t474 TheAppealVerb: same three. All fail on HEAD precedent.py (verified), pass now. Verdict tests also assert case file bytes unchanged.\nCMD: python3 .harness/bin/fast_tests.py .harness/tests/test_precedent_t468_suits.py .harness/tests/test_precedent_t474_links.py .harness/tests/test_precedent_case_register.py\nRESULT: 70 passed in 14.12s\nRESIDUAL: attest.py untouched; the raw attest.sign verb can still sign any ref (by design, the check is on the register side).\nACTUAL vs EXPECTED: matched.\n",
+        "ts": "2026-12-19T22:08:38Z"
+      },
+      "created_at": "2026-12-19T22:01:47Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:10:57Z",
+      "completed_by": "verifier-t507"
+    },
+    "T-508": {
+      "epic": "codex-review-pr5",
+      "title": "flow_runner.py, assistant.py: a CLI session that times out takes its children with it",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-508.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t508",
+        "note": "CHANGED: flow_runner.py: _run_bounded now returns (code, stdout, stderr, state), runs each session in its own group, registers the group in _live while it runs, kills it at the bound; new kill_live(), atexit hook, _on_driver_signal installed for SIGTERM/SIGINT only in the _drive CLI path (main thread), so stop() (which signals the driver group) still ends sessions: driver kills live groups, then re-raises the signal with the default action (usual status). _call_cli and explain use _run_bounded. assistant.py: ask uses fr._run_bounded; no signal handler on the request thread; docstring states: in-flight session is killed at normal console exit by the atexit hook, not on console SIGTERM/SIGKILL (residual); setsid child survives but never holds the caller. console.py untouched. Tests: test_flow_runner.py TestSessionGroups (call_cli bound and child dead, stderr tail kept, stop ends session and child), FAKE_CLI hang writes child pid to FAKE_CHILD; test_assistant.py hanging-session test (timeout, child dead, busy lock free).\nTEST: python3 .harness/bin/fast_tests.py .harness/tests/test_flow_runner.py .harness/tests/test_assistant.py -> 70 passed in 8.67s. Against HEAD code the call_cli and ask tests fail; the stop test fails with the handler and atexit hook disabled.\nRESIDUALS: setsid child survives (documented in _run_bounded and ask); console killed by SIGTERM/SIGKILL leaves an in-flight assistant session running; a signal landing between Popen and registration in _live misses that one session; the detach act is not re-tested at the _call_cli level.\nACTUAL vs EXPECTED: matches.\n",
+        "ts": "2026-12-19T22:09:29Z"
+      },
+      "created_at": "2026-12-19T22:01:47Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:12:00Z",
+      "completed_by": "verifier-t508"
+    },
+    "T-509": {
+      "epic": "codex-review-pr5",
+      "title": "operator_desk.py: two concurrent rulings on one decision write only one",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-509.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t509",
+        "note": "Changed: operator_desk.py rule() now validates ids, then holds one _flock across check, allocate, write and flip (body moved to _rule_locked). Lock file: .harness/runs/.rule.lock; .harness/runs/ is in .gitignore so git never sees it, and _list_rulings only globs R-*.json so it is never a ruling. (.harness/locks was avoided: lock.py globs *.lock there.) Rulings stay append-only. Recovery path kept (test). Tests: ConcurrentRulings (threads x8 behind barrier x10 reps, processes x6 x3 reps, two different decisions, lock-file, recovery). test_refusals_write_nothing now ignores the empty lock file. Unlocked measurement in scratch copy: threads failed 5/5, processes 3/5.\nCommand: python3 .harness/bin/fast_tests.py .harness/tests/test_operator_desk.py -> 81 passed.\nResidual: lock is advisory flock; on filesystems without flock support (some network mounts) exclusion is not guaranteed. Empty lock file persists in runs/.\nACTUAL matches EXPECTED.\n",
+        "ts": "2026-12-19T22:09:08Z"
+      },
+      "created_at": "2026-12-19T22:01:48Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:11:33Z",
+      "completed_by": "verifier-t509"
+    },
+    "T-510": {
+      "epic": "codex-review-pr5",
+      "title": "operator_desk.py: the home-directory leak rule matches a path, not a substring",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-510.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t509",
+        "note": "Changed: operator_desk.py new _home_regex used by scan_text for the home-directory rule: not preceded by [A-Za-z0-9_.~-], not followed by [A-Za-z0-9_-] nor by '.' plus a name char; trailing slash of HOME stripped; re.escape for metacharacters. Other rules untouched. Tests: HomeDirectoryRule (all MUST hit / MUST NOT hit cases with HOME=root-style, Users-style, trailing slash, dots and plus; scan_path_name on trust/root.pub; this test file scans clean under both homes; literals built in pieces).\nCommand: python3 .harness/bin/fast_tests.py .harness/tests/test_operator_desk.py -> 81 passed.\nResidual: a home directory preceded by a name char in a path (eg /a/b/root) is deliberately not flagged; a home whose last component is followed by '.name' (/root.pub) is treated as a different file.\nACTUAL matches EXPECTED.\n",
+        "ts": "2026-12-19T22:09:08Z"
+      },
+      "created_at": "2026-12-19T22:01:48Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:10:19Z",
+      "completed_by": "verifier-t510"
+    },
+    "T-511": {
+      "epic": "console-voice",
+      "title": "Agent definitions: no <thinking>-tag rule (T-505 removed it from the spec, four agent files kept it)",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-511.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t511",
+        "note": "Changed: the thinking-tag instruction in evolution-analyst.md, harness-verifier.md, orchestration-planner.md and substrate-worker.md now says to reason with the model's native thinking, never write it out in tags, and put expectations/evidence in the task note (debugging-block instruction and \"verdicts must cite concrete command output\" kept). .harness/README.md Decision row reworded (reasoning stays in session, hooks never see it, task notes are the durable record). Nothing else touched.\nTest: python3 .harness/bin/fast_tests.py .harness/tests/test_context_scout_parity.py .harness/tests/test_cross_engine_invariants.py -> \"4 passed, 2 skipped\".\nCheck: git grep -n -i thinking in agent files and README shows only the new wording and the unrelated \"thinking-action gap\" phrase.\nACTUAL matches EXPECTED.\n",
+        "ts": "2026-12-19T22:16:35Z"
+      },
+      "created_at": "2026-12-19T22:14:56Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:18:31Z",
+      "completed_by": "verifier-t511"
+    },
+    "T-512": {
+      "epic": "codex-review-pr5",
+      "title": "Wave follow-ups: the minor findings the verifiers of T-507 and T-508 left open",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 4,
+      "detail_file": ".harness/tasks/T-512.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t511",
+        "note": "Changed (text and tests only): attest.py help of answer --ref and of the appeal verb and its --ref now say the case id, matched exactly (precedent.py case answer / case appeal refuse any other ref). flow_runner.py docstrings of _run_bounded and stop state the two residuals (a: a leftover process stays in the ended session's group, no longer reached by stop; b: a signal between session start and _live registration misses that session). assistant.py: ask docstring now says that on SIGTERM or SIGKILL no hook runs and the session keeps running with nothing left to bound it; unused \"import subprocess\" removed (no other use in the module; test_assistant.py has its own import). test_precedent_t468_suits.py: new class TheDisposalGuard with three direct tests of _ref_already_disposes_a_case (id of another disposed case; None when only the excluded case has the ref; None when no cases directory). test_flow_runner.py: the fake CLI's hang act records its own pid next to the child pid file, and test_stop_ends_an_in_flight_session_and_its_child now also asserts the CLI process is gone.\nTest: python3 .harness/bin/fast_tests.py .harness/tests/test_flow_runner.py .harness/tests/test_assistant.py .harness/tests/test_precedent_t468_suits.py .harness/tests/test_attest_contracts.py .harness/tests/test_attest_delegation.py .harness/tests/test_attest_intent.py .harness/tests/test_attest_retraction.py -> \"276 passed in 15.27s\".\nACTUAL matches EXPECTED.\n",
+        "ts": "2026-12-19T22:17:20Z"
+      },
+      "created_at": "2026-12-19T22:14:56Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:18:32Z",
+      "completed_by": "verifier-t511"
     }
   }
 }

@@ -1830,15 +1830,17 @@ def main(argv=None) -> int:
     an.add_argument("--name", required=True, help="the respondent")
     an.add_argument("--key", required=True)
     an.add_argument("--task", required=True)
-    an.add_argument("--ref", default="", help="the suit/claim this answers")
+    an.add_argument("--ref", default="", help="the case id this answers (e.g. C-001), matched exactly; "
+                    "'precedent.py case answer' refuses any other ref")
     an.add_argument("--disputes", required=True, help="what is disputed, and why")
 
-    ap_ = sub.add_parser("appeal", help="file an appeal (T-452 S5): naming the verdict's "
-                                        "seq and case; unprivileged, no window computed")
+    ap_ = sub.add_parser("appeal", help="file an appeal (T-452 S5): naming the case "
+                                        "appealed by its case id; unprivileged, no window computed")
     ap_.add_argument("--name", required=True, help="the appellant")
     ap_.add_argument("--key", required=True)
     ap_.add_argument("--task", required=True)
-    ap_.add_argument("--ref", required=True, help="the verdict seq and/or case appealed")
+    ap_.add_argument("--ref", required=True, help="the case id appealed (e.g. C-001), matched exactly; "
+                    "'precedent.py case appeal' refuses any other ref")
     ap_.add_argument("--grounds", required=True)
 
     fc = sub.add_parser("file-claim", help="T-436 S5/T-452 S1/T-472: replay a commit act "

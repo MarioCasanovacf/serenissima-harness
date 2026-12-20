@@ -1,0 +1,24 @@
+{
+  "id": "T-512",
+  "title": "Wave follow-ups: the minor findings the verifiers of T-507 and T-508 left open",
+  "description": "attest.py help for appeal/answer --ref says what the case register accepts; a direct test pins _ref_already_disposes_a_case now that act reuse no longer reaches it; flow_runner and assistant docstrings state the residual that a process left behind by a session that ended by itself is no longer signalled by stop; the stop test asserts the CLI itself is gone.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-19T22:16:35Z",
+      "agent": "worker-t511",
+      "note": "EXPECTED: help/docstring text fixed, new unit test and stronger assertion pass, no behaviour change"
+    },
+    {
+      "ts": "2026-12-19T22:17:20Z",
+      "agent": "worker-t511",
+      "note": "HANDOFF -> verifier: Changed (text and tests only): attest.py help of answer --ref and of the appeal verb and its --ref now say the case id, matched exactly (precedent.py case answer / case appeal refuse any other ref). flow_runner.py docstrings of _run_bounded and stop state the two residuals (a: a leftover process stays in the ended session's group, no longer reached by stop; b: a signal between session start and _live registration misses that session). assistant.py: ask docstring now says that on SIGTERM or SIGKILL no hook runs and the session keeps running with nothing left to bound it; unused \"import subprocess\" removed (no other use in the module; test_assistant.py has its own import). test_precedent_t468_suits.py: new class TheDisposalGuard with three direct tests of _ref_already_disposes_a_case (id of another disposed case; None when only the excluded case has the ref; None when no cases directory). test_flow_runner.py: the fake CLI's hang act records its own pid next to the child pid file, and test_stop_ends_an_in_flight_session_and_its_child now also asserts the CLI process is gone.\nTest: python3 .harness/bin/fast_tests.py .harness/tests/test_flow_runner.py .harness/tests/test_assistant.py .harness/tests/test_precedent_t468_suits.py .harness/tests/test_attest_contracts.py .harness/tests/test_attest_delegation.py .harness/tests/test_attest_intent.py .harness/tests/test_attest_retraction.py -> \"276 passed in 15.27s\".\nACTUAL matches EXPECTED.\n"
+    },
+    {
+      "ts": "2026-12-19T22:18:32Z",
+      "agent": "verifier-t511",
+      "note": "VERIFIED: T-512 (verifier-t511, independent of worker-t511).\nChecks run:\n1. attest.py diff against snapshot touches help strings only. Output of \"attest.py appeal --help\": --ref is \"the case id appealed (e.g. C-001), matched exactly; 'precedent.py case appeal' refuses any other ref\". \"answer --help\": --ref is \"the case id this answers (e.g. C-001), matched exactly; 'precedent.py case answer' refuses any other ref\". Code agrees: cmd_case_appeal and cmd_case_answer refuse when (act.get(\"ref\") or \"\") != args.case; case ids match ^C-\\d+$.\n2. New unit tests (class TheDisposalGuard, 3 tests) pass. Mutation check in a scratch copy of .harness/bin and .harness/tests, with _ref_already_disposes_a_case forced to return None at entry: python3 -m pytest -k TheDisposalGuard gave \"1 failed, 2 passed\" (test_returns_the_id_of_another_case_disposed_by_that_ref fails with \"None != 'C-001'\").\n3. flow_runner.py diff: docstrings only (_run_bounded and stop). Both residuals are stated, and they match the code: the session group is created with start_new_session=True and the registration in _live happens after Popen; stop() signals only the driver's group; a child left behind after a self-ended session is no longer in _live.\n4. assistant.py diff: the docstring of ask is rewritten (the \"TIMEOUT-less end\" sentence is gone), and \"import subprocess\" is removed. grep finds no subprocess use in assistant.py, and test_assistant.py has its own local import. No behaviour change. Nit only: the reworded docstring line is long compared with the rest of the file; no test or lint gate depends on it.\n5. test_flow_runner.py: the fake CLI writes its pid to a sidecar file; test_stop_ends_an_in_flight_session_and_its_child asserts the CLI pid is dead after stop. It passes.\n6. Tests: fast_tests.py on the seven listed files plus test_flow_runner.py gave \"276 passed\". Four of them are attest modules, so the change does not break them.\n"
+    }
+  ]
+}

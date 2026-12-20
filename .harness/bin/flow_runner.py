@@ -61,6 +61,7 @@ WHAT IT NEVER DOES
   write through them, and session.py keeps registration a coordinator-only act.
 """
 import argparse
+import atexit
 import json
 import os
 import re
@@ -635,15 +636,7 @@ def _call_cli(root, run_id, recipe, track, agent, argv, prompt, rel, limit=4000)
     env["CLAUDE_HARNESS_AGENT_ID"] = agent
     t0 = time.monotonic()
     timeout = effective(recipe, track, "timeout")
-    try:
-        cp = subprocess.run(argv, input=prompt,
-                            cwd=str(resolve_root(root)), env=env, universal_newlines=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
-        code, out, err, state = cp.returncode, cp.stdout, cp.stderr, "ended"
-    except subprocess.TimeoutExpired:
-        code, out, err, state = None, "", "", "timeout"
-    except OSError as e:
-        code, out, err, state = None, "", str(e), "error"
+    code, out, err, state = _run_bounded(argv, prompt, resolve_root(root), env, timeout)
     seconds = round(time.monotonic() - t0, 1)
     final = _final_result(out)
     if state == "ended" and (code != 0 or final is None or final.get("is_error")):
@@ -1035,20 +1028,56 @@ def _wave_facts(root, run, events=()):
             "later_full_suite_runs": _later_full_runs(root, run, events)}
 
 
+_live = set()  # process-group ids of CLI sessions in flight in this process
+_live_lock = threading.RLock()
+
+
+def kill_live():
+    """SIGKILL every CLI session group this process has in flight. Safe from any thread
+    and from a signal handler."""
+    with _live_lock:
+        pgids = list(_live)
+    for pgid in pgids:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+atexit.register(kill_live)
+
+
+def _on_driver_signal(signum, frame):
+    kill_live()
+    signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
+
+
 def _run_bounded(argv, prompt, cwd, env, timeout):
-    """(exit code, stdout, state) of one CLI session, never waiting past `timeout`. On
-    timeout the session's process group is killed and its pipes are closed without
-    waiting for EOF: a child that left the group (setsid) keeps running, but the
-    caller is no longer held by it."""
+    """(exit code, stdout, stderr, state) of one CLI session, state ended, error or
+    timeout, never waiting past `timeout`. The session runs in its own process group:
+    at the bound the whole group is killed and the pipes are closed without waiting for
+    EOF, so a child that holds stdout cannot hold the caller. Residual: a child that
+    left the group (setsid) keeps running, but the caller is not held by it. The group
+    is listed in `_live` while it runs, so the driver's SIGTERM handler and exit can
+    kill it (stop() only signals the driver's own group). Every process is waited for.
+
+    Two residuals found in review. (a) A process that a session leaves behind after the
+    session ended by itself stays in that session's process group, so stop() no longer
+    signals it; before the session got its own group it shared the driver's group.
+    (b) A signal that lands between the start of a session and its registration in
+    `_live` misses that one session."""
     try:
         proc = subprocess.Popen(argv, cwd=str(cwd), env=env, universal_newlines=True,
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, start_new_session=True)
-    except OSError:
-        return None, "", "error"
+    except OSError as e:
+        return None, "", str(e), "error"
+    with _live_lock:
+        _live.add(proc.pid)
     try:
-        out, _ = proc.communicate(prompt, timeout=timeout)
-        return proc.returncode, out, "ended"
+        out, err = proc.communicate(prompt, timeout=timeout)
+        return proc.returncode, out, err, "ended"
     except subprocess.TimeoutExpired:
         try:
             os.killpg(proc.pid, signal.SIGKILL)
@@ -1058,7 +1087,10 @@ def _run_bounded(argv, prompt, cwd, env, timeout):
         for pipe in (proc.stdin, proc.stdout, proc.stderr):
             if pipe:
                 pipe.close()
-        return None, "", "timeout"
+        return None, "", "", "timeout"
+    finally:
+        with _live_lock:
+            _live.discard(proc.pid)
 
 
 def explain(root, run_id, lang=None):
@@ -1091,7 +1123,7 @@ def explain(root, run_id, lang=None):
         env = dict(os.environ)
         env["CLAUDE_HARNESS_AGENT_ID"] = EXPLAINER
         t0 = time.monotonic()
-        code, out, state = _run_bounded(argv, prompt, root, env, EXPLAIN_TIMEOUT)
+        code, out, _err, state = _run_bounded(argv, prompt, root, env, EXPLAIN_TIMEOUT)
         seconds = round(time.monotonic() - t0, 1)
     finally:
         _explaining.release()
@@ -1206,7 +1238,11 @@ def _is_our_driver(pid):
 
 
 def stop(root, run_id):
-    """Mark the run stopped, then end its driver and every agent it started."""
+    """Mark the run stopped, then end its driver and every agent it started.
+
+    The driver's SIGTERM handler kills the sessions registered in `_live`; a process left
+    behind by a session that ended by itself, and a session not yet registered when the
+    signal lands, are not reached (see `_run_bounded`)."""
     root = resolve_root(root)
     state = {}
 
@@ -1336,6 +1372,10 @@ def main(argv=None):
                 print(rec["text"] or "({})".format(rec["state"]))
             return 0 if rec["state"] == "ended" else 1
         elif a.cmd == "_drive":
+            # Each CLI session has its own process group, so stop()'s SIGTERM to the
+            # driver's group no longer reaches it: the driver ends them itself.
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                signal.signal(sig, _on_driver_signal)
             drive(root, a.run)
     except od.Refused as e:
         print("refused: {}".format(e), file=sys.stderr)

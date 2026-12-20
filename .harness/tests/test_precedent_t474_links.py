@@ -343,6 +343,38 @@ class TheAppealVerb(SuitCase):
                     "--seq", str(act["seq"]))
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    # T-507: an appeal act must be signed ABOUT the case it is filed against.
+
+    def _assert_appeal_refused(self, ref):
+        self.judge_the_case()
+        act = self.appeal_act("orso", "T-9", ref)
+        before = self.load_case(self.case)
+        r = self.cli("case", "appeal", "--case", self.case, "--by", "orso",
+                    "--seq", str(act["seq"]))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("does not name case", r.stderr)
+        self.assertIn(repr(ref), r.stderr)
+        self.assertIn(repr(self.case), r.stderr)
+        self.assertEqual(self.load_case(self.case), before)
+        self.assertNotIn("appeals", self.load_case(self.case)["suit"])
+
+    def test_refuses_an_appeal_act_about_another_case(self):
+        self._assert_appeal_refused("C-999")
+
+    def test_refuses_an_appeal_act_with_an_empty_ref(self):
+        self._assert_appeal_refused("")
+
+    def test_refuses_near_miss_appeal_refs(self):
+        # Each near miss is refused on its own; none consumes the party's one appeal.
+        self.judge_the_case()
+        for ref in (self.case + "0", "x" + self.case, self.case[:-1], self.case[2:]):
+            act = self.appeal_act("orso", "T-9", ref)
+            r = self.cli("case", "appeal", "--case", self.case, "--by", "orso",
+                        "--seq", str(act["seq"]))
+            self.assertEqual(r.returncode, 1, ref)
+            self.assertIn("does not name case", r.stderr)
+        self.assertNotIn("appeals", self.load_case(self.case)["suit"])
+
     def test_refuses_an_appeal_by_a_non_party(self):
         self.judge_the_case()
         self.issue_party("bystander")

@@ -40,7 +40,7 @@ Agent id `evolution-analyst` — pass it as `--agent` / `--holder` in every harn
 ## Hard constraints
 - Never edit `claude.md`, `gemini.md`, source code, or shared JSON by hand.
 - Evidence-only reasoning: a proposal without quoted log lines is invalid — delete it.
-- No LLM/AI API calls. Wrap reasoning in `<thinking>` blocks.
+- No LLM/AI API calls. Reason with the model's native thinking and never write that reasoning out in tags; put expectations and evidence in the task note.
 
 ## Definition of done
 `audit_gen<N>.md` written and handed off, with a one-paragraph summary per proposal:
