@@ -47,13 +47,13 @@ open ──claim──▶ claimed ──update──▶ in_progress ──handof
 |---|---|
 | See the board | `python3 .harness/bin/blackboard.py status` |
 | Get dispatched | `python3 .harness/bin/blackboard.py next --agent <you> [--role r] [--engine e]` |
-| Claim (cascade-gated) | `python3 .harness/bin/blackboard.py claim <T-ID> --agent <you>` |
-| Lock each file you'll edit | `python3 .harness/bin/lock.py acquire <path> --holder <you> --task <T-ID>` |
+| Claim (cascade-gated; `--file <path>`, repeatable, also on `add-task`) | `python3 .harness/bin/blackboard.py claim <T-ID> --agent <you> [--file <path>]` |
+| Lock each file you'll edit | `claim --file` takes the locks of the declared files; `lock.py acquire <path> --holder <you> --task <T-ID>` for files found later |
 | Announce | `blackboard.py update <T-ID> --status in_progress --note "plan: ..."` |
 | Record artifacts/notes | `blackboard.py update <T-ID> --artifact <path>` / `--note "expected X, got Y"` |
 | Hand off (never self-approve) | `blackboard.py handoff <T-ID> --to-role verifier --note "<replayable evidence>"` |
 | Verdict (verifier only) | `blackboard.py update <T-ID> --status done` or `--status open --note "REJECTED: ..."` |
-| Release locks | `python3 .harness/bin/lock.py release <path> --holder <you>` |
+| Release locks | `handoff` and `update --status done\|failed\|open\|blocked` release all your locks of the task; `lock.py release` only to give a file back early or for a lock taken without `--task` |
 
 **Terminal-state reopen (P-023)**: `done` and `failed` are terminal — nothing in the table
 above moves a task off them, by design. The only sanctioned way back is an explicit verb,
@@ -258,3 +258,23 @@ mutations require the audit's verdicts. That is the whole philosophy in one pict
 > rows of the live board in `.harness/`, all `done` since, and the board has grown far past them.
 > The 4-task onboarding example reuses the ids `T-001`–`T-004` for EXAMPLE placeholders; it lives
 > in `examples/onboarding/`, never on the live board (see `examples/onboarding/README.md`).
+
+## 8. Review by traffic light
+
+The files a task touches decide how much review it gets (operator ruling of 2026-12-24,
+card 12):
+
+- **Green** (tests only, board, notes): no verifier before closing; 1 in 4 is audited
+  after. The coordinator closes the task, so producer and approver are still different.
+- **Amber** (harness code and docs): one verifier who is not the producer.
+- **Red** (interface, design, identity, signatures, push, `claude.md`): one verifier plus a
+  second look with another lens, plus the operator's gate where one already exists.
+- A defect found in a green change moves that kind of file to amber for two weeks.
+
+The files decide and never the author, so PR-022 clause 6 holds: the burden follows the act,
+never the name of who did it. The coordinator applies the rule at dispatch; no tool enforces
+it.
+
+**Closing sheet.** `close_checks.py wave-close` prints one sheet per wave, and the operator
+answers it in one line. Every pending is born with a prepared closure: the recommended
+answer, its effect, and the exact command when it is a signature.

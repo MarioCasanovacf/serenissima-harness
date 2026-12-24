@@ -65,22 +65,20 @@ edges are always real by construction. `blackboard.py status` now shows T-091 as
 | Step | Command |
 |---|---|
 | Find work | `python3 .harness/bin/blackboard.py next --agent <you> --role worker` |
-| Claim (cascade-gated) | `python3 .harness/bin/blackboard.py claim <T-ID> --agent <you>` |
-| Lock **every** file you'll touch | `python3 .harness/bin/lock.py acquire <path> --holder <you> --task <T-ID>` |
+| Claim (cascade-gated), locking every file you'll touch | `python3 .harness/bin/blackboard.py claim <T-ID> --agent <you> --file <path>` (repeat `--file`; all locks or none) |
+| Lock a file you find later | `python3 .harness/bin/lock.py acquire <path> --holder <you> --task <T-ID>` |
 | Announce | `blackboard.py update <T-ID> --status in_progress --note "plan: ..."` |
 | Work, then record | `blackboard.py update <T-ID> --artifact <path>` / `--note "expected X, got Y"` |
 | Hand off (never self-approve) | `blackboard.py handoff <T-ID> --to-role verifier --note "<replayable evidence>"` |
-| Release locks | `python3 .harness/bin/lock.py release <path> --holder <you>` |
+| Release locks | `handoff` and `update --status done\|failed\|open\|blocked` release all your locks of the task; `python3 .harness/bin/lock.py release <path> --holder <you>` only to give a file back early or for a lock taken without `--task` |
 
 Continuing the worked example above, the exact sequence that closed out T-091 (all verified live):
 
 ```bash
-python3 .harness/bin/blackboard.py claim T-091 --agent substrate-worker-2
-python3 .harness/bin/lock.py acquire SCRATCH-usage-example.md --holder substrate-worker-2 --task T-091
+python3 .harness/bin/blackboard.py claim T-091 --agent substrate-worker-2 --file SCRATCH-usage-example.md
 python3 .harness/bin/blackboard.py update T-091 --status in_progress --agent substrate-worker-2 --note "plan: ..."
 python3 .harness/bin/blackboard.py update T-091 --agent substrate-worker-2 --artifact SCRATCH-usage-example.md
 python3 .harness/bin/blackboard.py handoff T-091 --to-role verifier --agent substrate-worker-2 --note "..."
-python3 .harness/bin/lock.py release SCRATCH-usage-example.md --holder substrate-worker-2
 ```
 
 Trying `claim T-092 --agent substrate-worker-2` at this point still refuses:
@@ -124,8 +122,9 @@ anomalies), ask for it in a Claude Code session and the `harness-status` skill
 >    `session.py register <name>` — or it self-blocks on its own live locks. Registration is a
 >    deliberate coordinator act only: **cross-session/cross-engine holders (another terminal,
 >    Gemini, a different machine) are never registered**, and stay mechanically lock-enforced.
-> 2. **Lock before every edit, release after.** One lock per file, TTL-bounded; re-acquiring
->    your own lock refreshes it.
+> 2. **Lock before every edit, release after.** `claim --file` takes the locks of the declared
+>    files and `handoff` releases them, and any `lock.py acquire --task` lock too; `lock.py acquire` covers files found later. One lock per
+>    file, TTL-bounded; re-acquiring your own lock refreshes it.
 > 3. **Producer never marks its own task `done`.** Workers only `handoff`; a different agent verdicts.
 > 4. **Human gates — these ALWAYS require explicit human approval, verbatim from `state.json`:**
 >    - git push or any network publication of workspace content

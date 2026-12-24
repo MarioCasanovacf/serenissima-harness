@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-19T22:18:32Z",
-  "updated_by": "verifier-t511",
+  "updated_at": "2026-12-24T09:47:30Z",
+  "updated_by": "verifier-t517",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
     "write_rule": "NEVER hand-edit this file. All mutations go through `python3 .harness/bin/blackboard.py <command>`, which serializes writes through a guard flock and enforces the cascade gate (a task is claimable only when all depends_on are done).",
@@ -2709,7 +2709,7 @@
     "T-314": {
       "epic": "multi-engine-followup",
       "title": "Verify real Gemini headless approval behavior without yolo",
-      "status": "blocked",
+      "status": "failed",
       "role": "worker",
       "engine": "codex",
       "depends_on": [
@@ -2726,7 +2726,9 @@
       ],
       "handoff": null,
       "created_at": "2026-07-12T01:23:31Z",
-      "created_by": "main"
+      "created_by": "main",
+      "completed_at": "2026-12-24T09:13:10Z",
+      "completed_by": "main"
     },
     "T-315": {
       "epic": "multi-engine-followup",
@@ -7126,7 +7128,7 @@
     "T-495": {
       "epic": "board-integrity",
       "title": "update --status done must respect the cascade",
-      "status": "open",
+      "status": "done",
       "role": "worker",
       "engine": "any",
       "depends_on": [],
@@ -7135,9 +7137,16 @@
       "priority": 5,
       "detail_file": ".harness/tasks/T-495.json",
       "artifacts": [],
-      "handoff": null,
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t514",
+        "note": "Expected: update --status done refuses when depends_on are not all done, with claim's wording, on every path. Actual: done. cascade_refusal() is shared by claim and update; the check runs before the producer check, so the normal path, verifier_execute_done and --override-producer-check are all gated; a cascade_gate_refused event is logged. No override flag. Regression tests are in .harness/tests/test_claim_locks.py (DoneRespectsTheCascade, 7 tests). Same fast_tests --changed run: 1349 passed, 2 skipped.\n",
+        "ts": "2026-12-24T09:22:45Z"
+      },
       "created_at": "2026-11-18T05:47:02Z",
-      "created_by": "main"
+      "created_by": "main",
+      "completed_at": "2026-12-24T09:24:13Z",
+      "completed_by": "verifier-t514"
     },
     "T-496": {
       "epic": "harness-ui",
@@ -7572,6 +7581,179 @@
       "created_by": "main",
       "completed_at": "2026-12-19T22:18:32Z",
       "completed_by": "verifier-t511"
+    },
+    "T-513": {
+      "epic": "light-governance",
+      "title": "Liveness checks in tests must not count a zombie as alive",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-513.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t513",
+        "note": "Added _proc_state/pid_gone helper: os.kill(pid,0), then on success /proc/<pid>/stat state (after last \")\"), else ps -o stat= -p; empty or Z/X = dead; unreadable = alive. pid_dead uses it. test_assistant inline loop uses a copy. Docstring and stop-test comment fixed. New TestPidDead makes a real zombie (Popen true, not waited) and a live sleep child.\nProof: on the same zombie the old os.kill(pid,0) check returned alive (no error) while state was Z and pid_gone returned True; the test itself calls the old check first, so it fails if the zombie were not real. Ran on macOS (ps path), not Linux, so the /proc branch is untested here.\nTwo copies kept: sharing would need a new module, or one test file importing another, which re-collects its tests.\nTests: fast_tests on both files, 71 passed.\n",
+        "ts": "2026-12-24T09:15:06Z"
+      },
+      "created_at": "2026-12-24T09:13:10Z",
+      "created_by": "main",
+      "completed_at": "2026-12-24T09:45:45Z",
+      "completed_by": "main"
+    },
+    "T-514": {
+      "epic": "light-governance",
+      "title": "claim takes the task's locks, handoff releases them (card 15), and T-495",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-514.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t514",
+        "note": "Expected: card 15 rules 1-8 delivered and tested. Actual: delivered. The earlier block was a misread: heredoc bodies are data to the data-loss guard, but the lock release still needed no deletion code at all, so none was written.\nDecision taken (reversible, the coordinator may change it): a release rewrites the lock file in place as already expired (acquired_at 1970, ttl 0) instead of deleting it. Effect: acquire treats it as free, lock.py status shows EXPIRED, and the existing sweep clears the file later; a lock file may linger until a sweep. To switch to deletion later, change release_task_locks_locked in lock.py only. Route used: Bash-only, with scratch copy tested then moved into place.\nFiles: .harness/bin/lock.py (shared helpers lock_state_locked, log_busy, write_lock_locked, release_task_locks_locked, normalize_path; acquire now uses them), .harness/bin/blackboard.py (--file on add-task and claim; claim takes locks all-or-none inside its guarded block with ttl = lease; handoff and update done/failed/open release; renewal of an expired lease re-takes or is refused; docstring and --help updated), .harness/tests/test_claim_locks.py (30 tests, one per rule plus a two-process race; 20 fail and 5 error against the old code).\nVerification: python3 .harness/bin/fast_tests.py --changed gave 1349 passed, 2 skipped.\n",
+        "ts": "2026-12-24T09:22:45Z"
+      },
+      "created_at": "2026-12-24T09:13:10Z",
+      "created_by": "main",
+      "completed_at": "2026-12-24T09:24:13Z",
+      "completed_by": "verifier-t514"
+    },
+    "T-515": {
+      "epic": "light-governance",
+      "title": "One closing sheet per wave (cards 13 and 14)",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-515.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t515",
+        "note": "HANDOFF round 3 -> verifier. Expected: 8 points done, 48 tests pass. Actual: as expected.\n1 commands print one sheet line per command line, unwrapped, spaces only (_print_command); documented in decisions/README.md; test byte for byte (long, three lines).\n2 D-001 command is the four lines; question explains in Spanish (sentences <= 20 words); if_yes corrected. Form of line 3 checked in a temporary repo with a throwaway key and temporary HOME (tag created, message kept). Card lines not run here.\n3 attic README and code state the same rule; the three state names count only directly under the harness root; tasks/ and logs/ under the root; full list in README and code comment. Tests added.\n4 blackboard missing or not an object: tasks part and in review print not available with the reason; cards still counted. Tests for missing, scalar, list.\n5 tools named in a hook command of .claude/settings.json or .codex/hooks.json (hooks key only) are in use; permission lists do not count. Fixture test.\n6 RealClis live test untouched.\n7 << is a heredoc only if the terminator line appears later (also ignores <<<). Test.\n8 utcnow replaced with harness_common.now_utc().\nProcess: one command was refused by the data-loss guard (my test patch text contained a delete call); I did not retry it that way, I rewrote the test without any delete. No rm used.\n",
+        "ts": "2026-12-24T09:43:02Z"
+      },
+      "created_at": "2026-12-24T09:13:10Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/close_checks.py",
+        ".harness/tests/test_close_checks.py",
+        ".harness/attic/README.md",
+        ".harness/decisions/D-001.json",
+        ".harness/decisions/README.md"
+      ],
+      "completed_at": "2026-12-24T09:44:41Z",
+      "completed_by": "verifier-t515"
+    },
+    "T-517": {
+      "epic": "light-governance",
+      "title": "Specification diet, SOCIETY.md and the review traffic light (cards 11 and 12)",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-514",
+        "T-515"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-517.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t517",
+        "note": "T-517 documents. claude.md went from 3,041 words to 2,103 (wc -w); the eight society tools moved complete to SOCIETY.md; section 8 of ORCHESTRATION.md holds the traffic light.\nLast sentences: the three worker adapters now say that marking the task blocked releases its locks; substrate-worker step 4 now opens \"Hold the lock of every file before writing it\" (claim took the declared ones, lock.py acquire for files found later), which satisfies test_cross_engine_invariants.py untouched. claude.md 2.A, the ORCHESTRATION.md \"Release locks\" row (in place, 280 lines unchanged), .harness/README.md and USAGE.md list done|failed|open|blocked. Written for the rule being coded by another agent: blocked releases the locks, claim unchanged; in_progress/claimed after blocked retakes the declared files all or none, refused unchanged if one is busy (not yet described in the docs beyond the release exit).\nTests: test_cross_engine_invariants, test_precedent_seed, test_precedent_migration, test_codex_integration, test_gemini_integration: 49 passed, 2 skipped.\n",
+        "ts": "2026-12-24T09:46:16Z"
+      },
+      "created_at": "2026-12-24T09:13:10Z",
+      "created_by": "main",
+      "files": [
+        ".claude/agents/substrate-worker.md",
+        ".codex/agents/substrate_worker.toml",
+        ".gemini/agents/substrate-worker.md",
+        "claude.md",
+        "ORCHESTRATION.md",
+        ".harness/README.md",
+        "USAGE.md"
+      ],
+      "completed_at": "2026-12-24T09:47:30Z",
+      "completed_by": "verifier-t517"
+    },
+    "T-516": {
+      "epic": "light-governance",
+      "title": "Release by task clears the lock file; docs say handoff releases every lock of the task",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-516.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t516",
+        "note": "Collect-then-release in lock.py/blackboard.py, directory refusal, docs, tests (test_claim_locks 32 pass; 603 pass across lock/blackboard tests). Pre-existing failure, not from this task: test_cross_engine_invariants 'lock before every write' for the claude agent file, since T-514 reworded step 4 (no 'every file' near 'lock'); fix is outside this task's wording scope.",
+        "ts": "2026-12-24T09:43:03Z"
+      },
+      "created_at": "2026-12-24T09:40:14Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/lock.py",
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_claim_locks.py",
+        "claude.md",
+        "ORCHESTRATION.md",
+        "USAGE.md",
+        ".harness/README.md",
+        ".claude/agents/substrate-worker.md",
+        ".codex/agents/substrate_worker.toml",
+        ".gemini/agents/substrate-worker.md"
+      ],
+      "completed_at": "2026-12-24T09:44:53Z",
+      "completed_by": "verifier-t516"
+    },
+    "T-518": {
+      "epic": "light-governance",
+      "title": "update --status blocked releases the task's locks, resuming takes them again",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-518.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t518",
+        "note": "Rule implemented: update --status blocked releases the task locks (held by acting agent or claimant); resuming from blocked via in_progress/claimed re-takes declared files all or none, refused with no change if busy. Extended the two existing conditions in cmd_update plus the docstring. 4 new tests in test_claim_locks.py; 36 pass.\n",
+        "ts": "2026-12-24T09:46:14Z"
+      },
+      "created_at": "2026-12-24T09:45:45Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_claim_locks.py"
+      ],
+      "completed_at": "2026-12-24T09:47:08Z",
+      "completed_by": "verifier-t518"
     }
   }
 }

@@ -1,0 +1,18 @@
+{
+  "id": "D-002",
+  "title": "Retirar el veredicto falso del 2026-08-17 (decisión 4a, T-460)",
+  "question": "¿Firmas la retractación del acto 1 de revision-doctrina? Ese acto dice que hubo un veredicto sobre T-376. No hubo ninguno. Retractar es marcar el acto como falso sin borrarlo.",
+  "recommendation": "yes",
+  "if_yes": "Todas las herramientas muestran el acto 1 junto con su retractación. El archivo del acto no se toca. Después un verificador revisa el resultado en T-460.",
+  "if_no": "El veredicto falso sigue en el registro sin marca. Cualquiera que lo lea creerá que existió.",
+  "command": "python3 .harness/bin/attest.py retract --name revision-doctrina --key .harness/keys/revision-doctrina --seq 1 --reason \"Seq 1 asserts a verdict on T-376 that was never rendered; the ref was chosen carelessly.\"",
+  "options": [
+    "yes",
+    "no"
+  ],
+  "blocks": [
+    "T-460"
+  ],
+  "status": "open",
+  "created": "2026-12-24"
+}

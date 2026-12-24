@@ -26,11 +26,11 @@ Examples:
 What it does (see docs/harness-explainer.html#migrar for the prose version):
   1. COPY MACHINERY -- .harness/bin/ (all CLIs, including this one), .harness/README.md,
                         .claude/settings.json, .claude/agents/, .claude/skills/harness-status,
-                        ORCHESTRATION.md, USAGE.md. Target-owned files with these SAME NAMES
+                        ORCHESTRATION.md, SOCIETY.md, USAGE.md. Target-owned files with these SAME NAMES
                         are never silently clobbered (see SAFETY below): the .harness/bin and
                         .harness/README.md items are covered by the whole-.harness backup gate
                         (they only ever land on a freshly-emptied .harness/), but
-                        .claude/settings.json, ORCHESTRATION.md, USAGE.md, and any
+                        .claude/settings.json, ORCHESTRATION.md, SOCIETY.md, USAGE.md, and any
                         colliding-name file under .claude/agents/ or
                         .claude/skills/harness-status get their own per-file guard.
   2. RESET STATE    -- fresh blackboard.json (tasks={}, generation carried over from the
@@ -55,7 +55,7 @@ SAFETY:
   - Refuses if <target-dir>/.harness already exists, unless --force.
   - --force backs up (renames, NEVER deletes) the existing .harness to
     .harness.bak-<n> (first free n) before writing the fresh one.
-  - Target-owned .claude/settings.json, ORCHESTRATION.md, USAGE.md, and any
+  - Target-owned .claude/settings.json, ORCHESTRATION.md, SOCIETY.md, USAGE.md, and any
     colliding-name file under .claude/agents/ or .claude/skills/harness-status
     are NEVER silently overwritten: without --force each collision is
     reported as [SKIP-EXISTS] and the target's own file is left byte-for-byte
@@ -94,6 +94,7 @@ SRC_CLAUDE_SETTINGS = SRC_ROOT / ".claude" / "settings.json"
 SRC_CLAUDE_AGENTS = SRC_ROOT / ".claude" / "agents"
 SRC_CLAUDE_SKILL = SRC_ROOT / ".claude" / "skills" / "harness-status"
 SRC_ORCHESTRATION = SRC_ROOT / "ORCHESTRATION.md"
+SRC_SOCIETY = SRC_ROOT / "SOCIETY.md"
 SRC_USAGE = SRC_ROOT / "USAGE.md"
 
 
@@ -247,6 +248,7 @@ def _copy_machinery(target, note, dry, force):
     guarded_files = [
         (SRC_CLAUDE_SETTINGS, target / ".claude" / "settings.json"),
         (SRC_ORCHESTRATION, target / "ORCHESTRATION.md"),
+        (SRC_SOCIETY, target / "SOCIETY.md"),
         (SRC_USAGE, target / "USAGE.md"),
     ]
     for src, dst in guarded_files:

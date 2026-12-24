@@ -958,6 +958,36 @@
         "tasks_done": 2,
         "tasks_failed": 0,
         "last_outcome_at": "2026-12-19T22:18:32Z"
+      },
+      "worker-t514": {
+        "tasks_done": 2,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:24:13Z"
+      },
+      "worker-t515": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:44:41Z"
+      },
+      "worker-t516": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:44:53Z"
+      },
+      "worker-t513": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:45:45Z"
+      },
+      "worker-t518": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:47:08Z"
+      },
+      "worker-t517": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:47:30Z"
       }
     }
   },

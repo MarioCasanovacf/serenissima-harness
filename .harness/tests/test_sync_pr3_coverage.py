@@ -218,6 +218,12 @@ class MigrateProjectFixes(unittest.TestCase):
         self.assertIn(".harness/notify_config.json", self.mp.GITIGNORE_ENTRIES)
         self.assertIn(".harness/trash/", self.mp.GITIGNORE_ENTRIES)
 
+    def test_society_spec_is_copied_with_the_orchestration_file(self):
+        self.assertEqual(self.mp.SRC_SOCIETY.name, "SOCIETY.md")
+        self.assertTrue(self.mp.SRC_SOCIETY.exists())
+        src = Path(self.mp.__file__).read_text(encoding="utf-8")
+        self.assertIn("(SRC_SOCIETY, target / \"SOCIETY.md\")", src)
+
     def test_lowercase_spec_is_found(self):
         tmp = Path(tempfile.mkdtemp(prefix="sync-migrate-"))
         self.addCleanup(shutil.rmtree, tmp, True)

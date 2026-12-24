@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -54,6 +55,34 @@ PROPOSE {"kind": "verdict", "task": "../etc", "outcome": "done"}
 PROPOSE {"kind": "readback", "run": "r1", "task": "T-901", "decision": "correct"}
 PROPOSE not json
 """
+
+
+def _proc_state(pid):
+    """Process state letter, or None when the process is gone. Needs no ps on Linux."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as fh:
+            raw = fh.read().decode("ascii", "replace")
+        return raw[raw.rindex(")") + 1:].split()[0]  # the state follows the LAST ")"
+    except FileNotFoundError:
+        if os.path.isdir("/proc/self"):
+            return None  # procfs is mounted and the pid is not in it
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
+                             text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "?"  # cannot tell: count it as alive
+    return out[:1] or None
+
+
+def pid_gone(pid):
+    """True when the process is dead. A zombie (exited, not reaped) counts as dead."""
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return True
+    return _proc_state(pid) in (None, "Z", "X")
 
 
 class Fixture(unittest.TestCase):
@@ -207,9 +236,7 @@ class TestAsk(Fixture):
         pid = int(child.read_text())
         end = time.monotonic() + 3
         while time.monotonic() < end:
-            try:
-                os.kill(pid, 0)
-            except OSError:
+            if pid_gone(pid):
                 break
             time.sleep(0.05)
         else:

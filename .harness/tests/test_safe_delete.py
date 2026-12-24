@@ -52,6 +52,11 @@ class SafeDeletePathValidation(unittest.TestCase):
         with self.assertRaises(sd.SafetyError):
             sd._validate(self.root, "projects/../.harness/state.json")
 
+    def test_society_spec_is_control_plane(self):
+        (self.root / "SOCIETY.md").write_text("spec")
+        with self.assertRaises(sd.SafetyError):
+            sd._validate(self.root, "SOCIETY.md")
+
     def test_symlink_escaping_workspace_still_blocked(self):
         os.symlink("/etc/hosts", self.root / "escape.txt")
         with self.assertRaises(sd.SafetyError):

@@ -381,17 +381,57 @@ class TestAgents(Fixture):
         self.assertEqual(len(run["steps"]), 4)
 
 
+def _proc_state(pid):
+    """Process state letter, or None when the process is gone. Needs no ps on Linux."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as fh:
+            raw = fh.read().decode("ascii", "replace")
+        return raw[raw.rindex(")") + 1:].split()[0]  # the state follows the LAST ")"
+    except FileNotFoundError:
+        if os.path.isdir("/proc/self"):
+            return None  # procfs is mounted and the pid is not in it
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
+                             text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "?"  # cannot tell: count it as alive
+    return out[:1] or None
+
+
+def pid_gone(pid):
+    """True when the process is dead. A zombie (exited, not reaped) counts as dead."""
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return True
+    return _proc_state(pid) in (None, "Z", "X")
+
 def pid_dead(pid, wait=3.0):
-    """True once the process is gone (a zombie counts as alive until it is reaped)."""
+    """True once the process is dead; a zombie counts as dead, since nothing may reap it."""
     end = time.monotonic() + wait
     while True:
-        try:
-            os.kill(pid, 0)
-        except OSError:
+        if pid_gone(pid):
             return True
         if time.monotonic() >= end:
             return False
         time.sleep(0.05)
+
+
+class TestPidDead(unittest.TestCase):
+    def test_a_zombie_is_dead_and_a_sleeping_child_is_alive(self):
+        zombie = subprocess.Popen(["true"])  # exits at once and is not waited for
+        live = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(live.wait)
+        self.addCleanup(live.kill)
+        self.addCleanup(zombie.wait)
+        end = time.monotonic() + 5
+        while _proc_state(zombie.pid) != "Z" and time.monotonic() < end:
+            time.sleep(0.02)
+        os.kill(zombie.pid, 0)  # the old check: succeeds, so it would say alive
+        self.assertTrue(pid_dead(zombie.pid, 0))
+        self.assertFalse(pid_dead(live.pid, 0))
 
 
 class TestSessionGroups(Fixture):
@@ -451,7 +491,7 @@ class TestSessionGroups(Fixture):
         cli = int(cli_file.read_text())
         self.addCleanup(lambda: pid_dead(cli, 0) or os.kill(cli, signal.SIGKILL))
         self.assertTrue(pid_dead(cli), "the CLI process itself survived stop")
-        end = time.monotonic() + 3  # the driver is our child: reap it, a zombie is not alive
+        end = time.monotonic() + 3  # the driver is our child: reap it so no zombie lingers
         while time.monotonic() < end and os.waitpid(pid, os.WNOHANG) == (0, 0):
             time.sleep(0.05)
         self.assertTrue(pid_dead(pid, 0), "the driver survived stop")

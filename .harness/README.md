@@ -45,10 +45,12 @@ this file is the substrate reference.
 `open → claimed → in_progress → review → done` (or `blocked` / `failed` / back to `open`).
 
 1. `blackboard.py next --agent <you> [--role r] [--engine e]` — dispatcher suggests work.
-2. `blackboard.py claim <T-ID> --agent <you>` — **refused if any `depends_on` is not `done`**
+2. `blackboard.py claim <T-ID> --agent <you> [--file <path> ...]` — **refused if any `depends_on` is not `done`**
    (the cascade gate) or if already claimed (collision prevention). Claims carry a lease;
-   expired leases auto-release on every command (anti-stall).
-3. `lock.py acquire <path> --holder <you> --task <T-ID>` for **every** file you will edit.
+   expired leases auto-release on every command (anti-stall). `--file` (repeatable) takes the
+   write lock of every declared file, all or none; a busy file refuses the claim.
+3. `lock.py acquire <path> --holder <you> --task <T-ID>` for every file you find later; the
+   claim already took the declared ones.
 4. `blackboard.py update <T-ID> --status in_progress --note "<one-line plan>"`.
 5. Work. Record artifacts (`update --artifact <path>`) and honest notes: state what you
    *expected* vs what *actually happened* (Decision Observability).
@@ -57,7 +59,10 @@ this file is the substrate reference.
 7. Verifier claims the review task, replays the evidence adversarially, then
    `update <T-ID> --status done` (accept) or `--status open --note "REJECTED: ..."` (send back).
    `failed` is reserved for abandoned/impossible tasks.
-8. `lock.py release <path> --holder <you>` for everything you locked.
+8. `handoff` and `update --status done|failed|open|blocked` release all your locks of the
+   task, including those taken by hand with `--task`; `lock.py release` is only for giving a file
+   back early or for a lock taken without `--task`.
+   Resuming a blocked task takes its declared files again, or is refused if one is busy.
 
 ### Identity
 Cross-session/cross-engine runners: `export CLAUDE_HARNESS_AGENT_ID=<name>` (or pass

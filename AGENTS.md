@@ -62,7 +62,7 @@ different from the producer.
 The repository is also a Codex plugin through `.codex-plugin/plugin.json`. Plugin installation
 exposes the reusable skills; opening the repository additionally activates the project-scoped
 agent profiles and config. Hooks remain optional engine adapters: absence of a Codex hook never
-waives the explicit `lock.py acquire` protocol or the blackboard's mechanical lifecycle gates.
+waives the lock protocol (`claim --file`, or `lock.py acquire` for files found later) or the blackboard's mechanical lifecycle gates.
 
 Codex data-loss safety is defense in depth. [`.codex/rules/data-loss.rules`](.codex/rules/data-loss.rules)
 forbids the canonical destructive command families before sandbox escalation; the project and

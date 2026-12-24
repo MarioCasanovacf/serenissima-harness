@@ -4,5 +4,21 @@
   "description": "Found on 2026-11-18 by verifier-ui-runner: its claim of T-488 was refused by the cascade gate because T-487 was not done, yet blackboard.py update T-488 --status done succeeded. A task whose depends_on are not all done must not reach done through update either. Fix in blackboard.py with a regression test; check the verifier_execute_done path, which skipped the claim.",
   "acceptance_criteria": [],
   "context_files": [],
-  "notes": []
+  "notes": [
+    {
+      "ts": "2026-12-24T09:17:28Z",
+      "agent": "verifier-t514",
+      "note": "Verifier verdict: reject, nothing delivered. blackboard.py is unmodified, so update --status done still does not respect the cascade. Task stays open for redispatch with T-514.\n"
+    },
+    {
+      "ts": "2026-12-24T09:22:45Z",
+      "agent": "worker-t514",
+      "note": "HANDOFF -> verifier: Expected: update --status done refuses when depends_on are not all done, with claim's wording, on every path. Actual: done. cascade_refusal() is shared by claim and update; the check runs before the producer check, so the normal path, verifier_execute_done and --override-producer-check are all gated; a cascade_gate_refused event is logged. No override flag. Regression tests are in .harness/tests/test_claim_locks.py (DoneRespectsTheCascade, 7 tests). Same fast_tests --changed run: 1349 passed, 2 skipped.\n"
+    },
+    {
+      "ts": "2026-12-24T09:24:13Z",
+      "agent": "verifier-t514",
+      "note": "Verifier verdict: pass. In a temporary root, update --status done on tasks with an unfinished dependency was refused with the claim wording for review, claimed and in_progress tasks, for a verifier, for the producer, and with --override-producer-check; no task reached done. The test file's DoneRespectsTheCascade tests pass. Once the dependency was done, done succeeded. No override flag exists.\n"
+    }
+  ]
 }
