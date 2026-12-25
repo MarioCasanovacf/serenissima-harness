@@ -492,7 +492,12 @@ class TestSessionGroups(Fixture):
         self.addCleanup(lambda: pid_dead(cli, 0) or os.kill(cli, signal.SIGKILL))
         self.assertTrue(pid_dead(cli), "the CLI process itself survived stop")
         end = time.monotonic() + 3  # the driver is our child: reap it so no zombie lingers
-        while time.monotonic() < end and os.waitpid(pid, os.WNOHANG) == (0, 0):
+        while time.monotonic() < end:
+            try:
+                if os.waitpid(pid, os.WNOHANG) != (0, 0):
+                    break
+            except ChildProcessError:  # subprocess already reaped the driver
+                break
             time.sleep(0.05)
         self.assertTrue(pid_dead(pid, 0), "the driver survived stop")
 

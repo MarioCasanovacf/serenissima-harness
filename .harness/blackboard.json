@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-25T03:27:55Z",
-  "updated_by": "verifier-t519",
+  "updated_at": "2026-12-25T04:36:02Z",
+  "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
     "write_rule": "NEVER hand-edit this file. All mutations go through `python3 .harness/bin/blackboard.py <command>`, which serializes writes through a guard flock and enforces the cascade gate (a task is claimable only when all depends_on are done).",
@@ -7788,6 +7788,59 @@
       ],
       "completed_at": "2026-12-25T03:27:55Z",
       "completed_by": "verifier-t519"
+    },
+    "T-520": {
+      "epic": "speed",
+      "title": "Migrator closing text: size first, not always the board",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-520.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t520",
+        "note": "Expected: step 4 reads 'Hooks load only when Claude Code starts IN <target>. Reopen it there before board work.' with no protected_paths; test pins absence. Actual: migrate_project.py step 4 shortened, test_no_board_path_present now assertNotIn protected_paths plus assertIn of the new ending; 6 passed. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_migrate_live_lane.py",
+        "ts": "2026-12-25T04:32:34Z"
+      },
+      "created_at": "2026-12-25T04:30:17Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/migrate_project.py",
+        ".harness/tests/test_migrate_next_steps.py"
+      ],
+      "completed_at": "2026-12-25T04:33:10Z",
+      "completed_by": "verifier-t520"
+    },
+    "T-521": {
+      "epic": "speed",
+      "title": "Flaky flow_runner stop test: the driver may already be reaped",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-521.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t521",
+        "note": "Expected: loop tolerates ChildProcessError, still asserts driver dead. Actual: cause shown in scratch (Popen dropped unwaited then new Popen runs _cleanup, waitpid raises ECHILD); fixed in test_flow_runner.py only; mutant stop=no-op still fails the test; file 54 passed; test 20/20 passes. No other waitpid in file. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_flow_runner.py",
+        "ts": "2026-12-25T04:35:43Z"
+      },
+      "created_at": "2026-12-25T04:35:03Z",
+      "created_by": "main",
+      "files": [
+        ".harness/tests/test_flow_runner.py"
+      ],
+      "completed_at": "2026-12-25T04:36:02Z",
+      "completed_by": "main"
     }
   }
 }

@@ -417,13 +417,12 @@ def _render_report(target, dry, report):
 
 def _next_steps_text(target):
     return (
-        "\nNext steps for the human:\n"
-        "  1. cd {t}\n"
-        "  2. Open Claude Code IN {t} -- hooks only load when the session root is this dir.\n"
-        "  3. Read ORCHESTRATION.md and USAGE.md.\n"
-        "  4. Pose the goal, e.g.:\n"
-        "     \"Read ORCHESTRATION.md and USAGE.md. The project is mid-flight: [context].\n"
-        "      Planner: decompose the remaining work onto the board and dispatch.\"\n"
+        "\nNext steps:\n"
+        "  1. Work in {t}. Read ORCHESTRATION.md section 9 (Size first) before you create a task.\n"
+        "  2. If one agent can finish the job in one sitting: do it now, with no board and no plan.\n"
+        "     Build first the part a person can see. End with one closing check by a different agent.\n"
+        "  3. If the job is larger: read USAGE.md, then have the planner split it onto the board.\n"
+        "  4. Hooks load only when Claude Code starts IN {t}. Reopen it there before board work.\n"
     ).format(t=target)
 
 

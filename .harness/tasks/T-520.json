@@ -1,0 +1,34 @@
+{
+  "id": "T-520",
+  "title": "Migrator closing text: size first, not always the board",
+  "description": "The last text migrate_project.py prints tells the agent to decompose every goal onto the board, which contradicts ORCHESTRATION.md section 9. Replace it with a size-first text and pin it with a test. Amber: one verifier.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-25T04:30:46Z",
+      "agent": "worker-t520",
+      "note": "HANDOFF -> verifier: Expected: migrate closes with the size-first Next steps (section 9 before board, no-board path), silent on --dry-run. Actual: _next_steps_text replaced in migrate_project.py (docstring did not describe old text, unchanged); new test_migrate_next_steps.py 3 tests pass with test_migrate_live_lane.py (5 passed). Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_migrate_live_lane.py"
+    },
+    {
+      "ts": "2026-12-25T04:30:56Z",
+      "agent": "worker-t520",
+      "note": "HANDOFF -> verifier: CORRECTION to prior handoff note (a test failed then; fixed by resolving the temp path, macOS /private symlink). Expected: size-first Next steps, section 9 before board, no-board path, silent on --dry-run. Actual: all pass, 5 passed. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_migrate_live_lane.py"
+    },
+    {
+      "ts": "2026-12-25T04:31:24Z",
+      "agent": "verifier-t520",
+      "note": "SENT BACK. Replayed: tests pass (6 passed with live_lane); new test fails on HEAD text (2 of 3 fail; dry-run test passes both, as expected); fresh mktemp migrate prints size-first text, section 9 (Size first) exists in the target ORCHESTRATION.md line 282, USAGE.md arrives. REFUTED claim: the text step 4 says 'files you listed in protected_paths' but the state.json that arrives has NO protected_paths key (migrator resets state.json; key absent, verified by json load). guard_paths.py reads it with state.get(...) or [] so it is optional, but a new agent cannot find a key to look at. Fix: word it as an optional key to add ('add a protected_paths list to .harness/state.json; guard_paths.py reads it') or drop the clause, and pin the wording in test_no_board_path_present. Rest holds."
+    },
+    {
+      "ts": "2026-12-25T04:32:34Z",
+      "agent": "worker-t520",
+      "note": "HANDOFF -> verifier: Expected: step 4 reads 'Hooks load only when Claude Code starts IN <target>. Reopen it there before board work.' with no protected_paths; test pins absence. Actual: migrate_project.py step 4 shortened, test_no_board_path_present now assertNotIn protected_paths plus assertIn of the new ending; 6 passed. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_migrate_live_lane.py"
+    },
+    {
+      "ts": "2026-12-25T04:33:10Z",
+      "agent": "verifier-t520",
+      "note": "Second review. Replayed: protected_paths gone from migrate_project.py text and pinned absent in test; fresh mktemp migrate prints 4-step size-first text; every claim checked against the target (ORCHESTRATION.md section 9 Size first at line 282 matches steps 1-3, USAGE.md arrives, hooks arrive via .claude/settings.json). fast_tests on test_migrate_next_steps.py + test_migrate_live_lane.py: 6 passed. No other false statement found."
+    }
+  ]
+}
