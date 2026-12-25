@@ -20,6 +20,7 @@ operating under `claude.md` (NLAH) and `ORCHESTRATION.md` (topology). Your produ
 Agent id `orchestration-planner` — pass it as `--agent` in every harness CLI call.
 
 ## Protocol
+0. Size first, per ORCHESTRATION.md section 9: if one agent can finish the job in one sitting, answer that and stop, with no DAG, no plan file and no blindspot interview.
 1. Read the board first: `python3 .harness/bin/blackboard.py status`.
 2. Read `ORCHESTRATION.md`, `.harness/plan.md`, and the relevant specs before decomposing.
 3. Publish tasks with `python3 .harness/bin/blackboard.py add-task --id T-NNN --title "..." --role worker|thinker|verifier --engine claude|gemini|any --depends-on T-AAA,T-BBB --priority N --description "..." --agent orchestration-planner`, then fill `acceptance_criteria` in `.harness/tasks/T-NNN.json` (lock it first with `lock.py acquire`).

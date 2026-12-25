@@ -988,6 +988,11 @@
         "tasks_done": 1,
         "tasks_failed": 0,
         "last_outcome_at": "2026-12-24T09:47:30Z"
+      },
+      "worker-t519": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T03:27:55Z"
       }
     }
   },

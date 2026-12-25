@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-24T09:47:30Z",
-  "updated_by": "verifier-t517",
+  "updated_at": "2026-12-25T03:27:55Z",
+  "updated_by": "verifier-t519",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
     "write_rule": "NEVER hand-edit this file. All mutations go through `python3 .harness/bin/blackboard.py <command>`, which serializes writes through a guard flock and enforces the cascade gate (a task is claimable only when all depends_on are done).",
@@ -6421,7 +6421,7 @@
     "T-460": {
       "epic": "gen-10-notary",
       "title": "Retract the false verdict of 2026-08-17 on the live registry",
-      "status": "open",
+      "status": "blocked",
       "role": "worker",
       "engine": "any",
       "depends_on": [
@@ -6434,7 +6434,11 @@
       "artifacts": [],
       "handoff": null,
       "created_at": "2026-10-21T20:19:00Z",
-      "created_by": "coordinator"
+      "created_by": "coordinator",
+      "files": [
+        ".harness/warrants/W-004.json",
+        ".harness/decisions/D-002.json"
+      ]
     },
     "T-461": {
       "epic": "gen-10-notary",
@@ -7754,6 +7758,36 @@
       ],
       "completed_at": "2026-12-24T09:47:08Z",
       "completed_by": "verifier-t518"
+    },
+    "T-519": {
+      "epic": "speed",
+      "title": "Size first: ORCHESTRATION section 9 and the live-lane skill",
+      "status": "done",
+      "role": "worker",
+      "engine": "claude",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-519.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t519",
+        "note": "Expected: section 9 appended at end of ORCHESTRATION.md (nothing above moved), live-lane SKILL.md verbatim, planner step 0, migrate carries live-lane via the same _copy_guarded_dir guard, 3 new tests pass. Actual: all done; fast_tests --changed 18 passed (test_migrate_live_lane, test_sync_pr3_coverage). Note: a second run without --force refuses (whole .harness guard), so the test checks SKIP-EXISTS on a pre-existing differing skill file, refusal on re-run, and --force backup to SKILL.md.bak-1 plus copy.",
+        "ts": "2026-12-25T03:27:15Z"
+      },
+      "created_at": "2026-12-25T03:26:14Z",
+      "created_by": "main",
+      "files": [
+        "ORCHESTRATION.md",
+        ".claude/skills/live-lane/SKILL.md",
+        ".claude/agents/orchestration-planner.md",
+        ".harness/bin/migrate_project.py",
+        ".harness/tests/test_migrate_live_lane.py"
+      ],
+      "completed_at": "2026-12-25T03:27:55Z",
+      "completed_by": "verifier-t519"
     }
   }
 }

@@ -1,0 +1,24 @@
+{
+  "warrant_id": "W-004",
+  "schema_version": 1,
+  "epic": "gen-6-seating",
+  "issued_at": "2026-12-24T20:17:09Z",
+  "valid_until": "2027-01-31T00:00:00Z",
+  "colegiados": {
+    "revision": "refutaciones que se sostienen contra replica; PR-025 c1: el trabajo adversarial paga mas"
+  },
+  "plazas": {
+    "revision/verifier": 3
+  },
+  "names": [
+    {
+      "name": "revision-doctrina",
+      "colegiado": "revision",
+      "role": "verifier",
+      "pubkey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJkDcSkEU72kbtKdMz+GUXUwVJ8a2IKHrgZaaTe1lp7V harness agent revision-doctrina",
+      "persona": ""
+    }
+  ],
+  "namespace": "harness-warrant",
+  "NOT_A_CONSEQUENCE": "PR-022 clause 4 holds: this warrant confers a seat and a name, never a weight, a burden, a quorum or a permission"
+}

@@ -11,5 +11,11 @@
     ".harness/operator-rulings-2026-10-21.md",
     ".harness/design-T-406-retraction.md"
   ],
-  "notes": []
+  "notes": [
+    {
+      "ts": "2026-12-24T20:17:24Z",
+      "agent": "main",
+      "note": "Operator authorized dispatch on 2026-12-24. Expected: attest.py retract appends seq 3. Actual: it cannot, because W-002 expired 2026-11-10, so no name is enrolled (attest.py holds: warranted=false). Rehearsed in a temp root with throwaway keys: retract is refused after expiry, still refused with an unsigned renewal, and succeeds once a one-name renewal with the same key is signed, without apply; roster unchanged, reconcile clean. W-004 drafted UNSIGNED. Waits for the operator's signature (D-002)."
+    }
+  ]
 }

@@ -278,3 +278,23 @@ it.
 **Closing sheet.** `close_checks.py wave-close` prints one sheet per wave, and the operator
 answers it in one line. Every pending is born with a prepared closure: the recommended
 answer, its effect, and the exact command when it is a signature.
+
+## 9. Size first
+
+Choose the smallest shape that fits before you create a task.
+
+- **One sitting, one agent.** If one agent can finish the job alone in one sitting, do not open
+  the board, write a plan or split the job. Build first the part a person can see or hear, and
+  save that version. Then build the rest with its tests. Then one closing check by a different agent.
+- **Split** when at least two parts touch different files and each is more than a sitting of work,
+  or when the job outlives the session.
+- **Red files and this repository's control plane** always go through the board (section 8).
+- **Every dependency edge costs a review wait**: median 4.6 minutes over 275 dependent tasks in
+  11 boards. Remove the edge before you shorten the review.
+- **Put what a person can see at the front of the DAG**, not at its end.
+
+Measured 2026-12-24 on one small API (same model, same 20 hidden checks, every run complete).
+One agent took 1:15 and 2:25. One agent that shows something first took 2:21 to 4:02, with the
+first audio at 0:24 to 0:31, plus 1:13 to 1:56 for the closing check. The full harness took 6:09
+and 10:41, with the first audio at 1:30 and 4:34. These are few runs of one small job: they give
+a direction, not a constant. The `live-lane` skill is the recipe for a job on a clock.
