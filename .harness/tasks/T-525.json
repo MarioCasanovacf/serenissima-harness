@@ -1,0 +1,24 @@
+{
+  "id": "T-525",
+  "title": "Quarterly entry for T-349, due 2026-11-10 (late): are handoff and memory conventions getting richer or thinner",
+  "description": "One quarter's entry of the standing duty T-349, which never closes: its acceptance criteria and its amendment note of 2026-08-12 bind this task. Append-only log, one file, local to the operator (docs/ is gitignored). The metric is the count of distinct structural field types, never volume. This entry also sets the baseline of 2026-08-10. Closed by a verifier other than the producer; T-349 itself stays open with the next due date 2027-02-10.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-25T06:35:00Z",
+      "agent": "main",
+      "note": "Expected: verdict FLAT or marginally RICHER from reader counts; entry under 1200 words; A.8 numbers from reputation.py and currency.py as printed."
+    },
+    {
+      "ts": "2026-12-25T06:36:19Z",
+      "agent": "worker-t525",
+      "note": "HANDOFF -> verifier: Verdict RICHER (weak): Claude Code memory 12->18 and subagents +3 dated (+1 report path); 7 of 13 conventions flat; no dated loss of an ESTABLISHED type. Entry body 1117 words in docs/monitoring/part-vi-handoff-conventions.md. A.8: currency.py and reputation.py output reported, convergence NOT COMPUTED, no verdict; C.5 NOT YET MEASURABLE. Check: sources exist, metric structural, verdict follows counts. Next due 2027-02-10."
+    },
+    {
+      "ts": "2026-12-25T06:38:00Z",
+      "agent": "verifier-t525",
+      "note": "VERIFIED, verdict RICHER (weak) stands. Opened: code.claude.com memory page (four-value type field user/feedback/project/reference, modified ISO timestamp, 200 lines/25KB MEMORY.md, 4 MiB CLAUDE.md skip, retention-sweep exemption, Project instructions setting, /doctor prompt-audit v2.1.283: all present); sub-agents page (19 top-level frontmatter fields, experimental.cacheTtl v2.1.248, omitClaudeMd v2.1.271, autoCompactWindow v2.1.296, SubagentHandback; 19+cacheTtl=20, +report path=21, matches 17 base +3 +1); changelog (64 KB frontmatter cap present); agents.md (no required fields, 4 elements ok); Codex memories (page redirects to learn.chatgpt.com, 8 config keys plus two stores, plausible 12); arXiv 2602.11988, 2606.05661, 2606.03979, 2610.02687, 2612.10884 (submitted 7 Dec 2026) exist and say what the entry says; 12 of 12 other URLs return 200. Recounted table: 7 of 13 rows added 0 (AGENTS.md, MCP, A2A, Skills, Gemini, Codex AGENTS.md, Copilot); metric structural; raw footprint labelled NON-SIGNAL; A.8 numbers match currency.py (64 records, 52 edges, 19 typed, 33 plain, 0.365, 0.514, 0.263/0.643, 11 identities, 0.281/0.641, 29/64=0.453) and reputation.py (rank led by main 2.70; audit-immunity NO VERDICT); C.5 NOT YET MEASURABLE; Phase A convergence NOT COMPUTED. Non-blocking defects for the next entry or an append-only correction (not edited, file is append-only): (1) 'both ESTABLISHED growth cases are the vendor this harness runs on' contradicts the table, where Codex memories (OpenAI, ESTABLISHED) also grew 10 to 12; the error understates growth and weakens the single-vendor caveat. (2) SubagentHandback is dated '(2.1.353)' but the tools reference says it requires v2.1.271; 2.1.353 only fixed SubagentStop hooks on it. Still post-baseline (v2.1.227), so the count is unchanged. Verdict follows counts and is not stronger than them. T-349 left open, next due 2027-02-10."
+    }
+  ]
+}

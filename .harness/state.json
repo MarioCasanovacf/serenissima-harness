@@ -1018,6 +1018,11 @@
         "tasks_done": 1,
         "tasks_failed": 0,
         "last_outcome_at": "2026-12-25T06:26:10Z"
+      },
+      "worker-t525": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T06:38:00Z"
       }
     }
   },

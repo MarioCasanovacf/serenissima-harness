@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-25T06:26:32Z",
+  "updated_at": "2026-12-25T06:39:01Z",
   "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
@@ -7938,6 +7938,36 @@
       },
       "completed_at": "2026-12-25T06:26:10Z",
       "completed_by": "verifier-t524"
+    },
+    "T-525": {
+      "epic": "precedent-layer",
+      "title": "Quarterly entry for T-349, due 2026-11-10 (late): are handoff and memory conventions getting richer or thinner",
+      "status": "done",
+      "role": "thinker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 6,
+      "detail_file": ".harness/tasks/T-525.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t525",
+        "note": "Verdict RICHER (weak): Claude Code memory 12->18 and subagents +3 dated (+1 report path); 7 of 13 conventions flat; no dated loss of an ESTABLISHED type. Entry body 1117 words in docs/monitoring/part-vi-handoff-conventions.md. A.8: currency.py and reputation.py output reported, convergence NOT COMPUTED, no verdict; C.5 NOT YET MEASURABLE. Check: sources exist, metric structural, verdict follows counts. Next due 2027-02-10.",
+        "ts": "2026-12-25T06:36:19Z"
+      },
+      "created_at": "2026-12-25T06:29:58Z",
+      "created_by": "main",
+      "files": [
+        "docs/monitoring/part-vi-handoff-conventions.md"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-25T06:38:00Z"
+      },
+      "completed_at": "2026-12-25T06:38:00Z",
+      "completed_by": "verifier-t525"
     }
   }
 }
