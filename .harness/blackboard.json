@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-25T04:36:02Z",
+  "updated_at": "2026-12-25T06:26:32Z",
   "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
@@ -7841,6 +7841,103 @@
       ],
       "completed_at": "2026-12-25T04:36:02Z",
       "completed_by": "main"
+    },
+    "T-522": {
+      "epic": "speed",
+      "title": "Advance start in blackboard.py: start on the hand-off, close in order",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-522.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t522",
+        "note": "Expected: handoff by a non-producer on review + unmet base + live advance is refused. Actual: guard already present in cmd_handoff (blackboard.py, agent != handoff.from, cascade refusal) with test_a_third_party_cannot_overwrite_the_handoff_of_early_work in test_advance_start.py; with the guard disabled in a git-archive copy that test fails, with it all pass. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_advance_start.py .harness/tests/test_claim_locks.py .harness/tests/test_close_checks.py .harness/tests/test_flow_runner.py .harness/tests/test_blackboard_next_ordering.py .harness/tests/test_blackboard_confirmation_gate.py -> 270 passed.",
+        "ts": "2026-12-25T06:16:59Z"
+      },
+      "created_at": "2026-12-25T05:34:41Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_advance_start.py"
+      ],
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2026-12-25T05:50:03Z"
+      },
+      "completed_at": "2026-12-25T06:23:07Z",
+      "completed_by": "verifier-t522"
+    },
+    "T-523": {
+      "epic": "speed",
+      "title": "Advance start: closing sheet, flow prompt and docs",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-523.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t523",
+        "note": "Expected: public rule table names the advance-start exception; sec 10 labels the 3-verdict sentence as the coordinator's reading. Actual: edited hf-space/build_page.py line 512 and hf-space/index.html (same string; networkx missing so build_page.py could not run, index.html patched by identical replace). ORCHESTRATION.md sec 10: sentence moved out of the four rules. Replay: git diff hf-space ORCHESTRATION.md; python3 .harness/bin/fast_tests.py .harness/tests/test_close_checks.py .harness/tests/test_flow_runner.py. Note: blackboard.py still has no advance code (T-522 claimed).",
+        "ts": "2026-12-25T05:43:18Z"
+      },
+      "created_at": "2026-12-25T05:39:29Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/close_checks.py",
+        ".harness/tests/test_close_checks.py",
+        ".harness/bin/flow_runner.py",
+        ".harness/tests/test_flow_runner.py",
+        "ORCHESTRATION.md",
+        "USAGE.md",
+        ".harness/README.md",
+        ".claude/agents/orchestration-planner.md"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-25T05:43:50Z"
+      },
+      "completed_at": "2026-12-25T05:43:50Z",
+      "completed_by": "verifier-t523"
+    },
+    "T-524": {
+      "epic": "speed",
+      "title": "Precedent: the cascade gate with one advance start, superseding PR-036",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-522"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-524.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t524",
+        "note": "Expected: PR-064 published (tier 1, supersedes PR-036, case C-004), ORCHESTRATION.md row cites PR-064 with same line count, section 10 paragraph gains the names-not-authenticated sentence, precedent tests and cite --all clean. Actual: all so. Rehearsed in a mktemp copy first (3 rounds; fixes: title <=80, repeated --tier-evidence/--sources flags, file:line source form). Replay: python3 .harness/bin/precedent.py show PR-064; python3 .harness/bin/precedent.py show PR-036 | grep superseded_by; python3 .harness/bin/precedent.py cite --all | tail -2; python3 .harness/bin/fast_tests.py .harness/tests/test_precedent*.py (400 passed); git diff ORCHESTRATION.md. Only PR-036 citation left in live docs is history (ruling, design). PR-040.json and PR-036.json were rewritten by publish (cited_by/superseded).",
+        "ts": "2026-12-25T06:25:10Z"
+      },
+      "created_at": "2026-12-25T05:39:29Z",
+      "created_by": "main",
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-25T06:26:10Z"
+      },
+      "completed_at": "2026-12-25T06:26:10Z",
+      "completed_by": "verifier-t524"
     }
   }
 }

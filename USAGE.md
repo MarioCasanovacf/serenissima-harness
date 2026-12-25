@@ -23,7 +23,7 @@ task ids.
 
 Work lives as tasks on a shared **blackboard** (`.harness/blackboard.json`), wired into a
 **dependency DAG**: a task is claimable only when every task it `depends_on` is `done` (the
-*cascade gate* — enforced by data, not politeness), and everything else on the unblocked
+*cascade gate*, enforced by data, not politeness; the one way through is the advance start, on trial, ORCHESTRATION.md section 10), and everything else on the unblocked
 frontier can be worked **in parallel** by different agents/engines/terminals at once, with
 collisions prevented by **claims** (task ownership, time-boxed by a lease) and **write locks**
 (file ownership, TTL-based, in `.harness/locks/`) — both auto-expire, so a crashed or looping
@@ -84,6 +84,9 @@ python3 .harness/bin/blackboard.py handoff T-091 --to-role verifier --agent subs
 Trying `claim T-092 --agent substrate-worker-2` at this point still refuses:
 `refused (cascade gate): T-092 depends on unfinished task(s): T-091.` — because handing off
 puts a task in `review`, not `done`; only a verifier's `update --status done` clears the gate.
+The one exception is an advance start (ORCHESTRATION.md section 10, on trial): once T-091 is handed off, a
+claim of T-092 can be let through when the streak, the own-files and the one-step rules hold; `claim` then
+prints ADVANCE START. A fresh board has no streak yet, so this example still refuses.
 
 **Running agents — in-session vs. a second terminal:**
 - *In-session fan-out*: a coordinator session spawns bench agents (`.claude/agents/*.md`,
@@ -109,6 +112,7 @@ open ──claim──▶ claimed ──update──▶ in_progress ──handof
 means a verifier already replayed the evidence and accepted it — never treat `review` as
 finished. A cascade-gate refusal (`refused (cascade gate): ... depends on unfinished task(s)`)
 is not a bug to route around — pick another unblocked task instead (`blackboard.py next`).
+`status` also prints whether advance start is ON and which tasks may start early; the coordinator names them.
 
 For a one-shot synthesized view (frontier, in-flight leases, review queue, lock liveness,
 anomalies), ask for it in a Claude Code session and the `harness-status` skill

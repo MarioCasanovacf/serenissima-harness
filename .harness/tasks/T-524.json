@@ -1,0 +1,19 @@
+{
+  "id": "T-524",
+  "title": "Precedent: the cascade gate with one advance start, superseding PR-036",
+  "description": "Publish through precedent.py the record that supersedes PR-036, citing the ruling of 2026-12-25; a distinct identity confirms it.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-25T06:25:10Z",
+      "agent": "worker-t524",
+      "note": "HANDOFF -> verifier: Expected: PR-064 published (tier 1, supersedes PR-036, case C-004), ORCHESTRATION.md row cites PR-064 with same line count, section 10 paragraph gains the names-not-authenticated sentence, precedent tests and cite --all clean. Actual: all so. Rehearsed in a mktemp copy first (3 rounds; fixes: title <=80, repeated --tier-evidence/--sources flags, file:line source form). Replay: python3 .harness/bin/precedent.py show PR-064; python3 .harness/bin/precedent.py show PR-036 | grep superseded_by; python3 .harness/bin/precedent.py cite --all | tail -2; python3 .harness/bin/fast_tests.py .harness/tests/test_precedent*.py (400 passed); git diff ORCHESTRATION.md. Only PR-036 citation left in live docs is history (ruling, design). PR-040.json and PR-036.json were rewritten by publish (cited_by/superseded)."
+    },
+    {
+      "ts": "2026-12-25T06:26:10Z",
+      "agent": "verifier-t524",
+      "note": "Verified: PR-064 holds against ruling, design and code; confirmed; PR-036 superseded; no new dangling citations; precedent tests pass; docs true of final code. Nit: ratio clause 1 lumps update and handoff in one sentence; update is refused even for the live-advance holder, only handoff passes (the design says so)."
+    }
+  ]
+}

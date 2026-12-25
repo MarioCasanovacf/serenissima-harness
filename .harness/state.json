@@ -1003,6 +1003,21 @@
         "tasks_done": 1,
         "tasks_failed": 0,
         "last_outcome_at": "2026-12-25T04:36:02Z"
+      },
+      "worker-t523": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T05:43:50Z"
+      },
+      "worker-t522": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T06:23:07Z"
+      },
+      "worker-t524": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T06:26:10Z"
       }
     }
   },

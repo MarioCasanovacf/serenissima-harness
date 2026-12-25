@@ -449,6 +449,44 @@ def attic_candidates(root, repo, now, transcript=None, bin_dir=None):
 
 # --- sections 1 and 2
 
+ADVANCE_TRIAL = 20       # the operator's numbers, ruling of 2026-12-25 (card C); see blackboard.py
+ADVANCE_MAX_FALSE = 3
+
+
+def advance_report(board):
+    """The advance-start trial and the files of early work nobody approved (T-522 design).
+    None when the board has no advance at all, so a board that never used it prints nothing.
+    Trial: the first ADVANCE_TRIAL advances by `at`, `replaced` ones left out; an advance is
+    false when its outcome is "false". Unapproved files: the declared files of every task
+    with a live advance (last entry, outcome null) and of every open task whose last advance
+    is false."""
+    tasks = (board or {}).get("tasks")
+    if not isinstance(tasks, dict):
+        return None
+    entries, early = [], {}
+    for tid, t in tasks.items():
+        if not isinstance(t, dict) or not isinstance(t.get("advances"), list):
+            continue
+        adv = [a for a in t["advances"] if isinstance(a, dict)]
+        entries += [a for a in adv if a.get("outcome") != "replaced"]
+        if not adv:
+            continue
+        last = adv[-1]
+        live = last.get("outcome") is None
+        false_open = last.get("outcome") == "false" and t.get("status") == "open"
+        if live or false_open:
+            early[tid] = {"state": "live" if live else "returned",
+                          "files": [f for f in (t.get("files") or []) if isinstance(f, str)]}
+    if not entries and not early:
+        return None
+    entries.sort(key=lambda a: str(a.get("at") or ""))
+    trial = entries[:ADVANCE_TRIAL]
+    false = sum(1 for a in trial if a.get("outcome") == "false")
+    return {"started": len(trial), "false": false, "limit": ADVANCE_MAX_FALSE,
+            "of": ADVANCE_TRIAL, "trial_failed": false > ADVANCE_MAX_FALSE,
+            "unapproved_early_work": dict(sorted(early.items()))}
+
+
 def commits_ready(root, repo, board):
     rc, out = _git(["status", "--short"], repo)
     files = [l for l in out.splitlines() if l.strip()] if rc == 0 else None
@@ -463,7 +501,8 @@ def commits_ready(root, repo, board):
         if isinstance(t, dict) and t.get("status") == "review")
     return {"uncommitted": {"count": None if files is None else len(files),
                             "files": (files or [])[:LIST_CAP]},
-            "not_pushed": unpushed, "in_review": review}
+            "not_pushed": unpushed, "in_review": review,
+            "advances": advance_report(board)}
 
 
 def pendings(root, now, bindir=None):
@@ -642,6 +681,14 @@ def _render_wave(o):
         p("  in review: not available ({})".format(c.get("board_why") or "no blackboard.json"))
     else:
         p("  in review: " + (", ".join(c["in_review"]) or "none"))
+    ad = c.get("advances")
+    if ad:
+        p("  advance start trial: {} started, {} false, limit {} of {}{}".format(
+            ad["started"], ad["false"], ad["limit"], ad["of"],
+            " (trial failed: the permission is off)" if ad["trial_failed"] else ""))
+        for tid, e in ad["unapproved_early_work"].items():
+            p("    early work nobody approved, {} ({}): {}".format(
+                tid, e["state"], _short(e["files"]) or "no declared files"))
 
     pd = o["pendings"]
     p("\n2. PENDINGS")

@@ -594,6 +594,60 @@ class WaveClose(unittest.TestCase):
             cc._render_wave(o)
         return buf.getvalue()
 
+    def _board(self, tasks):
+        (self.root / "blackboard.json").write_text(json.dumps({"tasks": tasks}))
+
+    def test_a_board_without_advances_prints_nothing_about_them(self):
+        o = self.sheet()
+        self.assertIsNone(o["commits_ready"]["advances"])
+        self.assertNotIn("advance start", self._text(o))
+
+    def test_the_trial_count_and_the_unapproved_early_files(self):
+        adv = lambda at, out, **k: dict({"by": "w", "at": at, "bases": ["T-1"],
+                                         "outcome": out, "settled_at": None}, **k)
+        self._board({
+            "T-1": {"status": "review"},
+            "T-2": {"status": "review", "files": ["a.py", "b.py"],
+                    "advances": [adv("2026-12-25T01:00:00Z", None)]},
+            "T-3": {"status": "open", "files": ["c.py"],
+                    "advances": [adv("2026-12-25T02:00:00Z", "false")]},
+            "T-4": {"status": "done", "files": ["d.py"],
+                    "advances": [adv("2026-12-25T03:00:00Z", "held")]},
+            "T-5": {"status": "claimed", "files": ["e.py"],
+                    "advances": [adv("2026-12-25T04:00:00Z", "replaced"),
+                                 adv("2026-12-25T05:00:00Z", None)]},
+            "T-6": {"status": "claimed", "files": ["f.py"],
+                    "advances": [adv("2026-12-25T06:00:00Z", "false")]}})
+        a = self.sheet()["commits_ready"]["advances"]
+        self.assertEqual((a["started"], a["false"], a["limit"], a["of"]), (5, 2, 3, 20))
+        self.assertFalse(a["trial_failed"])
+        self.assertEqual(sorted(a["unapproved_early_work"]), ["T-2", "T-3", "T-5"])
+        self.assertEqual(a["unapproved_early_work"]["T-3"]["state"], "returned")
+        text = self._text(self.sheet())
+        self.assertIn("advance start trial: 5 started, 2 false, limit 3 of 20", text)
+        self.assertIn("T-2 (live): a.py, b.py", text)
+        self.assertNotIn("d.py", text)
+        self.assertNotIn("f.py", text)
+
+    def test_the_trial_stops_at_twenty_and_can_fail(self):
+        tasks = {"T-%d" % i: {"status": "done", "advances": [
+            {"at": "2026-12-25T%02d:00:00Z" % i, "outcome": "false" if i < 4 else "held"}]}
+            for i in range(21)}
+        tasks["T-late"] = {"status": "done", "advances": [
+            {"at": "2026-12-26T00:00:00Z", "outcome": "false"}]}
+        self._board(tasks)
+        a = self.sheet()["commits_ready"]["advances"]
+        self.assertEqual((a["started"], a["false"], a["trial_failed"]), (20, 4, True))
+
+    def test_the_advance_block_is_in_json(self):
+        self._board({"T-2": {"status": "claimed", "files": ["a.py"],
+                             "advances": [{"at": "x", "outcome": None}]}})
+        r = subprocess.run([sys.executable, str(BIN_DIR / "close_checks.py"), "--root",
+                            str(self.root), "--json", "wave-close"], capture_output=True,
+                           text=True, cwd=self.tmp.name)
+        self.assertIn("T-2", json.loads(r.stdout)["commits_ready"]["advances"]
+                      ["unapproved_early_work"])
+
     def test_a_missing_or_non_object_blackboard_says_so_but_cards_are_still_counted(self):
         bare = self.repo / "bare-root"
         (bare / "logs").mkdir(parents=True)

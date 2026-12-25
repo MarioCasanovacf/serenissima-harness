@@ -2,7 +2,7 @@
 
 > **Summary**: neither chaotic parallelism nor one giant cascade. Delegation is modeled as
 > a **dependency-DAG**: a cascade exists exactly where a real artifact dependency exists
-> (the claim is refused while its `depends_on` aren't `done`), and everything else runs in
+> (the claim is refused while its `depends_on` aren't `done`, bar the advance start of section 10), and everything else runs in
 > parallel under TTL locks and leased claims, so no stuck agent ever stalls the rest.
 > Producer ≠ approver, always.
 
@@ -28,7 +28,7 @@ The resolution: **delegation is a property of the task graph, not of the org cha
 1. Work is decomposed into tasks with `depends_on` edges — an edge exists **only** when a
    task literally consumes another task's artifact.
 2. **Cascade where real**: `blackboard.py claim` mechanically refuses any task whose
-   dependencies are not `done`. Delegation chains are enforced by data, not politeness.
+   dependencies are not `done`, bar the advance start of section 10 (on trial). Chains are enforced by data.
 3. **Parallel where possible**: everything on the unblocked frontier can be claimed
    concurrently by different agents. Collisions are prevented by claims (task ownership)
    and TTL write locks (file ownership).
@@ -94,7 +94,7 @@ layout-matching criterion command is `node --test tests/*.js` (T-044/T-052 join 
 | Invariant | Mechanism | Risk neutralized (digest §3A) |
 |---|---|---|
 | Single guarded index (PR-035) | Only `blackboard.py` writes `blackboard.json`, serialized by flock | Write collisions on shared state |
-| Cascade gate (PR-036) | `claim` refuses unmet `depends_on` | Chaotic parallelism / premature work |
+| Cascade gate (PR-064) | `claim` refuses unmet `depends_on`, except an advance start (section 10, on trial) | Chaotic parallelism / premature work |
 | Leases + TTLs (PR-037) | Claims and locks auto-expire; sweeps release them | Serial stagnation, agentic traps (infinite loops holding resources) |
 | Producer ≠ approver (PR-038) | Workers can only `handoff`; a different agent verdicts | Cognitive monoculture, self-graded homework |
 | Replay, don't trust (PR-039) | Verifiers re-run hand-off commands themselves | Dynamic cloaking (falsified logs) |
@@ -298,3 +298,32 @@ One agent took 1:15 and 2:25. One agent that shows something first took 2:21 to 
 first audio at 0:24 to 0:31, plus 1:13 to 1:56 for the closing check. The full harness took 6:09
 and 10:41, with the first audio at 1:30 and 4:34. These are few runs of one small job: they give
 a direction, not a constant. The `live-lane` skill is the recipe for a job on a clock.
+
+## 10. Advance start (on trial)
+
+Operator ruling 2026-12-25, card C. A task may start when the task it depends on is handed off, before
+that review ends. It may never close early: `done` still waits for every base. Design: `.harness/design-T-522-advance-start.md`.
+
+**The four rules.** (1) Clean streak: the last 3 first verdicts of the board are approvals; one return
+switches the permission off, 3 approvals in a row switch it on.
+(2) Discardable work: the task declares its own files, none shared with its base and none in a signed or
+append-only register. (3) One step: no base may itself wait on another. (4) Close in order: if the base is
+returned, the early work stops and is compared with what changed.
+
+The coordinator's reading: fewer than 3 first verdicts means no permission yet.
+
+**The trial.** The first 20 early starts. If more than 3 turn out false (the base was returned), the permission
+is removed and does not return by itself. The numbers 3, 20 and 3 are the operator's; no agent changes them.
+
+**When `claim` prints ADVANCE START.** Write only the declared files. Do not push, delete, sign or send. Hand off when
+ready; nobody can review it before the base is done. If the base is returned the task goes back to `open`: stop,
+and compare your files with the base's change before going on. Its locks are kept until the lease ends.
+`status` shows the permission and the candidates; `close_checks.py wave-close` lists early files nobody approved.
+
+**What it does not protect.** It cannot see a push, a deletion or a message sent by early work: those stay under the
+human gates. It does not undo files, and the board's verdict is not a commit gate. It never looks at who produced the base. Names
+are not authenticated, so one agent under two names can approve its own work and feed the streak, as it can feed any review today.
+
+**Measured, with limits.** 148 dependent tasks in 11 boards, July to December 2026: start always gave 25 false starts;
+this rule gave 9 of 91 and kept 640 of 825 net minutes of wait. Several variants were tried on the same data and a few
+projects weigh a lot, so this is a direction, not a constant. The trial decides.

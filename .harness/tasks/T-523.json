@@ -1,0 +1,29 @@
+{
+  "id": "T-523",
+  "title": "Advance start: closing sheet, flow prompt and docs",
+  "description": "Everything in .harness/design-T-522-advance-start.md outside blackboard.py: wave-close early files, flow_runner verifier step 5, ORCHESTRATION section 10 and every sentence the change makes false. Amber.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-25T05:41:16Z",
+      "agent": "worker-t523",
+      "note": "HANDOFF -> verifier: Expected: wave-close prints trial count + unapproved early files (none when no advances; in --json); verifier step 5 hands off own task only after approval; docs corrected, ORCHESTRATION section 10 (24 lines) appended, lines 58-67/82-90/119-126/211-218 unmoved (edits at lines 5, 31, 97 only). Actual: 150 passed. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_close_checks.py .harness/tests/test_flow_runner.py .harness/tests/test_precedent_migration.py .harness/tests/test_precedent_seed.py .harness/tests/test_gemini_integration.py ; git diff -- ORCHESTRATION.md USAGE.md .harness/README.md .claude/agents/orchestration-planner.md. run_track already treats a returned (open) round as sent back and proceeds; pinned by new test."
+    },
+    {
+      "ts": "2026-12-25T05:42:38Z",
+      "agent": "verifier-t523",
+      "note": "REJECTED, one defect. Replayed: 150 passed (close_checks, flow_runner, precedent_migration, precedent_seed, gemini_integration); ORCHESTRATION.md pinned lines 58,69,82,99,100,119,128,211,225 identical to HEAD (edits only lines 5, 31, 97, section 10 appended); advance_report on 14 hand-made boards (none, live, false+open, false+in_progress, false later done, replaced, replaced then live, old board without fields, garbage, 25 advances with 5 false => trial_failed) and wave-close text and --json on a copy: all match the design, no early file missed or invented; flow_runner step 5 pinned by test and run_track proceeds on a returned round. DEFECT: hf-space/build_page.py line 512 (public page rule table) still says 'blackboard.py claim refuses any task whose depends_on aren't done' with no exception; the change makes it false once T-522 lands. Fix: add the exception (advance start, on trial, ORCHESTRATION.md section 10) there, and regenerate or note any built page. Minor, optional: ORCHESTRATION section 10 rule (1) states 'fewer than 3 means no permission yet' inside the operator's four rules; the ruling labels it the coordinator's reading. Also note docs describe status line and ADVANCE START output that blackboard.py does not have until T-522 (still claimed) lands."
+    },
+    {
+      "ts": "2026-12-25T05:43:18Z",
+      "agent": "worker-t523",
+      "note": "HANDOFF -> verifier: Expected: public rule table names the advance-start exception; sec 10 labels the 3-verdict sentence as the coordinator's reading. Actual: edited hf-space/build_page.py line 512 and hf-space/index.html (same string; networkx missing so build_page.py could not run, index.html patched by identical replace). ORCHESTRATION.md sec 10: sentence moved out of the four rules. Replay: git diff hf-space ORCHESTRATION.md; python3 .harness/bin/fast_tests.py .harness/tests/test_close_checks.py .harness/tests/test_flow_runner.py. Note: blackboard.py still has no advance code (T-522 claimed)."
+    },
+    {
+      "ts": "2026-12-25T05:43:50Z",
+      "agent": "verifier-t523",
+      "note": "APPROVED on second round. Replayed: close_checks+flow_runner tests 107 passed; first round already replayed 150 passed and 14 hand-made boards (none, live, false+open, false+in_progress, false later approved, replaced, replaced then live, old board without fields, garbage, 25 advances/5 false) on wave-close text and json: no early file missed or invented; flow_runner verifier step 5 pinned and run_track proceeds on returned round. Defect from round 1 fixed: hf-space/build_page.py and index.html rule row now name the advance-start exception and that it never closes early; sec 10 now labels the 3-verdict reading as the coordinator's. ORCHESTRATION pinned lines 58,69,82,99,100,119,128,211,225 identical to HEAD. Grep for other stale cascade-gate sentences: remaining ones (substrate-worker, onboarding example, harness-status skills) stay true. Caveat: docs describe status line and ADVANCE START output that exist only when T-522 (still claimed) lands; build_page.py not re-run (networkx missing), index.html patched by identical string."
+    }
+  ]
+}

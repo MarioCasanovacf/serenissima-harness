@@ -281,6 +281,17 @@ class TestAgents(Fixture):
                           ("producer", 2, "review"), ("verifier", 2, "done")])
         self.assertEqual(run["tracks"][0]["status"], "done")
 
+    def test_the_verifier_hands_off_its_own_task_only_after_an_approval(self):
+        """T-523: a verifier that returned T must not hand off its own task, which may
+        depend on T. The round still proceeds: run_track reads 'open' as sent back."""
+        track = recipe()["tracks"][0]
+        text = fr.build_prompt(recipe(), track, "verifier")
+        step = [l for l in text.splitlines() if l.startswith("5. ")][0]
+        self.assertIn("Only after an approval", step)
+        self.assertIn("After a return", step)
+        self.assertIn("add a note to " + track["verify_task"], step)
+        self.assertIn("do not hand it off", step)
+
     def test_rounds_run_out(self):
         r = recipe()
         r["tracks"][0]["rounds"] = 1

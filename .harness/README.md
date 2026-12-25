@@ -46,7 +46,8 @@ this file is the substrate reference.
 
 1. `blackboard.py next --agent <you> [--role r] [--engine e]` — dispatcher suggests work.
 2. `blackboard.py claim <T-ID> --agent <you> [--file <path> ...]` — **refused if any `depends_on` is not `done`**
-   (the cascade gate) or if already claimed (collision prevention). Claims carry a lease;
+   (the cascade gate; the one way through is an advance start on a handed-off base, on trial,
+   ORCHESTRATION.md section 10) or if already claimed (collision prevention). Claims carry a lease;
    expired leases auto-release on every command (anti-stall). `--file` (repeatable) takes the
    write lock of every declared file, all or none; a busy file refuses the claim.
 3. `lock.py acquire <path> --holder <you> --task <T-ID>` for every file you find later; the

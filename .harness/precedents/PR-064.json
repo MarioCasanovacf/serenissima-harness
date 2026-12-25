@@ -1,0 +1,68 @@
+{
+  "id": "PR-064",
+  "schema_version": 2,
+  "case": "C-004",
+  "title": "Cascade gate: claim refuses unmet depends_on; one way in, advance start",
+  "subject": "cascade-gate",
+  "status": "active",
+  "authority_tier": 1,
+  "tier_evidence": [
+    "T-522",
+    "T-524"
+  ],
+  "ratio": "(1) THE GATE AS IT NOW STANDS. blackboard.py claim refuses any task whose depends_on tasks are not all done, with the cascade text (cascade_refusal). The one way through is an advance start, ratified by the operator on 2026-12-25 (card C, .harness/operator-rulings-2026-12-25.md:5-33): claim lets an open task start while every unmet base is handed off but not done, and only under the four rules, on trial. No other bypass verb exists: update --status claimed|in_progress, update --status review and handoff on a task whose base is unmet are refused (side_door_refusal) unless the agent already holds the live advance and is handing off.\n(2) THE FOUR RULES. (a) Clean streak: the permission is on only while the last 3 first verdicts of the board are approvals (a first verdict is the first verdict a task gets after its first hand-off, written once by update and never by the producer of the hand-off); fewer than 3 first verdicts means no permission yet, which is the coordinator's reading and not the operator's words; one return switches it off and 3 approvals in a row switch it on. (b) Discardable work only: the task declares at least one file, shares none with an unmet base, and none lies in a signed or append-only register (.harness/ trust, keys, constitutional, warrants, attestations, acts, precedents, rulings, decisions, revocations, operator-rulings-*, or a claude.md or gemini.md at any depth); a verifier role never starts early. (c) One step: no unmet base may itself wait on an unmet base. (d) Close in order: update --status done still refuses while any base is unmet, on every path and with no override flag; early work in review cannot be returned or failed by anyone but its producer while a base is unmet; if a base with a hand-off is returned (open or failed) its live advances are settled false and the dependent task goes back to open.\n(3) THE TRIAL. The first 20 early starts of the board, by time, the replaced ones left out. If more than 3 are false (the base was returned), the permission is removed and does not return by itself. The numbers 3, 20 and 3 are the operator's (ADVANCE_STREAK, ADVANCE_TRIAL, ADVANCE_MAX_FALSE); no agent may change them.\n(4) WHAT THIS RECORD DOES NOT DO. It never looks at who produced the base. It cannot see a push, a deletion or a message sent by early work: those stay under the human gates (PR-040). It does not undo files; the board's verdict is not a commit gate. It does not authenticate names: one agent under two names can approve its own work and feed the streak, as it can feed any review today. The measured history (148 dependent tasks, 9 false starts of 91 under this reading) is a direction, not a constant; the trial decides.\n(5) RELATION TO PR-036. This record supersedes PR-036 on one point only: PR-036 said there was no sanctioned bypass and asked for a recorded decision before one could exist; the operator's ruling is that decision. Everything else PR-036 held stands here unchanged: the gate is mechanical and closing stays in order.\n",
+  "dicta": [],
+  "scope_conditions": [
+    "role:worker claiming any open task carrying depends_on, as enforced by blackboard.py claim, update and handoff; applies only while the operator ruling of 2026-12-25 (card C) stands and the trial is not failed"
+  ],
+  "declared_width": "narrow",
+  "revisit_trigger": "Revisit when more than 3 of the first 20 early starts are false (the trial: the permission is then removed); when any verb other than claim lets a task with an unmet base start without a recorded decision; when ADVANCE_STREAK, ADVANCE_TRIAL or ADVANCE_MAX_FALSE changes; or when names become authenticated, which would change the streak.",
+  "confirmation_status": "confirmed",
+  "confirmed_by": "verifier-t524",
+  "confirmed_at": "2026-12-25T06:26:10Z",
+  "narrowed_scope": null,
+  "confirmation_note": "Replayed: clauses match ruling lines 5-33, design and blackboard.py (constants 294-296, advance_permission 340, side_door_refusal 447, cmd_claim 990, done refusal 1121-1129); tier 1 with T-token evidence is allowed by the registry; PR-036 shows superseded_by PR-064; cite --all shows no new dangling citation versus a HEAD copy (3 of 351 pre-existing only); precedent tests 400 passed; conflicts 0 findings; ORCHESTRATION.md section 10 and USAGE.md match the code.",
+  "relations": [
+    {
+      "type": "supersedes",
+      "target": "PR-036",
+      "distinguishing_facts": null,
+      "factors": [],
+      "factor_note": null,
+      "controlling_authority": null,
+      "target_tier_declared": null,
+      "overruled_predecessor": null,
+      "below_target_tier": false
+    }
+  ],
+  "cites": [
+    "PR-040"
+  ],
+  "cited_by": [],
+  "overruled_by": null,
+  "superseded_by": null,
+  "voided_by": null,
+  "issuing_task": "T-524",
+  "published_by": "worker-t524",
+  "published_at": "2026-12-25T06:24:41Z",
+  "sources": [
+    ".harness/operator-rulings-2026-12-25.md:5-33",
+    ".harness/design-T-522-advance-start.md:1-3",
+    ".harness/bin/blackboard.py:294-296",
+    ".harness/bin/blackboard.py:990-1054",
+    "T-522"
+  ],
+  "validity_conditions": [
+    ".harness/bin/blackboard.py cmd_claim (starting at line 990) refuses an open task with unmet depends_on through gate_refusal unless advance_ineligible returns None",
+    "ADVANCE_STREAK = 3, ADVANCE_TRIAL = 20 and ADVANCE_MAX_FALSE = 3 stay fixed in .harness/bin/blackboard.py (lines 294-296)",
+    "advance_permission (.harness/bin/blackboard.py:340) is off when more than 3 of the first 20 advances are false, and off when the last 3 first verdicts are not all approvals",
+    "cmd_update refuses --status done while any depends_on is unmet on every path, with no override flag (.harness/bin/blackboard.py:1121-1129)",
+    "no verb other than claim starts a task whose base is unmet: side_door_refusal (.harness/bin/blackboard.py:447) is applied to update and handoff",
+    ".harness/operator-rulings-2026-12-25.md is unchanged"
+  ],
+  "operation": {
+    "type": "determination",
+    "subtype": null
+  },
+  "interpretive_code_version": "v1"
+}

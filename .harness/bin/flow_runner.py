@@ -141,7 +141,9 @@ VERIFIER_STEPS = """2. Task {task} is in review. Replay the producer's evidence 
 --status done --agent {agent} --note "<what you checked>"
 4. If it does not: python3 .harness/bin/blackboard.py update {task} --status open \
 --agent {agent} --note "REJECTED: <what is wrong>"
-5. Record your verdict on your own task {own_task} with a note, and hand it off.
+5. Only after an approval (step 3), record your verdict on your own task {own_task} with a \
+note, and hand it off. After a return (step 4), add a note to {own_task} saying so and stop: \
+do not hand it off, because it may depend on {task}.
 """
 
 READBACK = """You are {agent}. You will be the producer of one track of a flow run in the \

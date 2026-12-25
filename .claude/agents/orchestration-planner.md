@@ -41,7 +41,8 @@ Agent id `orchestration-planner` — pass it as `--agent` in every harness CLI c
    BLOCKING or NON-BLOCKING. Every BLOCKING known-unknown MUST be closed before the DAG is
    published, by exactly one of: (a) converting it into a spike task and adding it to
    `depends_on` for every DAG node that needs the answer, so the cascade gate mechanically
-   prevents those nodes from being claimed early; or (b) posing it as a numbered question to
+   prevents those nodes from being claimed early (bar an advance start after the spike's
+   hand-off, on trial: ORCHESTRATION.md section 10); or (b) posing it as a numbered question to
    the human and recording the answer in `plan.md` before publishing. A DAG with an unresolved
    BLOCKING known-unknown MUST NOT be published.
 

@@ -1,0 +1,15 @@
+{
+  "id": "C-004",
+  "question": "Which gate does claim now apply to a task with unmet depends_on, and what is the one way through, after the operator's 2026-12-25 ruling on card C?",
+  "task": "T-524",
+  "opened_by": "worker-t524",
+  "ts": "2026-12-25T06:24:41Z",
+  "status": "disposed",
+  "disposal": {
+    "verb": "publish",
+    "ref": "PR-064",
+    "by": "worker-t524",
+    "task": "T-524",
+    "ts": "2026-12-25T06:24:41Z"
+  }
+}
