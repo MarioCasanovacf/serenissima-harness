@@ -462,6 +462,12 @@ class PhaseBAdvisoryFixture(unittest.TestCase):
         path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         return path
 
+    def make_constitution_folder(self):
+        """A constitution EXISTS (the folder is there) but nothing is signed:
+        the gate is closed, so the phase-b line prints with its reason. A root
+        with no such folder prints no phase-b line at all (NoConstitutionNoLine)."""
+        (self.harness / "constitutional").mkdir(exist_ok=True)
+
     def set_tasks(self, tasks):
         bb = hc.read_json(hc.BLACKBOARD)
         bb["tasks"] = tasks
@@ -495,6 +501,10 @@ class GateClosedAdvisory(PhaseBAdvisoryFixture):
     has never enrolled a trust anchor. dispatch's own state token is
     NOT_PRESENT (checked before enrollment is even considered)."""
 
+    def setUp(self):
+        super().setUp()
+        self.make_constitution_folder()
+
     def test_same_task_selection_plus_reason_with_state_token(self):
         self.set_tasks({"T-1": task(priority=1, title="only task")})
         code, out = self.run_next(agent="tester")
@@ -510,6 +520,45 @@ class GateClosedAdvisory(PhaseBAdvisoryFixture):
         self.assertEqual(code, 0)
         self.assertIn("phase-b claim order not applied:", out)
         self.assertIn("NOT_PRESENT", out)
+
+
+class NoConstitutionNoLine(PhaseBAdvisoryFixture):
+    """A project without a constitutional folder (every newcomer's copy) sees
+    no phase-b line from `status` or `next`, and never runs `dispatch`. Where
+    the folder exists but the order cannot be applied, the line still prints
+    (GateClosedAdvisory above, and the last test here)."""
+
+    def test_next_prints_no_phase_b_line_and_does_not_run_dispatch(self):
+        self.set_tasks({"T-1": task(priority=1, title="only task")})
+        # An error raised inside the mock would be swallowed by the dispatch seam, so the
+        # test cannot rely on it: it asserts that the mock was never called.
+        with mock.patch.object(bbmod.subprocess, "run") as run_mock:
+            code, out = self.run_next(agent="tester")
+        run_mock.assert_not_called()
+        self.assertEqual(code, 0)
+        self.assertIn("next: T-1 ", out)
+        self.assertNotIn("phase-b", out)
+
+    def test_next_with_nothing_claimable_prints_no_phase_b_line(self):
+        self.set_tasks({})
+        code, out = self.run_next(agent="tester")
+        self.assertEqual(code, 1)
+        self.assertIn("no claimable task", out)
+        self.assertNotIn("phase-b", out)
+
+    def test_status_prints_no_phase_b_line(self):
+        self.set_tasks({"T-1": task(priority=1)})
+        code, out = self.run_status(agent="tester")
+        self.assertEqual(code, 0)
+        self.assertIn("claimable now: T-1", out)
+        self.assertNotIn("phase-b", out)
+
+    def test_the_line_still_prints_when_a_constitution_exists_but_cannot_apply(self):
+        self.make_constitution_folder()
+        self.set_tasks({"T-1": task(priority=1)})
+        for run in (self.run_status, self.run_next):
+            code, out = run(agent="tester")
+            self.assertIn("phase-b claim order not applied: NOT_PRESENT", out)
 
 
 class GateOpenAdvisory(PhaseBAdvisoryFixture):
@@ -576,6 +625,7 @@ class DispatchNonZeroExitsNeverCrashBlackboard(PhaseBAdvisoryFixture):
     change to today's task selection."""
 
     def test_exit_1_gate_closed_no_crash_todays_order_reason_printed(self):
+        self.make_constitution_folder()
         self.set_tasks({"T-1": task(priority=1, title="only task")})
         code, out = self.run_next(agent="tester")
         self.assertEqual(code, 0)
@@ -811,7 +861,8 @@ class ConsequenceDisappearsWhenGateCloses(RealDispatchYieldFixture):
 
     def test_gate_closed_same_score_data_produces_no_yield(self):
         # deliberately NOT calling self.open_gate() -- no enroll(), no
-        # constitutional file, no signature: the everyday closed-gate state.
+        # signature: a constitution folder with nothing signed in it.
+        self.make_constitution_folder()
         self.write_precedent("PR-900", published_by="worker-x")
         future = hc.iso_in(3600)
         self.set_tasks({
@@ -854,6 +905,7 @@ class SingleDispatchReadForYield(unittest.TestCase):
         self.harness = pathlib.Path(self._tmp.name) / "harness"
         (self.harness / "tasks").mkdir(parents=True)
         (self.harness / "logs").mkdir()
+        (self.harness / "constitutional").mkdir()  # a constitution exists: dispatch is read
         self._orig = {name: getattr(hc, name) for name in
                        ("HARNESS", "BLACKBOARD", "STATE", "TASKS", "EVENTS", "GUARD")}
         hc.HARNESS = self.harness

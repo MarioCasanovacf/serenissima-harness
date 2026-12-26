@@ -109,8 +109,19 @@ class LifecycleInvariants(unittest.TestCase):
     def test_producer_cannot_approve_own_work(self):
         self.seed_reviewed()
         r = self.cli("update", "T-001", "--status", "done", "--agent", "worker-A")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("producer", (r.stdout + r.stderr).lower())
+        # exit code 1 is the refusal (sys.exit with a text), not a crash (2) or a success
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        # The exact sentence the front door shows (plain words; the same whatever the status is).
+        sentence = ("refused: T-001 was handed off by 'worker-A'. The agent that did the work cannot "
+                    "approve it. A different agent must mark it done, or pass --override-producer-check "
+                    "with a --note that says why.")
+        self.assertIn(sentence, r.stdout + r.stderr)
+        # and the event of the refusal carries the same sentence
+        refused = [e for e in self._events() if e.get("event") == "producer_check_refused"]
+        self.assertEqual(len(refused), 1, refused)
+        self.assertEqual(refused[0]["reason"], sentence)
+        self.assertEqual((refused[0]["task"], refused[0]["agent"], refused[0]["producer"]),
+                         ("T-001", "worker-A", "worker-A"))
         # a different agent may verdict
         r2 = self.cli("update", "T-001", "--status", "done", "--agent", "verifier-B")
         self.assertEqual(r2.returncode, 0)
@@ -121,6 +132,26 @@ class LifecycleInvariants(unittest.TestCase):
         r = self.cli("update", "T-001", "--status", "done", "--agent", "worker-A", "--override-producer-check")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("note", (r.stdout + r.stderr).lower())
+
+    def test_the_picture_quotes_the_sentence_the_board_prints(self):
+        """hf-space/refusal.svg is the card of the front door. Its lines, joined, must hold
+        the sentence the board prints for T-001 and 'builder', or the picture lies."""
+        svg = REPO_ROOT / "hf-space" / "refusal.svg"
+        if not svg.is_file():
+            self.skipTest("hf-space/refusal.svg is not in this tree (the public page is not part of a "
+                          "project that carries only the harness)")
+        import html
+        import re
+        self.seed_reviewed("T-001", producer="builder")
+        r = self.cli("update", "T-001", "--status", "done", "--agent", "builder")
+        printed = (r.stdout + r.stderr).strip()
+        self.assertTrue(printed.startswith("refused: T-001 was handed off by 'builder'."), printed)
+        text = svg.read_text(encoding="utf-8")
+        first_card = text[text.index('<g class="m1">'):text.index('<g class="m2">')]
+        lines = ["".join(re.findall(r"<tspan[^>]*>(.*?)</tspan>", row))
+                 for row in re.findall(r'<text class="o"[^>]*>(.*?)</text>', first_card)]
+        joined = " ".join(html.unescape(line) for line in lines)
+        self.assertIn(" ".join(printed.split()), " ".join(joined.split()))
 
     # ---- fixes applied 2026-08-05 ------------------------------------------
     def test_terminal_done_refuses_update_to_open(self):

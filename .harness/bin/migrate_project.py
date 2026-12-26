@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """One-command harness migration to another project (stdlib only, py3.9+).
 
-Ports the deterministic control plane of the Universal Agent Harness from
-THIS repo (the source of truth) into a target project directory: the bin/
-CLIs, the Claude Code hooks/agents/skill, and the governing docs -- with a
-freshly reset board/state (no task history crosses over) and CLAUDE.md
-merged rather than overwritten. This encodes the "Llevar el harness a otro
-repo" recipe from docs/harness-explainer.html (component 10, id="migrar")
-as a single idempotent, dry-run-able CLI -- the harness_init.py the
-explainer promises for generation 3.
+Ports the deterministic control plane of Serenissima Harness from THIS repo
+(the source of truth) into a target project directory: the bin/ CLIs, the
+Claude Code hooks/agents/skill, and the governing docs -- with a freshly reset
+board/state (no task history crosses over). The rules the agents read go to
+.harness/harness-rules.md, and the target's CLAUDE.md only gets three lines that
+load that file (never overwritten). One idempotent, dry-run-able command.
 
 Usage:
   python3 .harness/bin/migrate_project.py <target-dir> [--dry-run] [--force]
@@ -23,13 +21,20 @@ Examples:
   # Re-run over an already-migrated target (backs up the old .harness first)
   python3 .harness/bin/migrate_project.py ~/Projects/my-app --force
 
-What it does (see docs/harness-explainer.html#migrar for the prose version):
+What it does:
   1. COPY MACHINERY -- .harness/bin/ (all CLIs, including this one), .harness/README.md,
+                        .harness/ui/ and .harness/flows/ (so that `python3 .harness/bin/console.py
+                        --open` works in the new project). Two things of this repository do NOT
+                        cross over: ui/waves-measured.json (this repository's own measured wave
+                        times; console.py reads a missing file as an empty list and the Live tab
+                        says "No measured waves yet") and the recipes in flows/ (they name this
+                        repository's own tasks); flows/ arrives empty,
                         .claude/settings.json, .claude/agents/, .claude/skills/harness-status, .claude/skills/live-lane,
                         ORCHESTRATION.md, SOCIETY.md, USAGE.md. Target-owned files with these SAME NAMES
                         are never silently clobbered (see SAFETY below): the .harness/bin and
                         .harness/README.md items are covered by the whole-.harness backup gate
-                        (they only ever land on a freshly-emptied .harness/), but
+                        (they only ever land on a freshly-emptied .harness/; the same holds for
+                        .harness/ui and .harness/flows), but
                         .claude/settings.json, ORCHESTRATION.md, SOCIETY.md, USAGE.md, and any
                         colliding-name file under .claude/agents/ or
                         .claude/skills/harness-status and .claude/skills/live-lane get their own
@@ -42,12 +47,25 @@ What it does (see docs/harness-explainer.html#migrar for the prose version):
                         empty .harness/locks/ + .harness/tasks/; empty logs/events.jsonl
                         + logs/transcript.jsonl; NO session_holders.json (nothing
                         registered yet); template plan.md + task.json.
-  3. INTEGRATE      -- merge CLAUDE.md between BEGIN/END UNIVERSAL-HARNESS markers
-                        (never overwrites existing content; copies fresh if the target
-                        has no CLAUDE.md; skips with a notice if markers are already
-                        present); appends dedup'd .gitignore entries for the harness's
+  3. INTEGRATE      -- write the rules (the bytes of this repository's claude.md) to
+                        <target>/.harness/harness-rules.md, then add to <target>/CLAUDE.md,
+                        after its existing content, one blank line and these three lines
+                        with a final newline:
+                          <!-- BEGIN UNIVERSAL-HARNESS -->
+                          @.harness/harness-rules.md
+                          <!-- END UNIVERSAL-HARNESS -->
+                        Claude Code loads a file named with @ in CLAUDE.md when a session
+                        starts. A target with no CLAUDE.md gets the three lines only. If
+                        the existing file has no final newline, one newline is added after
+                        its last line first (the report says so). A CLAUDE.md that already
+                        has both markers is left untouched, also with --force (the rules
+                        file is still written). Existing content is never changed.
+                        When the SOURCE is itself a project set up by this install (it has
+                        .harness/harness-rules.md), the rules are that file and never the
+                        source project's own CLAUDE.md, which is that project's private
+                        text. Then it appends dedup'd .gitignore entries for the harness's
                         ephemeral runtime state IF the target is a git repo (creates
-                        .gitignore if missing).
+                        .gitignore if missing); none of them hides harness-rules.md.
 
 SAFETY:
   - Refuses if <target-dir> does not exist.
@@ -89,8 +107,21 @@ END_MARKER = "<!-- END UNIVERSAL-HARNESS -->"
 # into a target and re-run there, the SAME code would resolve to the
 # target as its own "source" (self-propagating, per T-032 acceptance e).
 SRC_ROOT = hc.ROOT
+# What the migration writes into a target to say where it came from: the
+# project and its public URL, never the path of the checkout it ran from.
+PROJECT_NAME = "Serenissima Harness"
+PROJECT_URL = "https://github.com/MarioCasanovacf/serenissima-harness"
 SRC_HARNESS_BIN = SRC_ROOT / ".harness" / "bin"
 SRC_HARNESS_README = SRC_ROOT / ".harness" / "README.md"
+SRC_HARNESS_UI = SRC_ROOT / ".harness" / "ui"
+SRC_HARNESS_FLOWS = SRC_ROOT / ".harness" / "flows"
+# Files of .harness/ui and .harness/flows that belong to THIS repository and never
+# cross over. The measured wave times are this project's own history (the console
+# then draws no baseline and says so). Every recipe in flows/ names tasks of this
+# repository (T-493 and so on): the folder is carried, so that a recipe saved from
+# the console has a place, and it starts empty.
+UI_NOT_CARRIED = ("waves-measured.json",)
+FLOWS_NOT_CARRIED = ("*.json",)
 SRC_CLAUDE_SETTINGS = SRC_ROOT / ".claude" / "settings.json"
 SRC_CLAUDE_AGENTS = SRC_ROOT / ".claude" / "agents"
 SRC_CLAUDE_SKILL = SRC_ROOT / ".claude" / "skills" / "harness-status"
@@ -112,7 +143,13 @@ def _first_existing(root, *names):
     return root / names[0]
 
 
-SRC_CLAUDE_MD = _first_existing(SRC_ROOT, "CLAUDE.md", "claude.md")
+SRC_CLAUDE_MD = _first_existing(SRC_ROOT, "claude.md", "CLAUDE.md")
+RULES_NAME = "harness-rules.md"
+# Where the rules live in a project set up by the install, and the line that loads them.
+RULES_REL = ".harness/" + RULES_NAME
+LOAD_LINE = "@" + RULES_REL
+BLOCK = "{}\n{}\n{}\n".format(BEGIN_MARKER, LOAD_LINE, END_MARKER)
+SRC_RULES_FILE = SRC_ROOT / ".harness" / RULES_NAME
 SRC_STATE = SRC_ROOT / ".harness" / "state.json"
 SRC_BLACKBOARD = SRC_ROOT / ".harness" / "blackboard.json"
 
@@ -152,7 +189,29 @@ def _is_git_repo(target):
     return (target / ".git").exists()
 
 
-def _plan_template(source_root, source_gen, now):
+def _source_rules():
+    """(path, bytes) of the rules this run carries, or (None, None) if the source has none.
+
+    A project set up by this install keeps the rules in .harness/harness-rules.md and its
+    CLAUDE.md is the owner's own text: the rules come from that file and CLAUDE.md is never
+    read. A project set up by an older install holds the whole rule book between the two
+    markers of its CLAUDE.md: only that part is taken, never the lines around it. Otherwise
+    the source is this repository, whose spec is claude.md."""
+    if SRC_RULES_FILE.is_file():
+        return SRC_RULES_FILE, SRC_RULES_FILE.read_bytes()
+    if not SRC_CLAUDE_MD.is_file():
+        return None, None
+    data = SRC_CLAUDE_MD.read_bytes()
+    begin, end = BEGIN_MARKER.encode(), END_MARKER.encode()
+    if begin in data:
+        start = data.index(begin) + len(begin)
+        stop = data.find(end, start)
+        if stop != -1:
+            return SRC_CLAUDE_MD, data[start:stop].strip(b"\r\n") + b"\n"
+    return SRC_CLAUDE_MD, data
+
+
+def _plan_template(source_gen, now):
     return (
         "# Harness Build Plan (maintained by Thinkers; workers execute, verifiers gate)\n\n"
         "> Owner: TBD -- assign a planner agent for this project.\n"
@@ -160,14 +219,14 @@ def _plan_template(source_root, source_gen, now):
         "> Lock this file (`lock.py acquire .harness/plan.md --holder <you>`) before rewriting it.\n\n"
         "## Migration provenance\n"
         "This harness substrate was seeded by `migrate_project.py` from\n"
-        "`{source}` (generation {gen}) on {now}. No task history was carried over --\n"
+        "{name} ({url}), generation {gen}, on {now}. No task history was carried over --\n"
         "the blackboard starts empty (see the migration announcement in blackboard.json).\n\n"
         "Work already in this repo does NOT get migrated as tasks -- it gets\n"
         "RE-DESCRIBED as a goal. Tell the planner what is pending; it decomposes it\n"
         "into a dependency-DAG on the blackboard, exactly like a fresh project.\n\n"
         "## Generation 0 -- TBD\n"
         "(Planner: fill in the dependency-DAG for this project's first milestone.)\n"
-    ).format(source=source_root, gen=source_gen, now=now)
+    ).format(name=PROJECT_NAME, url=PROJECT_URL, gen=source_gen, now=now)
 
 
 def _task_json_template(now):
@@ -229,18 +288,24 @@ def _copy_machinery(target, note, dry, force):
     # always freshly empty, so a bulk copytree/copy2 here can never clobber
     # target-owned content. Left exactly as before (T-032 behavior).
     bulk_items = [
-        (SRC_HARNESS_BIN, target / ".harness" / "bin", "dir"),
-        (SRC_HARNESS_README, target / ".harness" / "README.md", "file"),
+        (SRC_HARNESS_BIN, target / ".harness" / "bin", "dir", ()),
+        (SRC_HARNESS_README, target / ".harness" / "README.md", "file", ()),
+        (SRC_HARNESS_UI, target / ".harness" / "ui", "dir", UI_NOT_CARRIED),
+        (SRC_HARNESS_FLOWS, target / ".harness" / "flows", "dir", FLOWS_NOT_CARRIED),
     ]
-    for src, dst, kind in bulk_items:
+    for src, dst, kind, not_carried in bulk_items:
         if not src.exists():
             note("SKIP", "source {} not found -- nothing to copy".format(src))
             continue
-        note("COPY", "{} -> {}".format(src, dst))
+        extra = " (not carried: {} -- it is this repository's own)".format(", ".join(not_carried)) if not_carried else ""
+        note("COPY", "{} -> {}{}".format(src, dst, extra))
         if not dry:
             dst.parent.mkdir(parents=True, exist_ok=True)
             if kind == "dir":
-                shutil.copytree(src, dst, dirs_exist_ok=True)
+                # Compiled caches hold the absolute path of the checkout they
+                # were built in; they never cross over.
+                shutil.copytree(src, dst, dirs_exist_ok=True,
+                                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", *not_carried))
             else:
                 shutil.copy2(src, dst)
 
@@ -286,8 +351,8 @@ def _reset_state(target, note, dry, source_state, source_bb, now):
             {
                 "ts": now,
                 "from": "migrate_project.py",
-                "message": "Migrated from {} (generation {}) on {}. Seeded by "
-                           "migrate_project.py.".format(SRC_ROOT, source_gen, now),
+                "message": "Migrated from {} ({}), generation {}, on {}. Seeded by "
+                           "migrate_project.py.".format(PROJECT_NAME, PROJECT_URL, source_gen, now),
             }
         ],
         "epics": {},
@@ -305,7 +370,7 @@ def _reset_state(target, note, dry, source_state, source_bb, now):
         "schema_version": source_state.get("schema_version", "0.1.0"),
         "harness_generation": source_gen,
         "created_at": now,
-        "created_by": "migrate_project.py (migrated from {})".format(SRC_ROOT),
+        "created_by": "migrate_project.py (migrated from {}, {})".format(PROJECT_NAME, PROJECT_URL),
         "run": {"run_counter": 0, "last_run_id": None, "last_session_start": None},
         "limits": limits,
         "human_gates": human_gates,
@@ -320,10 +385,10 @@ def _reset_state(target, note, dry, source_state, source_bb, now):
             "pending_proposals": [],
             "accepted_mutations": [],
             "audit_artifacts": [],
-            "notes": "Migrated from {} (generation {}) on {} by migrate_project.py. "
+            "notes": "Migrated from {} ({}), generation {}, on {} by migrate_project.py. "
                      "Evolution history prior to this point lives in the source repo's git "
                      "log / state.json; this board starts a fresh evolution loop.".format(
-                         SRC_ROOT, source_gen, now),
+                         PROJECT_NAME, PROJECT_URL, source_gen, now),
             "next_audit_inputs": [],
         },
     }
@@ -350,7 +415,7 @@ def _reset_state(target, note, dry, source_state, source_bb, now):
     note("RESET", "{}/plan.md -> template with migration provenance note".format(dst_harness))
     if not dry:
         (dst_harness / "plan.md").write_text(
-            _plan_template(SRC_ROOT, source_gen, now), encoding="utf-8")
+            _plan_template(source_gen, now), encoding="utf-8")
 
     note("RESET", "{}/task.json -> template (active_task=null)".format(dst_harness))
     if not dry:
@@ -363,27 +428,41 @@ def _reset_state(target, note, dry, source_state, source_bb, now):
 
 def _integrate(target, note, dry):
     dst_claude = target / "CLAUDE.md"
-    src_text = SRC_CLAUDE_MD.read_text(encoding="utf-8") if SRC_CLAUDE_MD.exists() else None
-    if src_text is None:
-        note("SKIP", "source CLAUDE.md not found -- nothing to integrate")
-    elif dst_claude.exists():
-        existing = dst_claude.read_text(encoding="utf-8")
-        if BEGIN_MARKER in existing and END_MARKER in existing:
-            note("SKIP", "{} already has UNIVERSAL-HARNESS markers -- left untouched "
-                         "(never overwrite)".format(dst_claude))
-        else:
-            note("MERGE", "append source CLAUDE.md to {} between {} / {} markers "
-                          "(existing content untouched)".format(dst_claude, BEGIN_MARKER, END_MARKER))
-            if not dry:
-                block = "\n\n{}\n{}\n{}\n".format(BEGIN_MARKER, src_text.rstrip("\n"), END_MARKER)
-                with open(dst_claude, "a", encoding="utf-8") as f:
-                    f.write(block)
+    dst_rules = target / ".harness" / RULES_NAME
+    src_path, rules = _source_rules()
+    if rules is None:
+        note("SKIP", "source rules (claude.md) not found -- nothing to integrate")
     else:
-        note("COPY", "{} -> {} (new file, wrapped in UNIVERSAL-HARNESS markers)".format(
-            SRC_CLAUDE_MD, dst_claude))
+        note("COPY", "{} -> {} (the rules, byte for byte)".format(src_path, dst_rules))
         if not dry:
-            block = "{}\n{}\n{}\n".format(BEGIN_MARKER, src_text.rstrip("\n"), END_MARKER)
-            dst_claude.write_text(block, encoding="utf-8")
+            dst_rules.parent.mkdir(parents=True, exist_ok=True)
+            dst_rules.write_bytes(rules)
+        if dst_claude.exists():
+            existing = dst_claude.read_bytes()
+            if BEGIN_MARKER.encode() in existing and END_MARKER.encode() in existing:
+                note("SKIP", "{} already has UNIVERSAL-HARNESS markers -- left untouched "
+                             "(never overwrite)".format(dst_claude))
+            else:
+                # One blank line, then the block. A file with no final newline first gets
+                # one, so that the undo (delete the three lines and the blank line) gives
+                # the file back, and the report says it did.
+                if not existing:
+                    lead, extra = b"", ""
+                elif existing.endswith(b"\n"):
+                    lead, extra = b"\n", ""
+                else:
+                    lead, extra = b"\n\n", "; the file had no final newline, so one newline " \
+                                            "was added after its last line"
+                note("MERGE", "append 3 lines to {} ({} / {} / {}) after one blank line "
+                              "(existing content untouched{})".format(
+                                  dst_claude, BEGIN_MARKER, LOAD_LINE, END_MARKER, extra))
+                if not dry:
+                    with open(dst_claude, "ab") as f:
+                        f.write(lead + BLOCK.encode())
+        else:
+            note("COPY", "{} (new file: the 3 lines that load {})".format(dst_claude, RULES_REL))
+            if not dry:
+                dst_claude.write_bytes(BLOCK.encode())
 
     if not _is_git_repo(target):
         note("SKIP", "{} is not a git repo -- .gitignore left untouched".format(target))
@@ -423,6 +502,7 @@ def _next_steps_text(target):
         "     Build first the part a person can see. End with one closing check by a different agent.\n"
         "  3. If the job is larger: read USAGE.md, then have the planner split it onto the board.\n"
         "  4. Hooks load only when Claude Code starts IN {t}. Reopen it there before board work.\n"
+        "  5. To watch the board in a browser: python3 .harness/bin/console.py --open\n"
     ).format(t=target)
 
 
