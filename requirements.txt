@@ -1,18 +1,10 @@
-# Universal Agent Harness — dependencies
+# Universal Agent Harness: dependencies
 #
-# The HARNESS CORE needs NOTHING here: the control plane in .harness/bin/
-# (blackboard.py, lock.py, goal_mode.py, safe_delete.py, ...) is Python 3.9+
-# standard library only. Cloning the repo and running the harness requires no
-# `pip install` at all. That is a deliberate design property, not an omission.
+# Nothing needs installing. The harness core, the tools in .harness/bin/ and the build of the
+# public page (hf-space/build_page.py) are all Python 3.9+ standard library only. Cloning the
+# repository and running any of it requires no `pip install`. That is a deliberate design
+# property, not an omission.
 #
-# The packages below are needed ONLY to rebuild the public landing page
-# (hf-space/build_page.py). Install them in a virtualenv when regenerating
-# hf-space/index.html; they are not needed to run or develop the harness itself.
-#
-#   python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-#
-# Floors reflect the APIs build_page.py uses (stable across these major lines);
-# pin exact versions here if you want reproducible landing builds.
-
-networkx>=3.0    # dependency-DAG layout for the blackboard figure
-plotly>=5.0      # interactive DAG rendering embedded into index.html
+# The page builder used to need networkx and plotly. It no longer does: the figures are inline
+# SVG built by the script itself. This file stays so that `pip install -r requirements.txt`
+# still succeeds, and installs nothing.

@@ -15,7 +15,8 @@ A one-page overview of a file-based coordination substrate that lets several AI 
 work on one real codebase in parallel — without stepping on each other, without approving
 their own work, and leaving an auditable trail behind every decision.
 
-The page (`index.html`) is static: the blackboard DAG and the evolution ledger are rendered
-from real snapshots of the harness's own state, with the DAG interactive client-side (plotly.js).
+The page (`index.html`) is static: the figures are inline SVG drawn from real snapshots of the
+harness's own state, with one small inline script for the tooltips and the stream selector and no
+plotting library.
 
 Full spec, source, and evidence trail → [github.com/MarioCasanovacf/serenissima-harness](https://github.com/MarioCasanovacf/serenissima-harness)

@@ -1,0 +1,24 @@
+{
+  "id": "T-530",
+  "title": "Public page, last touches: English titles, tournament explained, the picture loads at once",
+  "description": "Remaining remarks of verifier-t529 and the second lens: three board titles in Spanish reach the tooltips; 'the audits caught their own mistakes' covers a review too; 'tournament' is never explained; row 1 of the size chart has no word about its first sound and the caption does not say how many runs; the scroll hint shows on a box that fits; the console picture loads late and has no link to its full size. Acceptance: each remark applied, the page otherwise unchanged, two builds byte-identical, leak gate clean.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-26T06:12:18Z",
+      "agent": "main",
+      "note": "Plan: six small edits in the builder, refresh, look at both widths, hand off to a verifier."
+    },
+    {
+      "ts": "2026-12-26T06:15:53Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Handoff of T-530 (producer: main). Six edits in hf-space/build_page.py, page rebuilt.\n1. reduce_board translates three board titles written in Spanish (T-408, T-409, T-410) in the snapshot only; the board keeps the original words.\n2. Section 07 says \"Reviews have also caught the harness's own mistakes\" (one of the two cases was a review, not an audit).\n3. Section 09 explains the tournament: 3 agents for the mdtoc slugger (T-024 to T-026), 2 for the cronsplain schedule (T-047, T-048), scored by tournament-judge (T-027, T-049), winner's algorithm unchanged.\n4. Size chart: row 1 reads \"no check; sound only near the end\" (first sound at 75 of 75 s and 133 of 145 s); the caption says \"of two or three runs\" (2, 3 and 2).\n5. The scroll hint needs more than 8 px of overflow, and the widest line of the file tree is shorter.\n6. The console picture loads at once and links to its full size.\nExpected: only those differences, two builds byte-identical, leak gate clean. Actual: index.html 6ae06e43 twice, no overflow at 360, 390, 414, 768, 1024 and 1280 px, hints only on phones where the box is really wider, picture complete on load.\nReplay: python3 hf-space/build_page.py (twice, compare sha256).\n"
+    },
+    {
+      "ts": "2026-12-26T06:18:15Z",
+      "agent": "verifier-t530",
+      "note": "VERDICT verifier-t530: approve (done).\nDiff vs the approved copy (index.html 6fc1d864, build_page.py 99a9876d): every difference belongs to the six edits or to the board counts (325 tasks, 217 cross, 268 done; T-529 closed, T-530 added).\nThree translated titles (T-408, T-409, T-410) match the Spanish originals. Tournament sentence matches T-024..T-027 and T-047..T-049. Size chart first sound 75/75 s and 133/145 s matches race/first1.txt; two or three runs holds.\nTwo plain builds in copies, with another TZ, LANG and PYTHONHASHSEED, are byte-identical to hf-space/index.html: 6ae06e432070b9c75c1f957d5f3e5ccc95aad095d0037f2f19f9d8dada58f8ad.\nLeak gate: no private term or e-mail in index.html, README.md, both data files.\nRender at 390 and 1280: no horizontal overflow, no console errors; console picture complete on load, link to console.png with rel=noopener; scroll hint only on boxes really wider than their frame.\nNot checked: the sources of the two \"own mistakes\" cases (wording unchanged except audits to Reviews); widths between 390 and 1280.\n"
+    }
+  ]
+}
