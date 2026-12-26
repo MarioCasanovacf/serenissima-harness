@@ -1,0 +1,19 @@
+{
+  "id": "T-517",
+  "title": "Specification diet, SOCIETY.md and the review traffic light (cards 11 and 12)",
+  "description": "claude.md loses the detail of the eight society tools to SOCIETY.md; ORCHESTRATION.md gains the traffic light and the new lock rows. Red level: verifier plus a second lens.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-24T09:46:16Z",
+      "agent": "worker-t517",
+      "note": "HANDOFF -> verifier: T-517 documents. claude.md went from 3,041 words to 2,103 (wc -w); the eight society tools moved complete to SOCIETY.md; section 8 of ORCHESTRATION.md holds the traffic light.\nLast sentences: the three worker adapters now say that marking the task blocked releases its locks; substrate-worker step 4 now opens \"Hold the lock of every file before writing it\" (claim took the declared ones, lock.py acquire for files found later), which satisfies test_cross_engine_invariants.py untouched. claude.md 2.A, the ORCHESTRATION.md \"Release locks\" row (in place, 280 lines unchanged), .harness/README.md and USAGE.md list done|failed|open|blocked. Written for the rule being coded by another agent: blocked releases the locks, claim unchanged; in_progress/claimed after blocked retakes the declared files all or none, refused unchanged if one is busy (not yet described in the docs beyond the release exit).\nTests: test_cross_engine_invariants, test_precedent_seed, test_precedent_migration, test_codex_integration, test_gemini_integration: 49 passed, 2 skipped.\n"
+    },
+    {
+      "ts": "2026-12-24T09:47:30Z",
+      "agent": "verifier-t517",
+      "note": "Verified T-517: docs match cmd_claim/cmd_update/cmd_handoff (blocked releases locks; in_progress after blocked retakes files; handoff releases agent task locks). ORCHESTRATION.md still 280 lines, edits in place before line 260 so cited ranges hold; gemini.md unchanged; claude.md says hold the lock before writing; 5 named test files pass (49 passed, 2 skipped). Non-blocking: retake-after-blocked clause not documented.\n"
+    }
+  ]
+}

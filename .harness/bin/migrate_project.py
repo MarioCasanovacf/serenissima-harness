@@ -25,14 +25,15 @@ Examples:
 
 What it does (see docs/harness-explainer.html#migrar for the prose version):
   1. COPY MACHINERY -- .harness/bin/ (all CLIs, including this one), .harness/README.md,
-                        .claude/settings.json, .claude/agents/, .claude/skills/harness-status,
-                        ORCHESTRATION.md, USAGE.md. Target-owned files with these SAME NAMES
+                        .claude/settings.json, .claude/agents/, .claude/skills/harness-status, .claude/skills/live-lane,
+                        ORCHESTRATION.md, SOCIETY.md, USAGE.md. Target-owned files with these SAME NAMES
                         are never silently clobbered (see SAFETY below): the .harness/bin and
                         .harness/README.md items are covered by the whole-.harness backup gate
                         (they only ever land on a freshly-emptied .harness/), but
-                        .claude/settings.json, ORCHESTRATION.md, USAGE.md, and any
+                        .claude/settings.json, ORCHESTRATION.md, SOCIETY.md, USAGE.md, and any
                         colliding-name file under .claude/agents/ or
-                        .claude/skills/harness-status get their own per-file guard.
+                        .claude/skills/harness-status and .claude/skills/live-lane get their own
+                        per-file guard.
   2. RESET STATE    -- fresh blackboard.json (tasks={}, generation carried over from the
                         source, one migration announcement); fresh state.json (schema/
                         limits/human_gates/agents.registry kept verbatim, reputation
@@ -55,9 +56,9 @@ SAFETY:
   - Refuses if <target-dir>/.harness already exists, unless --force.
   - --force backs up (renames, NEVER deletes) the existing .harness to
     .harness.bak-<n> (first free n) before writing the fresh one.
-  - Target-owned .claude/settings.json, ORCHESTRATION.md, USAGE.md, and any
-    colliding-name file under .claude/agents/ or .claude/skills/harness-status
-    are NEVER silently overwritten: without --force each collision is
+  - Target-owned .claude/settings.json, ORCHESTRATION.md, SOCIETY.md, USAGE.md, and any
+    colliding-name file under .claude/agents/, .claude/skills/harness-status or
+    .claude/skills/live-lane are NEVER silently overwritten: without --force each collision is
     reported as [SKIP-EXISTS] and the target's own file is left byte-for-byte
     intact (diff manually if you want to reconcile); with --force each
     colliding file is individually backed up by RENAME to <name>.bak-<n>
@@ -93,7 +94,9 @@ SRC_HARNESS_README = SRC_ROOT / ".harness" / "README.md"
 SRC_CLAUDE_SETTINGS = SRC_ROOT / ".claude" / "settings.json"
 SRC_CLAUDE_AGENTS = SRC_ROOT / ".claude" / "agents"
 SRC_CLAUDE_SKILL = SRC_ROOT / ".claude" / "skills" / "harness-status"
+SRC_CLAUDE_SKILL_LIVE = SRC_ROOT / ".claude" / "skills" / "live-lane"
 SRC_ORCHESTRATION = SRC_ROOT / "ORCHESTRATION.md"
+SRC_SOCIETY = SRC_ROOT / "SOCIETY.md"
 SRC_USAGE = SRC_ROOT / "USAGE.md"
 
 
@@ -247,6 +250,7 @@ def _copy_machinery(target, note, dry, force):
     guarded_files = [
         (SRC_CLAUDE_SETTINGS, target / ".claude" / "settings.json"),
         (SRC_ORCHESTRATION, target / "ORCHESTRATION.md"),
+        (SRC_SOCIETY, target / "SOCIETY.md"),
         (SRC_USAGE, target / "USAGE.md"),
     ]
     for src, dst in guarded_files:
@@ -258,6 +262,7 @@ def _copy_machinery(target, note, dry, force):
     guarded_dirs = [
         (SRC_CLAUDE_AGENTS, target / ".claude" / "agents"),
         (SRC_CLAUDE_SKILL, target / ".claude" / "skills" / "harness-status"),
+        (SRC_CLAUDE_SKILL_LIVE, target / ".claude" / "skills" / "live-lane"),
     ]
     for src, dst in guarded_dirs:
         _copy_guarded_dir(src, dst, note, dry, force)
@@ -412,13 +417,12 @@ def _render_report(target, dry, report):
 
 def _next_steps_text(target):
     return (
-        "\nNext steps for the human:\n"
-        "  1. cd {t}\n"
-        "  2. Open Claude Code IN {t} -- hooks only load when the session root is this dir.\n"
-        "  3. Read ORCHESTRATION.md and USAGE.md.\n"
-        "  4. Pose the goal, e.g.:\n"
-        "     \"Read ORCHESTRATION.md and USAGE.md. The project is mid-flight: [context].\n"
-        "      Planner: decompose the remaining work onto the board and dispatch.\"\n"
+        "\nNext steps:\n"
+        "  1. Work in {t}. Read ORCHESTRATION.md section 9 (Size first) before you create a task.\n"
+        "  2. If one agent can finish the job in one sitting: do it now, with no board and no plan.\n"
+        "     Build first the part a person can see. End with one closing check by a different agent.\n"
+        "  3. If the job is larger: read USAGE.md, then have the planner split it onto the board.\n"
+        "  4. Hooks load only when Claude Code starts IN {t}. Reopen it there before board work.\n"
     ).format(t=target)
 
 

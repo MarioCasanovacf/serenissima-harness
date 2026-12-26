@@ -23,7 +23,7 @@ task ids.
 
 Work lives as tasks on a shared **blackboard** (`.harness/blackboard.json`), wired into a
 **dependency DAG**: a task is claimable only when every task it `depends_on` is `done` (the
-*cascade gate* — enforced by data, not politeness), and everything else on the unblocked
+*cascade gate*, enforced by data, not politeness; the one way through is the advance start, on trial, ORCHESTRATION.md section 10), and everything else on the unblocked
 frontier can be worked **in parallel** by different agents/engines/terminals at once, with
 collisions prevented by **claims** (task ownership, time-boxed by a lease) and **write locks**
 (file ownership, TTL-based, in `.harness/locks/`) — both auto-expire, so a crashed or looping
@@ -65,27 +65,28 @@ edges are always real by construction. `blackboard.py status` now shows T-091 as
 | Step | Command |
 |---|---|
 | Find work | `python3 .harness/bin/blackboard.py next --agent <you> --role worker` |
-| Claim (cascade-gated) | `python3 .harness/bin/blackboard.py claim <T-ID> --agent <you>` |
-| Lock **every** file you'll touch | `python3 .harness/bin/lock.py acquire <path> --holder <you> --task <T-ID>` |
+| Claim (cascade-gated), locking every file you'll touch | `python3 .harness/bin/blackboard.py claim <T-ID> --agent <you> --file <path>` (repeat `--file`; all locks or none) |
+| Lock a file you find later | `python3 .harness/bin/lock.py acquire <path> --holder <you> --task <T-ID>` |
 | Announce | `blackboard.py update <T-ID> --status in_progress --note "plan: ..."` |
 | Work, then record | `blackboard.py update <T-ID> --artifact <path>` / `--note "expected X, got Y"` |
 | Hand off (never self-approve) | `blackboard.py handoff <T-ID> --to-role verifier --note "<replayable evidence>"` |
-| Release locks | `python3 .harness/bin/lock.py release <path> --holder <you>` |
+| Release locks | `handoff` and `update --status done\|failed\|open\|blocked` release all your locks of the task; `python3 .harness/bin/lock.py release <path> --holder <you>` only to give a file back early or for a lock taken without `--task` |
 
 Continuing the worked example above, the exact sequence that closed out T-091 (all verified live):
 
 ```bash
-python3 .harness/bin/blackboard.py claim T-091 --agent substrate-worker-2
-python3 .harness/bin/lock.py acquire SCRATCH-usage-example.md --holder substrate-worker-2 --task T-091
+python3 .harness/bin/blackboard.py claim T-091 --agent substrate-worker-2 --file SCRATCH-usage-example.md
 python3 .harness/bin/blackboard.py update T-091 --status in_progress --agent substrate-worker-2 --note "plan: ..."
 python3 .harness/bin/blackboard.py update T-091 --agent substrate-worker-2 --artifact SCRATCH-usage-example.md
 python3 .harness/bin/blackboard.py handoff T-091 --to-role verifier --agent substrate-worker-2 --note "..."
-python3 .harness/bin/lock.py release SCRATCH-usage-example.md --holder substrate-worker-2
 ```
 
 Trying `claim T-092 --agent substrate-worker-2` at this point still refuses:
 `refused (cascade gate): T-092 depends on unfinished task(s): T-091.` — because handing off
 puts a task in `review`, not `done`; only a verifier's `update --status done` clears the gate.
+The one exception is an advance start (ORCHESTRATION.md section 10, on trial): once T-091 is handed off, a
+claim of T-092 can be let through when the streak, the own-files and the one-step rules hold; `claim` then
+prints ADVANCE START. A fresh board has no streak yet, so this example still refuses.
 
 **Running agents — in-session vs. a second terminal:**
 - *In-session fan-out*: a coordinator session spawns bench agents (`.claude/agents/*.md`,
@@ -111,6 +112,7 @@ open ──claim──▶ claimed ──update──▶ in_progress ──handof
 means a verifier already replayed the evidence and accepted it — never treat `review` as
 finished. A cascade-gate refusal (`refused (cascade gate): ... depends on unfinished task(s)`)
 is not a bug to route around — pick another unblocked task instead (`blackboard.py next`).
+`status` also prints whether advance start is ON and which tasks may start early; the coordinator names them.
 
 For a one-shot synthesized view (frontier, in-flight leases, review queue, lock liveness,
 anomalies), ask for it in a Claude Code session and the `harness-status` skill
@@ -124,8 +126,9 @@ anomalies), ask for it in a Claude Code session and the `harness-status` skill
 >    `session.py register <name>` — or it self-blocks on its own live locks. Registration is a
 >    deliberate coordinator act only: **cross-session/cross-engine holders (another terminal,
 >    Gemini, a different machine) are never registered**, and stay mechanically lock-enforced.
-> 2. **Lock before every edit, release after.** One lock per file, TTL-bounded; re-acquiring
->    your own lock refreshes it.
+> 2. **Lock before every edit, release after.** `claim --file` takes the locks of the declared
+>    files and `handoff` releases them, and any `lock.py acquire --task` lock too; `lock.py acquire` covers files found later. One lock per
+>    file, TTL-bounded; re-acquiring your own lock refreshes it.
 > 3. **Producer never marks its own task `done`.** Workers only `handoff`; a different agent verdicts.
 > 4. **Human gates — these ALWAYS require explicit human approval, verbatim from `state.json`:**
 >    - git push or any network publication of workspace content

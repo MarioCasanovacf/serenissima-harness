@@ -1,0 +1,24 @@
+{
+  "id": "T-511",
+  "title": "Agent definitions: no <thinking>-tag rule (T-505 removed it from the spec, four agent files kept it)",
+  "description": "claude.md 2.A says reasoning stays in the model's native thinking and expectations go in the task note. Four files under .claude/agents still order agents to wrap reasoning in <thinking> tags, and .harness/README.md describes <thinking> blocks. One verifier session of wave codex-review-pr5 was stopped by the platform safeguard as a request for internal reasoning; this rule is the probable trigger.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-19T22:16:18Z",
+      "agent": "worker-t511",
+      "note": "EXPECTED: four agent files and README Decision row no longer tell agents to write reasoning in tags; parity tests pass"
+    },
+    {
+      "ts": "2026-12-19T22:16:35Z",
+      "agent": "worker-t511",
+      "note": "HANDOFF -> verifier: Changed: the thinking-tag instruction in evolution-analyst.md, harness-verifier.md, orchestration-planner.md and substrate-worker.md now says to reason with the model's native thinking, never write it out in tags, and put expectations/evidence in the task note (debugging-block instruction and \"verdicts must cite concrete command output\" kept). .harness/README.md Decision row reworded (reasoning stays in session, hooks never see it, task notes are the durable record). Nothing else touched.\nTest: python3 .harness/bin/fast_tests.py .harness/tests/test_context_scout_parity.py .harness/tests/test_cross_engine_invariants.py -> \"4 passed, 2 skipped\".\nCheck: git grep -n -i thinking in agent files and README shows only the new wording and the unrelated \"thinking-action gap\" phrase.\nACTUAL matches EXPECTED.\n"
+    },
+    {
+      "ts": "2026-12-19T22:18:31Z",
+      "agent": "verifier-t511",
+      "note": "VERIFIED: T-511 (verifier-t511, independent of worker-t511).\nChecks run:\n1. Diff against the pre-wave snapshot: the four agent files and .harness/README.md change only the reasoning sentences. Frontmatter and tool lists are byte-identical. Each replaced sentence keeps its other half: \"Verdicts must cite concrete command output\" (harness-verifier), \"no LLM/AI API calls\" (all four), the <debugging> block instruction (substrate-worker).\n2. README Decision row now says the reasoning stays in the session, hooks never see it, and the task notes are the durable record. Matches claude.md section 2.A.\n3. git grep -n -i \"thinking\" over .claude, .harness/README.md, ORCHESTRATION.md, README.md: no remaining instruction to write reasoning in tags or blocks. Remaining hits are the new wording, the phrase \"thinking-action gap\", and the rule text itself.\n4. git diff HEAD on claude.md, gemini.md, harness_research_digest.md: empty. Not touched.\n5. Tests: fast_tests.py test_context_scout_parity.py + test_cross_engine_invariants.py gave \"4 passed, 2 skipped\".\nstill_mentions_reasoning_tags (not fixed, per task):\n- harness_research_digest.md:43 tells the reader to \"Log the agent's internal reasoning (the <thinking> tags) alongside its expected outcome\". Protected file, not edited here.\n- .harness/blackboard.json:1156 (and its hf-space copy) is a dated task note that records the old thinking-tag constraint. Dated record, not edited.\n"
+    }
+  ]
+}

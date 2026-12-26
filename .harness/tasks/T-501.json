@@ -1,0 +1,19 @@
+{
+  "id": "T-501",
+  "title": "assistant: drop a PROPOSE line too long or too deeply nested, keep the answer",
+  "description": "Residual from the third verification of T-500: split_answer caught only ValueError, so a PROPOSE line with thousands of nested brackets raised RecursionError and lost the answer. Fix: catch RecursionError and skip lines over MAX_PROPOSAL_LINE (2000).",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-03T23:11:18Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Commit cb95f0b on branch gen-9/console-assistant-2026-12-03. Test test_a_monstrous_proposal_line_is_dropped_and_the_answer_kept; test_assistant.py 16 passed."
+    },
+    {
+      "ts": "2026-12-03T23:11:36Z",
+      "agent": "verifier-console-r3",
+      "note": "VERIFIED (commit cb95f0b, worktree <worktree>): nested-bracket probe (5000 levels) now returns no proposal, dropped=1, no RecursionError. Normal stop proposal on its own line survives with dropped=0. A 2500-char line is dropped by the MAX_PROPOSAL_LINE cap, as designed. Earlier probe cases unchanged. fast_tests.py on test_assistant.py: 16 passed."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "T-516",
+  "title": "Release by task clears the lock file; docs say handoff releases every lock of the task",
+  "description": "T-514 marks a released lock as expired (1970) instead of clearing it: lock.py status fills with dead rows and the next acquire logs stole_expired=true for a lock that was properly released, which corrupts the contention signal. Red level because claude.md changes too.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-24T09:43:03Z",
+      "agent": "worker-t516",
+      "note": "HANDOFF -> verifier: Collect-then-release in lock.py/blackboard.py, directory refusal, docs, tests (test_claim_locks 32 pass; 603 pass across lock/blackboard tests). Pre-existing failure, not from this task: test_cross_engine_invariants 'lock before every write' for the claude agent file, since T-514 reworded step 4 (no 'every file' near 'lock'); fix is outside this task's wording scope."
+    },
+    {
+      "ts": "2026-12-24T09:44:53Z",
+      "agent": "verifier-t516",
+      "note": "Verifier verdict PASS. Expected: no lock file left after handoff/done/failed/open, one lock_released per file, foreign lock kept, stole_expired=false on next acquire, no nested guard. Actual: test_claim_locks.py 35 passed incl. my scenarios (relative, ./ and absolute hand locks released at handoff; foreign lock survives; handoff vs claim race clean; task without files unchanged). ORCHESTRATION.md section 8 line kept, lock rows edited in place. No home paths or emojis in the diff. Not blocking: test_cross_engine_invariants fails on substrate-worker.md step 4 (changed by T-514, not T-516); step 6 'blocked ... release locks' predates T-516 and no code releases on blocked.\n"
+    }
+  ]
+}

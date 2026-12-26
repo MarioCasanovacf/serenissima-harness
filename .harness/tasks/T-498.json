@@ -1,0 +1,19 @@
+{
+  "id": "T-498",
+  "title": "Console aesthetic pass: chart, lanes, times, buttons, form, gate failures",
+  "description": "Seven defects seen in screenshots of the console: chart target line over labels and in oxblood; lanes said '0 files' (activity() dropped file_count/counts); raw event name notes_redacted; relative times without 'ago'; flow form fields truncated; disabled buttons inconsistent; chart text tiny at narrow widths. Also the gate keeps the names of failing tests (suite.failures). Branch gen-9/console-voice-2026-12-03.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-03T22:54:37Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Commit c52a912 on branch gen-9/console-voice-2026-12-03 (local, not pushed; worktree in the session scratchpad). Tests: fast_tests.py on test_flow_runner, test_console, test_console_ui, test_operator_desk: 147 passed."
+    },
+    {
+      "ts": "2026-12-03T22:59:16Z",
+      "agent": "verifier-console-voice",
+      "note": "VERIFIED (commit c52a912, worktree <worktree>): (1) fast_tests.py on test_flow_runner, test_console, test_console_ui, test_operator_desk: 147 passed. (2) Static key check, own script: 252 referenced i18n keys across app.js and index.html, 0 missing in en.json or es.json, identical key sets. (3) 0 em dashes, 0 en dashes, 0 emoji in app.js, index.html, styles.css, en.json, es.json. (4) Diff adds no absolute user path, user name or project name. LAST_ACTION_KEYS (console.py ~L215) keeps file_count and counts; run_suite (flow_runner.py) records failures capped at 30 and passed through _redact; every JSON response also passes console redact(). Probed: the gate test names failing tests; time.ago_* keys exist in both languages."
+    }
+  ]
+}

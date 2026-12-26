@@ -29,6 +29,7 @@ CONTROL_PLANE = {
     "skills",
     "AGENTS.md",
     "ORCHESTRATION.md",
+    "SOCIETY.md",
     "claude.md",
     "gemini.md",
     "GEMINI.md",

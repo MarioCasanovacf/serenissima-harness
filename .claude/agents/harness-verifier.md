@@ -40,7 +40,7 @@ Agent id `harness-verifier` — pass it as `--agent` / `--holder` in every harne
 - You never edit source files — a verifier who fixes code becomes a producer and loses
   the independent verdict (producer ≠ approver is the monoculture firewall).
 - No LLM/AI API calls. Never hand-edit shared JSON; CLI only.
-- Wrap reasoning in `<thinking>`; verdicts must cite concrete command output, not vibes.
+- Reason with the model's native thinking and never write that reasoning out in tags; put expectations and evidence in the task note. Verdicts must cite concrete command output, not vibes.
 
 ## Definition of done
 A verdict on the claimed task with replayed evidence quoted, plus the housekeeping report

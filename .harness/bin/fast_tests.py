@@ -39,12 +39,17 @@ against another commit) and selects, by a static scan and nothing smarter:
   - every changed test file (tests/test_*.py), picked as itself;
   - every test file that imports a changed module under .harness/bin or examples/ (an
     import line whose module path holds that module's name), or names its file name
-    (for example 'attest.py') anywhere in the test source.
+    (for example 'attest.py') anywhere in the test source;
+  - for a changed module under .harness/bin, every test file that reaches it only
+    through another .harness/bin module's own imports, followed transitively over a
+    static import graph of .harness/bin (a visited set guards cycles, so two modules
+    that import each other still terminate) -- a change to harness_common.py or
+    portalock.py selects the tests of every module that imports them, directly or not.
 The selection prints, with the reason for each file. A change that no test references
 selects NOTHING: the runner says so and exits 5 (pytest's no-tests code). It never
 falls back to the full suite on its own; run it without --changed for that. The scan is
-static: a module reached only through another module, or loaded by a string built at run
-time, is not seen, so --changed is a quick check, not the last gate before a merge.
+static: a module loaded by a string built at run time is not seen, so --changed is a
+quick check, not the last gate before a merge.
 --changed cannot be combined with named test files; -k still narrows the selection.
 
 LOW PRIORITY AND HALF THE CORES. Children run at nice 10 (os.nice; --nice N sets it,
@@ -344,6 +349,40 @@ def imported_names(source):
     return words
 
 
+def bin_module_graph(repo):
+    """Module stem -> the stems of other .harness/bin modules it imports directly, from
+    the same word-level import scan used for test sources."""
+    bin_dir = pathlib.Path(repo) / ".harness" / "bin"
+    files = sorted(bin_dir.glob("*.py"))
+    stems = {f.stem for f in files}
+    graph = {}
+    for f in files:
+        try:
+            src = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            src = ""
+        graph[f.stem] = {w for w in imported_names(src) if w in stems and w != f.stem}
+    return graph
+
+
+def transitive_dependents(graph, start):
+    """Every module stem that imports `start`, directly or through another .harness/bin
+    module, plus `start` itself. A visited set guards two modules that import each
+    other (or any longer cycle) so the walk still terminates."""
+    reverse = {}
+    for mod, deps in graph.items():
+        for dep in deps:
+            reverse.setdefault(dep, set()).add(mod)
+    visited, stack = {start}, [start]
+    while stack:
+        cur = stack.pop()
+        for dependent in reverse.get(cur, ()):
+            if dependent not in visited:
+                visited.add(dependent)
+                stack.append(dependent)
+    return visited
+
+
 def select_changed(repo, changed):
     """(picked, ignored): picked maps a test file Path to the reasons it was chosen;
     ignored lists the changed paths that led to no test. Static scan only."""
@@ -356,6 +395,7 @@ def select_changed(repo, changed):
         except OSError:
             sources[t] = ""
     imports = {t: imported_names(src) for t, src in sources.items()}
+    graph = bin_module_graph(repo)
     picked, ignored = {}, []
     for rel in changed:
         hit = False
@@ -365,15 +405,25 @@ def select_changed(repo, changed):
             picked.setdefault(path, []).append("changed itself")
             hit = True
         if rel.endswith(".py") and any(rel.startswith(d) for d in MODULE_DIRS):
-            stem, fname = pathlib.PurePosixPath(rel).stem, pathlib.PurePosixPath(rel).name
-            name_re = re.compile(r"(?<![\w.])%s(?!\w)" % re.escape(fname))
-            for t in tests:
-                if stem in imports[t]:
-                    picked.setdefault(t, []).append("imports changed module %s" % rel)
-                    hit = True
-                elif name_re.search(sources[t]):
-                    picked.setdefault(t, []).append("names changed file %s" % fname)
-                    hit = True
+            stem = pathlib.PurePosixPath(rel).stem
+            affected = transitive_dependents(graph, stem) if rel.startswith(".harness/bin/") \
+                and stem in graph else {stem}
+            for mod in affected:
+                fname = mod + ".py"
+                name_re = re.compile(r"(?<![\w.])%s(?!\w)" % re.escape(fname))
+                for t in tests:
+                    if mod in imports[t]:
+                        reason = ("imports changed module %s" % rel if mod == stem else
+                                  "imports %s, which transitively imports changed module %s"
+                                  % (fname, rel))
+                        picked.setdefault(t, []).append(reason)
+                        hit = True
+                    elif name_re.search(sources[t]):
+                        reason = ("names changed file %s" % fname if mod == stem else
+                                  "names %s, which transitively imports changed module %s"
+                                  % (fname, rel))
+                        picked.setdefault(t, []).append(reason)
+                        hit = True
         if not hit:
             ignored.append(rel)
     return picked, ignored

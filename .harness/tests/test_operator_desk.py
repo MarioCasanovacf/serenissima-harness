@@ -27,6 +27,8 @@ HOME_LEAK = "/Us" + "ers/jdoe/project/file.py"
 LINUX_LEAK = "/ho" + "me/jdoe/project"
 TMP_LEAK = "/pri" + "vate/tm" + "p/scratch"
 KEY_LEAK = "-----BEGIN OPENSSH " + "PRIVATE " + "KEY-----"
+ROOT_HOME = "/ro" + "ot"            # built in pieces: the commit scan reads this file too
+USERS_HOME = "/Us" + "ers/zzname"   # a made-up home; never a real one
 EMOJI_LEAK = "done \U0001F600"
 
 
@@ -200,6 +202,166 @@ class LeakScanPins(unittest.TestCase):
 
 # ---------------------------------------------------------------- decisions and rulings
 
+class HomeDirectoryRule(unittest.TestCase):
+    """The home-directory rule matches a path, not a substring (T-510)."""
+
+    def hit(self, home, text):
+        with mock.patch.dict(os.environ, {"HOME": home}), \
+                mock.patch.object(od.getpass, "getuser", return_value="root"):
+            return any(h["rule"] == "home-directory" for h in od.scan_text(text, "t"))
+
+    def test_root_home_hits_where_it_is_a_path(self):
+        r = ROOT_HOME
+        for text in (r, r + "/x", "cd " + r + " && ls", '"' + r + '"', "path=" + r,
+                     "file://" + r + "/x", "in " + r + ".", r + "/"):
+            self.assertTrue(self.hit(r, text), text)
+
+    def test_root_home_does_not_hit_other_components(self):
+        r = ROOT_HOME
+        for text in (".harness/trust" + r + ".pub", "trust" + r, r + "ed", r + ".pub",
+                     "https://example.com" + r + "/x", "a" + r, r + "_x", r + "-x"):
+            self.assertFalse(self.hit(r, text), text)
+
+    def test_users_style_home(self):
+        self.assertTrue(self.hit(USERS_HOME, USERS_HOME + "/proj"))
+        self.assertFalse(self.hit(USERS_HOME, USERS_HOME + "2/x"))
+
+    def test_trailing_slash_and_metacharacters_in_home(self):
+        self.assertTrue(self.hit(USERS_HOME + "/", "at " + USERS_HOME + "/x"))
+        meta = "/srv/a.b+c"
+        self.assertTrue(self.hit(meta, "cd " + meta + "/x"))
+        self.assertFalse(self.hit(meta, "/srv/aXb+c/x"))
+        self.assertFalse(self.hit(meta, "/srv/a.bbc/x"))
+
+    def test_other_rules_unchanged(self):
+        with mock.patch.dict(os.environ, {"HOME": "/fixture/homedir"}), \
+                mock.patch.object(od.getpass, "getuser", return_value="fixtureuser"):
+            hits = od.scan_text("fixtureuser, fixtureusers", "t")
+            self.assertEqual([h["rule"] for h in hits], ["os-username"])
+
+    def test_scan_path_name_leaves_trust_root_pub_alone(self):
+        with mock.patch.dict(os.environ, {"HOME": ROOT_HOME}), \
+                mock.patch.object(od.getpass, "getuser", return_value="root"):
+            self.assertEqual(od.scan_path_name(".harness/trust/root.pub"), [])
+
+    def test_this_file_is_clean_under_the_scan(self):
+        text = pathlib.Path(__file__).read_text(encoding="utf-8")
+        for home in (ROOT_HOME, USERS_HOME):
+            with mock.patch.dict(os.environ, {"HOME": home}):
+                self.assertEqual(od.scan_text(text, "f"), [])
+
+
+_RULE_CHILD = (
+    "import sys, time, pathlib\n"
+    "sys.path.insert(0, sys.argv[1])\n"
+    "import operator_desk as od\n"
+    "go = pathlib.Path(sys.argv[5])\n"
+    "while not go.exists():\n"
+    "    time.sleep(0.001)\n"
+    "try:\n"
+    "    r = od.rule(sys.argv[2], sys.argv[3], sys.argv[4])\n"
+    "    print('OK ' + r['id'])\n"
+    "except od.Refused as e:\n"
+    "    print('REFUSED ' + str(e))\n"
+)
+
+
+class ConcurrentRulings(Fixture):
+    """T-509: one ruling per decision under concurrency. Measured against the unlocked
+    rule() (the lock replaced by a no-op) in a scratch copy: the thread test failed in
+    5 of 5 runs and the process test in 3 of 5 runs; with the lock both passed in the
+    runs made."""
+
+    def rulings(self):
+        return sorted((self.root / ".harness" / "rulings").glob("R-*.json"))
+
+    def test_threads_rule_one_decision_exactly_once(self):
+        for rep in range(10):
+            did = "D-{:03d}".format(rep + 1)
+            self.card(did)
+            barrier = threading.Barrier(8)
+            results = []
+
+            def go(choice):
+                barrier.wait()
+                try:
+                    results.append(("ok", od.rule(self.root, did, choice)["id"]))
+                except od.Refused as e:
+                    results.append(("refused", str(e)))
+
+            ts = [threading.Thread(target=go, args=("yes" if i % 2 else "no",))
+                  for i in range(8)]
+            [t.start() for t in ts]
+            [t.join() for t in ts]
+            winners = [r for r in results if r[0] == "ok"]
+            self.assertEqual(len(winners), 1, results)
+            self.assertEqual(len(results) - 1, sum(
+                1 for r in results if r[0] == "refused" and "already ruled by " + winners[0][1] in r[1]))
+            mine = [p for p in self.rulings() if json.loads(p.read_text())["decision"] == did]
+            self.assertEqual(len(mine), 1)
+            card = json.loads((self.root / ".harness" / "decisions" / (did + ".json")).read_text())
+            self.assertEqual((card["status"], card["ruling"]), ("ruled", winners[0][1]))
+
+    def test_processes_rule_one_decision_exactly_once(self):
+        for rep in range(3):
+            did = "D-{:03d}".format(rep + 1)
+            self.card(did)
+            gate = self.base / ("go-" + did)
+            procs = [subprocess.Popen(
+                [sys.executable, "-c", _RULE_CHILD, str(BIN_DIR), str(self.root), did,
+                 "yes" if i % 2 else "no", str(gate)],
+                universal_newlines=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                for i in range(6)]
+            gate.write_text("go")
+            outs = [p.communicate(timeout=60) for p in procs]
+            lines = [o[0].strip() for o in outs]
+            self.assertEqual([p.returncode for p in procs], [0] * 6, outs)
+            self.assertEqual(sum(1 for l in lines if l.startswith("OK ")), 1, lines)
+            self.assertEqual(sum(1 for l in lines if l.startswith("REFUSED")), 5, lines)
+            mine = [p for p in self.rulings() if json.loads(p.read_text())["decision"] == did]
+            self.assertEqual(len(mine), 1)
+
+    def test_two_different_decisions_at_once_both_succeed(self):
+        for rep in range(5):
+            a, b = "D-{:03d}".format(2 * rep + 1), "D-{:03d}".format(2 * rep + 2)
+            self.card(a)
+            self.card(b)
+            barrier = threading.Barrier(2)
+            ids = {}
+
+            def go(did):
+                barrier.wait()
+                ids[did] = od.rule(self.root, did, "yes")["id"]
+
+            ts = [threading.Thread(target=go, args=(d,)) for d in (a, b)]
+            [t.start() for t in ts]
+            [t.join() for t in ts]
+            self.assertEqual(len(set(ids.values())), 2)
+        self.assertEqual(len(self.rulings()), 10)
+
+    def test_lock_file_is_not_a_ruling_and_is_ignored_by_git(self):
+        self.card("D-001")
+        od.rule(self.root, "D-001", "yes")
+        lock = self.root / ".harness" / "runs" / ".rule.lock"
+        self.assertTrue(lock.is_file())
+        self.assertEqual([r["id"] for r in od._list_rulings(self.root)], ["R-001"])
+        ignore = (ROOT / ".gitignore").read_text()
+        self.assertIn(".harness/runs/", ignore)
+
+    def test_recovery_still_flips_an_open_card_and_refuses(self):
+        self.card("D-001")
+        od.rule(self.root, "D-001", "yes")
+        cp = self.root / ".harness" / "decisions" / "D-001.json"
+        card = json.loads(cp.read_text())
+        card["status"] = "open"
+        card.pop("ruling", None)
+        cp.write_text(json.dumps(card))
+        with self.assertRaises(od.Refused) as cm:
+            od.rule(self.root, "D-001", "no")
+        self.assertIn("already ruled by R-001", str(cm.exception))
+        self.assertEqual(json.loads(cp.read_text())["status"], "ruled")
+
+
 class DecisionsAndRulings(Fixture):
     def test_decisions_lists_cards_with_their_ruling(self):
         self.card("D-001")
@@ -277,7 +439,9 @@ class DecisionsAndRulings(Fixture):
                 od.rule(self.root, *args)
         with self.assertRaises(od.Refused):
             od.rule(self.root, "D-001", "yes", via="web")
-        self.assertEqual(tree_digest(self.root / ".harness"), before)
+        after = tree_digest(self.root / ".harness")
+        after.pop("runs/.rule.lock", None)  # the empty lock file is not a write
+        self.assertEqual(after, before)
 
     def test_an_interrupted_ruling_is_completed_not_duplicated(self):
         cardp = self.card("D-001")

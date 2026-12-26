@@ -1,0 +1,16 @@
+{
+  "id": "D-001",
+  "title": "Firmar la etiqueta con la huella de la llave raíz",
+  "question": "¿Firmas una etiqueta de git que guarde la huella de la llave raíz fuera de la carpeta de trabajo? La huella es el código corto que identifica la llave. Hoy una auditoría sin huella externa sale como no verificada. La línea 1 lee la huella de tu propia llave, fuera de la carpeta donde escriben los agentes. Git en esta máquina no tiene llave de firma, por eso la línea 3 la indica. Las líneas 1 y 2 deben mostrar el mismo código SHA256. Si son distintos, detente y avisa al coordinador. Si son iguales, pega ese código en la línea 3, en lugar de PEGA-AQUI-LA-HUELLA. id_ed25519 es la llave con la que git firma. Cualquier otra llave personal tuya sirve igual.",
+  "recommendation": "yes",
+  "if_yes": "La etiqueta sola no da alarma. Un cambio de la llave raíz se nota cuando alguien corre la auditoría con --expect. Entonces la auditoría puede salir verificada. Tarda un minuto.",
+  "if_no": "La auditoría sigue marcada como no verificada (código de salida 5). Nada se rompe, pero no se puede probar que la llave raíz sea la tuya.",
+  "command": "ssh-keygen -lf \"$HOME/.ssh/harness_root.pub\"\npython3 .harness/bin/warrant.py anchor\ngit -c gpg.format=ssh -c user.signingkey=\"$HOME/.ssh/id_ed25519.pub\" tag -s harness-trust-root -m \"SHA256:PEGA-AQUI-LA-HUELLA\"\ngit push origin harness-trust-root",
+  "options": [
+    "yes",
+    "no"
+  ],
+  "blocks": [],
+  "status": "open",
+  "created": "2026-12-24"
+}

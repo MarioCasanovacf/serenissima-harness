@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -34,6 +35,11 @@ FAKE_CLI = textwrap.dedent('''\
     mode = os.environ.get("FAKE_MODE", "ok")
     if mode == "slow":
         time.sleep(float(os.environ.get("FAKE_SLEEP", "1.5")))
+    if mode == "hang":  # a child holds stdout long after any bound
+        import subprocess
+        kid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        open(os.environ["FAKE_CHILD"], "w").write(str(kid.pid))
+        time.sleep(30)
     if mode == "crash":
         sys.stderr.write("the fake fell over\\n")
         sys.exit(1)
@@ -49,6 +55,34 @@ PROPOSE {"kind": "verdict", "task": "../etc", "outcome": "done"}
 PROPOSE {"kind": "readback", "run": "r1", "task": "T-901", "decision": "correct"}
 PROPOSE not json
 """
+
+
+def _proc_state(pid):
+    """Process state letter, or None when the process is gone. Needs no ps on Linux."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as fh:
+            raw = fh.read().decode("ascii", "replace")
+        return raw[raw.rindex(")") + 1:].split()[0]  # the state follows the LAST ")"
+    except FileNotFoundError:
+        if os.path.isdir("/proc/self"):
+            return None  # procfs is mounted and the pid is not in it
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
+                             text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "?"  # cannot tell: count it as alive
+    return out[:1] or None
+
+
+def pid_gone(pid):
+    """True when the process is dead. A zombie (exited, not reaped) counts as dead."""
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return True
+    return _proc_state(pid) in (None, "Z", "X")
 
 
 class Fixture(unittest.TestCase):
@@ -187,6 +221,27 @@ class TestAsk(Fixture):
         with self.assertRaises(od.Refused):
             asst.ask(self.root, "otra", {})
         th.join(30)
+        self.assertEqual(asst.ask(self.root, "ya", {})["state"], "ended")
+
+    def test_a_hanging_session_is_cut_at_its_bound_with_its_child_and_frees_the_lock(self):
+        child = self.base / "child.pid"
+        os.environ["FAKE_MODE"] = "hang"
+        os.environ["FAKE_CHILD"] = str(child)
+        self.addCleanup(os.environ.pop, "FAKE_CHILD", None)
+        t0 = time.monotonic()
+        with mock.patch.object(asst, "TIMEOUT", 1):
+            out = asst.ask(self.root, "hola", {})
+        self.assertLess(time.monotonic() - t0, 6)
+        self.assertEqual((out["state"], out["text"]), ("timeout", ""))
+        pid = int(child.read_text())
+        end = time.monotonic() + 3
+        while time.monotonic() < end:
+            if pid_gone(pid):
+                break
+            time.sleep(0.05)
+        else:
+            self.fail("the child of the session survived the timeout")
+        os.environ["FAKE_MODE"] = "ok"
         self.assertEqual(asst.ask(self.root, "ya", {})["state"], "ended")
 
     def test_the_event_keeps_counts_and_no_text(self):

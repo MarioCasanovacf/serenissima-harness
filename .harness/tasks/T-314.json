@@ -24,6 +24,11 @@
       "ts": "2026-10-21T22:21:05Z",
       "agent": "coordinator",
       "note": "REDACTED: 2 occurrence(s) of a withheld literal in this task's records replaced with '<tmp>'. Why: Coordinator hygiene, 2026-10-21: notes in a public repo name a temp directory by placeholder, not by its system path. Wording only; no verdict or evidence changes."
+    },
+    {
+      "ts": "2026-12-24T09:13:10Z",
+      "agent": "main",
+      "note": "Closed as not applicable by the operator's ruling of 2026-12-24 (.harness/operator-rulings-2026-12-24.md). Not a failed attempt: 'failed' is the board's word for abandoned."
     }
   ]
 }

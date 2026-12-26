@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-03T22:35:08Z",
-  "updated_by": "verifier-t497b",
+  "updated_at": "2026-12-25T08:50:31Z",
+  "updated_by": "verifier-t526",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
     "write_rule": "NEVER hand-edit this file. All mutations go through `python3 .harness/bin/blackboard.py <command>`, which serializes writes through a guard flock and enforces the cascade gate (a task is claimable only when all depends_on are done).",
@@ -2709,7 +2709,7 @@
     "T-314": {
       "epic": "multi-engine-followup",
       "title": "Verify real Gemini headless approval behavior without yolo",
-      "status": "blocked",
+      "status": "failed",
       "role": "worker",
       "engine": "codex",
       "depends_on": [
@@ -2726,7 +2726,9 @@
       ],
       "handoff": null,
       "created_at": "2026-07-12T01:23:31Z",
-      "created_by": "main"
+      "created_by": "main",
+      "completed_at": "2026-12-24T09:13:10Z",
+      "completed_by": "main"
     },
     "T-315": {
       "epic": "multi-engine-followup",
@@ -6419,7 +6421,7 @@
     "T-460": {
       "epic": "gen-10-notary",
       "title": "Retract the false verdict of 2026-08-17 on the live registry",
-      "status": "open",
+      "status": "blocked",
       "role": "worker",
       "engine": "any",
       "depends_on": [
@@ -6432,7 +6434,11 @@
       "artifacts": [],
       "handoff": null,
       "created_at": "2026-10-21T20:19:00Z",
-      "created_by": "coordinator"
+      "created_by": "coordinator",
+      "files": [
+        ".harness/warrants/W-004.json",
+        ".harness/decisions/D-002.json"
+      ]
     },
     "T-461": {
       "epic": "gen-10-notary",
@@ -7126,7 +7132,7 @@
     "T-495": {
       "epic": "board-integrity",
       "title": "update --status done must respect the cascade",
-      "status": "open",
+      "status": "done",
       "role": "worker",
       "engine": "any",
       "depends_on": [],
@@ -7135,9 +7141,16 @@
       "priority": 5,
       "detail_file": ".harness/tasks/T-495.json",
       "artifacts": [],
-      "handoff": null,
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t514",
+        "note": "Expected: update --status done refuses when depends_on are not all done, with claim's wording, on every path. Actual: done. cascade_refusal() is shared by claim and update; the check runs before the producer check, so the normal path, verifier_execute_done and --override-producer-check are all gated; a cascade_gate_refused event is logged. No override flag. Regression tests are in .harness/tests/test_claim_locks.py (DoneRespectsTheCascade, 7 tests). Same fast_tests --changed run: 1349 passed, 2 skipped.\n",
+        "ts": "2026-12-24T09:22:45Z"
+      },
       "created_at": "2026-11-18T05:47:02Z",
-      "created_by": "main"
+      "created_by": "main",
+      "completed_at": "2026-12-24T09:24:13Z",
+      "completed_by": "verifier-t514"
     },
     "T-496": {
       "epic": "harness-ui",
@@ -7184,6 +7197,807 @@
       "created_by": "main",
       "completed_at": "2026-12-03T22:35:08Z",
       "completed_by": "verifier-t497b"
+    },
+    "T-493": {
+      "epic": "flow:example-wave",
+      "title": "fast_tests.py --changed follows indirect imports",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-493.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-changed-imports",
+        "note": "Added bin_module_graph()/transitive_dependents() to fast_tests.py: select_changed() now follows .harness/bin imports transitively (visited-set guard against cycles) so a change to a shared module like harness_common.py or portalock.py selects every indirect dependent's tests, not just direct importers. Added shared.py/consumer.py and cyclea.py/cycleb.py fixtures plus 3 new tests to test_fast_tests.py (indirect dependent selected, direct change still reported as direct, import cycle terminates and selects the other side). python3 .harness/bin/fast_tests.py .harness/tests/test_fast_tests.py -> 30 passed (was 24).",
+        "ts": "2026-12-03T22:38:48Z"
+      },
+      "created_at": "2026-12-03T22:36:50Z",
+      "created_by": "operator",
+      "completed_at": "2026-12-03T22:40:06Z",
+      "completed_by": "verifier-changed-imports"
+    },
+    "T-494": {
+      "epic": "flow:example-wave",
+      "title": "VERIFY T-493: fast_tests.py --changed follows indirect imports",
+      "status": "done",
+      "role": "verifier",
+      "engine": "any",
+      "depends_on": [
+        "T-493"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-494.json",
+      "artifacts": [],
+      "handoff": null,
+      "created_at": "2026-12-03T22:36:50Z",
+      "created_by": "operator",
+      "completed_at": "2026-12-03T22:40:06Z",
+      "completed_by": "verifier-changed-imports"
+    },
+    "T-498": {
+      "epic": "console-voice",
+      "title": "Console aesthetic pass: chart, lanes, times, buttons, form, gate failures",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-498.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Commit c52a912 on branch gen-9/console-voice-2026-12-03 (local, not pushed; worktree in the session scratchpad). Tests: fast_tests.py on test_flow_runner, test_console, test_console_ui, test_operator_desk: 147 passed.",
+        "ts": "2026-12-03T22:54:37Z"
+      },
+      "created_at": "2026-12-03T22:54:37Z",
+      "created_by": "main",
+      "completed_at": "2026-12-03T22:59:16Z",
+      "completed_by": "verifier-console-voice"
+    },
+    "T-499": {
+      "epic": "console-voice",
+      "title": "Flows: the producer reads its brief back and waits for the operator's yes",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-499.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Fixes for the second REJECTED round in commit 5428f36 (branch gen-9/console-assistant-2026-12-03): wait_readback re-reads at the deadline and sleeps min(poll, left); fullmatch on every id; session id cannot start with a dash; non-string kind dropped; Bash disallowed for the assistant; launch and stop proposals confirm twice. 165 passed over the five touched files.",
+        "ts": "2026-12-03T23:08:25Z"
+      },
+      "created_at": "2026-12-03T22:54:37Z",
+      "created_by": "main",
+      "completed_at": "2026-12-03T23:10:43Z",
+      "completed_by": "verifier-console-r3"
+    },
+    "T-500": {
+      "epic": "console-voice",
+      "title": "Console assistant: read-only Claude session, spoken answers, proposals run only on Confirm",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-500.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Fixes for the second REJECTED round in commit 5428f36 (branch gen-9/console-assistant-2026-12-03): wait_readback re-reads at the deadline and sleeps min(poll, left); fullmatch on every id; session id cannot start with a dash; non-string kind dropped; Bash disallowed for the assistant; launch and stop proposals confirm twice. 165 passed over the five touched files.",
+        "ts": "2026-12-03T23:08:25Z"
+      },
+      "created_at": "2026-12-03T23:01:45Z",
+      "created_by": "main",
+      "completed_at": "2026-12-03T23:10:47Z",
+      "completed_by": "verifier-console-r3"
+    },
+    "T-501": {
+      "epic": "console-voice",
+      "title": "assistant: drop a PROPOSE line too long or too deeply nested, keep the answer",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-501.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Commit cb95f0b on branch gen-9/console-assistant-2026-12-03. Test test_a_monstrous_proposal_line_is_dropped_and_the_answer_kept; test_assistant.py 16 passed.",
+        "ts": "2026-12-03T23:11:18Z"
+      },
+      "created_at": "2026-12-03T23:11:18Z",
+      "created_by": "main",
+      "completed_at": "2026-12-03T23:11:36Z",
+      "completed_by": "verifier-console-r3"
+    },
+    "T-502": {
+      "epic": "console-voice",
+      "title": "Console voice prefers Paulina or Monica over novelty voices",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-502.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Commit cce89aa on gen-9/identity-2026-09-23 (not yet pushed). TestVoice in test_console_ui.py; 13 passed.",
+        "ts": "2026-12-04T00:30:09Z"
+      },
+      "created_at": "2026-12-04T00:30:08Z",
+      "created_by": "main",
+      "completed_at": "2026-12-04T00:30:27Z",
+      "completed_by": "verifier-console-r3"
+    },
+    "T-503": {
+      "epic": "console-voice",
+      "title": "Console: block signing of withdrawn, expired or placeholder warrant drafts; plain-words wave card",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-503.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Fix for the REJECTED fail-open defect in commit 453a090: missing or unparseable valid_until blocks as 'undated'. Test covers date-only, +00:00 offset and missing key. 41 passed over test_console and test_console_ui. Locks released.",
+        "ts": "2026-12-04T00:39:13Z"
+      },
+      "created_at": "2026-12-04T00:36:57Z",
+      "created_by": "main",
+      "completed_at": "2026-12-04T00:48:26Z",
+      "completed_by": "verifier-t503b"
+    },
+    "T-504": {
+      "epic": "console-voice",
+      "title": "Flows: plain-words explanation of a wave at its gate",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-504.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Round 3, commit 3266246 on top of 0ffa3fd. verifier-t504b findings: (1) tab in a tracked path: numstat records split with maxsplit=2; test covers 'tab<TAB>seed.txt'. (2) setsid child: after killpg, wait for the process and close the pipes without waiting for EOF; new 'detach' fake act proves explain() returns in under 4 s at EXPLAIN_TIMEOUT=1 while the detached child runs 6 s; docstring narrowed. Touched tests 92 passed.",
+        "ts": "2026-12-04T00:53:37Z"
+      },
+      "created_at": "2026-12-04T00:45:11Z",
+      "created_by": "main",
+      "completed_at": "2026-12-04T00:54:49Z",
+      "completed_by": "verifier-t504c"
+    },
+    "T-505": {
+      "epic": "console-voice",
+      "title": "Spec: current models, no <thinking>-tag rule, notify.py as built, console in README",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-505.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Round 4, commit 8191be5: read-back scoped to agents mode; model-sizing sentence removed; default port wording. Out of scope, left: gemini.md internal planning block; notify.py docstring 'enforces that gate mechanically' (code, not spec).",
+        "ts": "2026-12-10T22:35:30Z"
+      },
+      "created_at": "2026-12-10T22:28:18Z",
+      "created_by": "main",
+      "completed_at": "2026-12-10T22:36:54Z",
+      "completed_by": "verifier-t505d"
+    },
+    "T-506": {
+      "epic": "console-voice",
+      "title": "Spec: --changed follows indirect imports",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-506.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Commit f94fa93: one sentence in claude.md section 3.A (Tests, Fast). Check it against fast_tests.py's import graph and test_fast_tests.py.",
+        "ts": "2026-12-17T04:54:31Z"
+      },
+      "created_at": "2026-12-17T04:54:31Z",
+      "created_by": "main",
+      "completed_at": "2026-12-17T04:55:02Z",
+      "completed_by": "verifier-t506"
+    },
+    "T-507": {
+      "epic": "codex-review-pr5",
+      "title": "precedent.py: a verdict or an appeal must name the case it is filed against",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-507.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t507",
+        "note": "CHANGED: precedent.py cmd_case_verdict and cmd_case_appeal now refuse (refuse() with case_verdict_refused / case_appeal_refused, non-zero, nothing written, no success event) unless the signed act's ref equals --case exactly. Message names the act's ref and the case. Verdict check sits after the task check and before case validation; appeal check after signature verification and before the duplicate-appeal check.\nREF CONVENTION: tests and attest.answer/appeal docstring show verdict and appeal acts carry the bare case id as ref (same as answer, which cmd_case_answer already binds by exact equality). So exact string equality, no parsing, no substring. The appeal CLI help says \"verdict seq and/or case\"; I did not accept a composite ref (nothing writes one); if one is wanted later it needs an explicit parse.\ncmd_case_answer: already binds ref to the case exactly; no change. cmd_case_claim binds via respondent and contract; untouched.\nFIXTURE: test_refuses_a_verdict_act_already_disposing_another_case relied on reusing one act for two cases (the defect); renamed test_a_verdict_act_cannot_be_reused_for_a_second_case, now asserts the ref refusal. The _ref_already_disposes_a_case check in the code is now unreachable by that path but kept as defense in depth.\nTESTS ADDED: t468 TheVerdict: other case, empty ref, near misses (suffix 0, prefix x, truncations); t474 TheAppealVerb: same three. All fail on HEAD precedent.py (verified), pass now. Verdict tests also assert case file bytes unchanged.\nCMD: python3 .harness/bin/fast_tests.py .harness/tests/test_precedent_t468_suits.py .harness/tests/test_precedent_t474_links.py .harness/tests/test_precedent_case_register.py\nRESULT: 70 passed in 14.12s\nRESIDUAL: attest.py untouched; the raw attest.sign verb can still sign any ref (by design, the check is on the register side).\nACTUAL vs EXPECTED: matched.\n",
+        "ts": "2026-12-19T22:08:38Z"
+      },
+      "created_at": "2026-12-19T22:01:47Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:10:57Z",
+      "completed_by": "verifier-t507"
+    },
+    "T-508": {
+      "epic": "codex-review-pr5",
+      "title": "flow_runner.py, assistant.py: a CLI session that times out takes its children with it",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-508.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t508",
+        "note": "CHANGED: flow_runner.py: _run_bounded now returns (code, stdout, stderr, state), runs each session in its own group, registers the group in _live while it runs, kills it at the bound; new kill_live(), atexit hook, _on_driver_signal installed for SIGTERM/SIGINT only in the _drive CLI path (main thread), so stop() (which signals the driver group) still ends sessions: driver kills live groups, then re-raises the signal with the default action (usual status). _call_cli and explain use _run_bounded. assistant.py: ask uses fr._run_bounded; no signal handler on the request thread; docstring states: in-flight session is killed at normal console exit by the atexit hook, not on console SIGTERM/SIGKILL (residual); setsid child survives but never holds the caller. console.py untouched. Tests: test_flow_runner.py TestSessionGroups (call_cli bound and child dead, stderr tail kept, stop ends session and child), FAKE_CLI hang writes child pid to FAKE_CHILD; test_assistant.py hanging-session test (timeout, child dead, busy lock free).\nTEST: python3 .harness/bin/fast_tests.py .harness/tests/test_flow_runner.py .harness/tests/test_assistant.py -> 70 passed in 8.67s. Against HEAD code the call_cli and ask tests fail; the stop test fails with the handler and atexit hook disabled.\nRESIDUALS: setsid child survives (documented in _run_bounded and ask); console killed by SIGTERM/SIGKILL leaves an in-flight assistant session running; a signal landing between Popen and registration in _live misses that one session; the detach act is not re-tested at the _call_cli level.\nACTUAL vs EXPECTED: matches.\n",
+        "ts": "2026-12-19T22:09:29Z"
+      },
+      "created_at": "2026-12-19T22:01:47Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:12:00Z",
+      "completed_by": "verifier-t508"
+    },
+    "T-509": {
+      "epic": "codex-review-pr5",
+      "title": "operator_desk.py: two concurrent rulings on one decision write only one",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-509.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t509",
+        "note": "Changed: operator_desk.py rule() now validates ids, then holds one _flock across check, allocate, write and flip (body moved to _rule_locked). Lock file: .harness/runs/.rule.lock; .harness/runs/ is in .gitignore so git never sees it, and _list_rulings only globs R-*.json so it is never a ruling. (.harness/locks was avoided: lock.py globs *.lock there.) Rulings stay append-only. Recovery path kept (test). Tests: ConcurrentRulings (threads x8 behind barrier x10 reps, processes x6 x3 reps, two different decisions, lock-file, recovery). test_refusals_write_nothing now ignores the empty lock file. Unlocked measurement in scratch copy: threads failed 5/5, processes 3/5.\nCommand: python3 .harness/bin/fast_tests.py .harness/tests/test_operator_desk.py -> 81 passed.\nResidual: lock is advisory flock; on filesystems without flock support (some network mounts) exclusion is not guaranteed. Empty lock file persists in runs/.\nACTUAL matches EXPECTED.\n",
+        "ts": "2026-12-19T22:09:08Z"
+      },
+      "created_at": "2026-12-19T22:01:48Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:11:33Z",
+      "completed_by": "verifier-t509"
+    },
+    "T-510": {
+      "epic": "codex-review-pr5",
+      "title": "operator_desk.py: the home-directory leak rule matches a path, not a substring",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-510.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t509",
+        "note": "Changed: operator_desk.py new _home_regex used by scan_text for the home-directory rule: not preceded by [A-Za-z0-9_.~-], not followed by [A-Za-z0-9_-] nor by '.' plus a name char; trailing slash of HOME stripped; re.escape for metacharacters. Other rules untouched. Tests: HomeDirectoryRule (all MUST hit / MUST NOT hit cases with HOME=root-style, Users-style, trailing slash, dots and plus; scan_path_name on trust/root.pub; this test file scans clean under both homes; literals built in pieces).\nCommand: python3 .harness/bin/fast_tests.py .harness/tests/test_operator_desk.py -> 81 passed.\nResidual: a home directory preceded by a name char in a path (eg /a/b/root) is deliberately not flagged; a home whose last component is followed by '.name' (/root.pub) is treated as a different file.\nACTUAL matches EXPECTED.\n",
+        "ts": "2026-12-19T22:09:08Z"
+      },
+      "created_at": "2026-12-19T22:01:48Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:10:19Z",
+      "completed_by": "verifier-t510"
+    },
+    "T-511": {
+      "epic": "console-voice",
+      "title": "Agent definitions: no <thinking>-tag rule (T-505 removed it from the spec, four agent files kept it)",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-511.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t511",
+        "note": "Changed: the thinking-tag instruction in evolution-analyst.md, harness-verifier.md, orchestration-planner.md and substrate-worker.md now says to reason with the model's native thinking, never write it out in tags, and put expectations/evidence in the task note (debugging-block instruction and \"verdicts must cite concrete command output\" kept). .harness/README.md Decision row reworded (reasoning stays in session, hooks never see it, task notes are the durable record). Nothing else touched.\nTest: python3 .harness/bin/fast_tests.py .harness/tests/test_context_scout_parity.py .harness/tests/test_cross_engine_invariants.py -> \"4 passed, 2 skipped\".\nCheck: git grep -n -i thinking in agent files and README shows only the new wording and the unrelated \"thinking-action gap\" phrase.\nACTUAL matches EXPECTED.\n",
+        "ts": "2026-12-19T22:16:35Z"
+      },
+      "created_at": "2026-12-19T22:14:56Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:18:31Z",
+      "completed_by": "verifier-t511"
+    },
+    "T-512": {
+      "epic": "codex-review-pr5",
+      "title": "Wave follow-ups: the minor findings the verifiers of T-507 and T-508 left open",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 4,
+      "detail_file": ".harness/tasks/T-512.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t511",
+        "note": "Changed (text and tests only): attest.py help of answer --ref and of the appeal verb and its --ref now say the case id, matched exactly (precedent.py case answer / case appeal refuse any other ref). flow_runner.py docstrings of _run_bounded and stop state the two residuals (a: a leftover process stays in the ended session's group, no longer reached by stop; b: a signal between session start and _live registration misses that session). assistant.py: ask docstring now says that on SIGTERM or SIGKILL no hook runs and the session keeps running with nothing left to bound it; unused \"import subprocess\" removed (no other use in the module; test_assistant.py has its own import). test_precedent_t468_suits.py: new class TheDisposalGuard with three direct tests of _ref_already_disposes_a_case (id of another disposed case; None when only the excluded case has the ref; None when no cases directory). test_flow_runner.py: the fake CLI's hang act records its own pid next to the child pid file, and test_stop_ends_an_in_flight_session_and_its_child now also asserts the CLI process is gone.\nTest: python3 .harness/bin/fast_tests.py .harness/tests/test_flow_runner.py .harness/tests/test_assistant.py .harness/tests/test_precedent_t468_suits.py .harness/tests/test_attest_contracts.py .harness/tests/test_attest_delegation.py .harness/tests/test_attest_intent.py .harness/tests/test_attest_retraction.py -> \"276 passed in 15.27s\".\nACTUAL matches EXPECTED.\n",
+        "ts": "2026-12-19T22:17:20Z"
+      },
+      "created_at": "2026-12-19T22:14:56Z",
+      "created_by": "main",
+      "completed_at": "2026-12-19T22:18:32Z",
+      "completed_by": "verifier-t511"
+    },
+    "T-513": {
+      "epic": "light-governance",
+      "title": "Liveness checks in tests must not count a zombie as alive",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-513.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t513",
+        "note": "Added _proc_state/pid_gone helper: os.kill(pid,0), then on success /proc/<pid>/stat state (after last \")\"), else ps -o stat= -p; empty or Z/X = dead; unreadable = alive. pid_dead uses it. test_assistant inline loop uses a copy. Docstring and stop-test comment fixed. New TestPidDead makes a real zombie (Popen true, not waited) and a live sleep child.\nProof: on the same zombie the old os.kill(pid,0) check returned alive (no error) while state was Z and pid_gone returned True; the test itself calls the old check first, so it fails if the zombie were not real. Ran on macOS (ps path), not Linux, so the /proc branch is untested here.\nTwo copies kept: sharing would need a new module, or one test file importing another, which re-collects its tests.\nTests: fast_tests on both files, 71 passed.\n",
+        "ts": "2026-12-24T09:15:06Z"
+      },
+      "created_at": "2026-12-24T09:13:10Z",
+      "created_by": "main",
+      "completed_at": "2026-12-24T09:45:45Z",
+      "completed_by": "main"
+    },
+    "T-514": {
+      "epic": "light-governance",
+      "title": "claim takes the task's locks, handoff releases them (card 15), and T-495",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-514.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t514",
+        "note": "Expected: card 15 rules 1-8 delivered and tested. Actual: delivered. The earlier block was a misread: heredoc bodies are data to the data-loss guard, but the lock release still needed no deletion code at all, so none was written.\nDecision taken (reversible, the coordinator may change it): a release rewrites the lock file in place as already expired (acquired_at 1970, ttl 0) instead of deleting it. Effect: acquire treats it as free, lock.py status shows EXPIRED, and the existing sweep clears the file later; a lock file may linger until a sweep. To switch to deletion later, change release_task_locks_locked in lock.py only. Route used: Bash-only, with scratch copy tested then moved into place.\nFiles: .harness/bin/lock.py (shared helpers lock_state_locked, log_busy, write_lock_locked, release_task_locks_locked, normalize_path; acquire now uses them), .harness/bin/blackboard.py (--file on add-task and claim; claim takes locks all-or-none inside its guarded block with ttl = lease; handoff and update done/failed/open release; renewal of an expired lease re-takes or is refused; docstring and --help updated), .harness/tests/test_claim_locks.py (30 tests, one per rule plus a two-process race; 20 fail and 5 error against the old code).\nVerification: python3 .harness/bin/fast_tests.py --changed gave 1349 passed, 2 skipped.\n",
+        "ts": "2026-12-24T09:22:45Z"
+      },
+      "created_at": "2026-12-24T09:13:10Z",
+      "created_by": "main",
+      "completed_at": "2026-12-24T09:24:13Z",
+      "completed_by": "verifier-t514"
+    },
+    "T-515": {
+      "epic": "light-governance",
+      "title": "One closing sheet per wave (cards 13 and 14)",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-515.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t515",
+        "note": "HANDOFF round 3 -> verifier. Expected: 8 points done, 48 tests pass. Actual: as expected.\n1 commands print one sheet line per command line, unwrapped, spaces only (_print_command); documented in decisions/README.md; test byte for byte (long, three lines).\n2 D-001 command is the four lines; question explains in Spanish (sentences <= 20 words); if_yes corrected. Form of line 3 checked in a temporary repo with a throwaway key and temporary HOME (tag created, message kept). Card lines not run here.\n3 attic README and code state the same rule; the three state names count only directly under the harness root; tasks/ and logs/ under the root; full list in README and code comment. Tests added.\n4 blackboard missing or not an object: tasks part and in review print not available with the reason; cards still counted. Tests for missing, scalar, list.\n5 tools named in a hook command of .claude/settings.json or .codex/hooks.json (hooks key only) are in use; permission lists do not count. Fixture test.\n6 RealClis live test untouched.\n7 << is a heredoc only if the terminator line appears later (also ignores <<<). Test.\n8 utcnow replaced with harness_common.now_utc().\nProcess: one command was refused by the data-loss guard (my test patch text contained a delete call); I did not retry it that way, I rewrote the test without any delete. No rm used.\n",
+        "ts": "2026-12-24T09:43:02Z"
+      },
+      "created_at": "2026-12-24T09:13:10Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/close_checks.py",
+        ".harness/tests/test_close_checks.py",
+        ".harness/attic/README.md",
+        ".harness/decisions/D-001.json",
+        ".harness/decisions/README.md"
+      ],
+      "completed_at": "2026-12-24T09:44:41Z",
+      "completed_by": "verifier-t515"
+    },
+    "T-517": {
+      "epic": "light-governance",
+      "title": "Specification diet, SOCIETY.md and the review traffic light (cards 11 and 12)",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-514",
+        "T-515"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-517.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t517",
+        "note": "T-517 documents. claude.md went from 3,041 words to 2,103 (wc -w); the eight society tools moved complete to SOCIETY.md; section 8 of ORCHESTRATION.md holds the traffic light.\nLast sentences: the three worker adapters now say that marking the task blocked releases its locks; substrate-worker step 4 now opens \"Hold the lock of every file before writing it\" (claim took the declared ones, lock.py acquire for files found later), which satisfies test_cross_engine_invariants.py untouched. claude.md 2.A, the ORCHESTRATION.md \"Release locks\" row (in place, 280 lines unchanged), .harness/README.md and USAGE.md list done|failed|open|blocked. Written for the rule being coded by another agent: blocked releases the locks, claim unchanged; in_progress/claimed after blocked retakes the declared files all or none, refused unchanged if one is busy (not yet described in the docs beyond the release exit).\nTests: test_cross_engine_invariants, test_precedent_seed, test_precedent_migration, test_codex_integration, test_gemini_integration: 49 passed, 2 skipped.\n",
+        "ts": "2026-12-24T09:46:16Z"
+      },
+      "created_at": "2026-12-24T09:13:10Z",
+      "created_by": "main",
+      "files": [
+        ".claude/agents/substrate-worker.md",
+        ".codex/agents/substrate_worker.toml",
+        ".gemini/agents/substrate-worker.md",
+        "claude.md",
+        "ORCHESTRATION.md",
+        ".harness/README.md",
+        "USAGE.md"
+      ],
+      "completed_at": "2026-12-24T09:47:30Z",
+      "completed_by": "verifier-t517"
+    },
+    "T-516": {
+      "epic": "light-governance",
+      "title": "Release by task clears the lock file; docs say handoff releases every lock of the task",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-516.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t516",
+        "note": "Collect-then-release in lock.py/blackboard.py, directory refusal, docs, tests (test_claim_locks 32 pass; 603 pass across lock/blackboard tests). Pre-existing failure, not from this task: test_cross_engine_invariants 'lock before every write' for the claude agent file, since T-514 reworded step 4 (no 'every file' near 'lock'); fix is outside this task's wording scope.",
+        "ts": "2026-12-24T09:43:03Z"
+      },
+      "created_at": "2026-12-24T09:40:14Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/lock.py",
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_claim_locks.py",
+        "claude.md",
+        "ORCHESTRATION.md",
+        "USAGE.md",
+        ".harness/README.md",
+        ".claude/agents/substrate-worker.md",
+        ".codex/agents/substrate_worker.toml",
+        ".gemini/agents/substrate-worker.md"
+      ],
+      "completed_at": "2026-12-24T09:44:53Z",
+      "completed_by": "verifier-t516"
+    },
+    "T-518": {
+      "epic": "light-governance",
+      "title": "update --status blocked releases the task's locks, resuming takes them again",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-518.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t518",
+        "note": "Rule implemented: update --status blocked releases the task locks (held by acting agent or claimant); resuming from blocked via in_progress/claimed re-takes declared files all or none, refused with no change if busy. Extended the two existing conditions in cmd_update plus the docstring. 4 new tests in test_claim_locks.py; 36 pass.\n",
+        "ts": "2026-12-24T09:46:14Z"
+      },
+      "created_at": "2026-12-24T09:45:45Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_claim_locks.py"
+      ],
+      "completed_at": "2026-12-24T09:47:08Z",
+      "completed_by": "verifier-t518"
+    },
+    "T-519": {
+      "epic": "speed",
+      "title": "Size first: ORCHESTRATION section 9 and the live-lane skill",
+      "status": "done",
+      "role": "worker",
+      "engine": "claude",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-519.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t519",
+        "note": "Expected: section 9 appended at end of ORCHESTRATION.md (nothing above moved), live-lane SKILL.md verbatim, planner step 0, migrate carries live-lane via the same _copy_guarded_dir guard, 3 new tests pass. Actual: all done; fast_tests --changed 18 passed (test_migrate_live_lane, test_sync_pr3_coverage). Note: a second run without --force refuses (whole .harness guard), so the test checks SKIP-EXISTS on a pre-existing differing skill file, refusal on re-run, and --force backup to SKILL.md.bak-1 plus copy.",
+        "ts": "2026-12-25T03:27:15Z"
+      },
+      "created_at": "2026-12-25T03:26:14Z",
+      "created_by": "main",
+      "files": [
+        "ORCHESTRATION.md",
+        ".claude/skills/live-lane/SKILL.md",
+        ".claude/agents/orchestration-planner.md",
+        ".harness/bin/migrate_project.py",
+        ".harness/tests/test_migrate_live_lane.py"
+      ],
+      "completed_at": "2026-12-25T03:27:55Z",
+      "completed_by": "verifier-t519"
+    },
+    "T-520": {
+      "epic": "speed",
+      "title": "Migrator closing text: size first, not always the board",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-520.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t520",
+        "note": "Expected: step 4 reads 'Hooks load only when Claude Code starts IN <target>. Reopen it there before board work.' with no protected_paths; test pins absence. Actual: migrate_project.py step 4 shortened, test_no_board_path_present now assertNotIn protected_paths plus assertIn of the new ending; 6 passed. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_migrate_live_lane.py",
+        "ts": "2026-12-25T04:32:34Z"
+      },
+      "created_at": "2026-12-25T04:30:17Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/migrate_project.py",
+        ".harness/tests/test_migrate_next_steps.py"
+      ],
+      "completed_at": "2026-12-25T04:33:10Z",
+      "completed_by": "verifier-t520"
+    },
+    "T-521": {
+      "epic": "speed",
+      "title": "Flaky flow_runner stop test: the driver may already be reaped",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-521.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t521",
+        "note": "Expected: loop tolerates ChildProcessError, still asserts driver dead. Actual: cause shown in scratch (Popen dropped unwaited then new Popen runs _cleanup, waitpid raises ECHILD); fixed in test_flow_runner.py only; mutant stop=no-op still fails the test; file 54 passed; test 20/20 passes. No other waitpid in file. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_flow_runner.py",
+        "ts": "2026-12-25T04:35:43Z"
+      },
+      "created_at": "2026-12-25T04:35:03Z",
+      "created_by": "main",
+      "files": [
+        ".harness/tests/test_flow_runner.py"
+      ],
+      "completed_at": "2026-12-25T04:36:02Z",
+      "completed_by": "main"
+    },
+    "T-522": {
+      "epic": "speed",
+      "title": "Advance start in blackboard.py: start on the hand-off, close in order",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-522.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t522",
+        "note": "Expected: handoff by a non-producer on review + unmet base + live advance is refused. Actual: guard already present in cmd_handoff (blackboard.py, agent != handoff.from, cascade refusal) with test_a_third_party_cannot_overwrite_the_handoff_of_early_work in test_advance_start.py; with the guard disabled in a git-archive copy that test fails, with it all pass. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_advance_start.py .harness/tests/test_claim_locks.py .harness/tests/test_close_checks.py .harness/tests/test_flow_runner.py .harness/tests/test_blackboard_next_ordering.py .harness/tests/test_blackboard_confirmation_gate.py -> 270 passed.",
+        "ts": "2026-12-25T06:16:59Z"
+      },
+      "created_at": "2026-12-25T05:34:41Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_advance_start.py"
+      ],
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2026-12-25T05:50:03Z"
+      },
+      "completed_at": "2026-12-25T06:23:07Z",
+      "completed_by": "verifier-t522"
+    },
+    "T-523": {
+      "epic": "speed",
+      "title": "Advance start: closing sheet, flow prompt and docs",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-523.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t523",
+        "note": "Expected: public rule table names the advance-start exception; sec 10 labels the 3-verdict sentence as the coordinator's reading. Actual: edited hf-space/build_page.py line 512 and hf-space/index.html (same string; networkx missing so build_page.py could not run, index.html patched by identical replace). ORCHESTRATION.md sec 10: sentence moved out of the four rules. Replay: git diff hf-space ORCHESTRATION.md; python3 .harness/bin/fast_tests.py .harness/tests/test_close_checks.py .harness/tests/test_flow_runner.py. Note: blackboard.py still has no advance code (T-522 claimed).",
+        "ts": "2026-12-25T05:43:18Z"
+      },
+      "created_at": "2026-12-25T05:39:29Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/close_checks.py",
+        ".harness/tests/test_close_checks.py",
+        ".harness/bin/flow_runner.py",
+        ".harness/tests/test_flow_runner.py",
+        "ORCHESTRATION.md",
+        "USAGE.md",
+        ".harness/README.md",
+        ".claude/agents/orchestration-planner.md"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-25T05:43:50Z"
+      },
+      "completed_at": "2026-12-25T05:43:50Z",
+      "completed_by": "verifier-t523"
+    },
+    "T-524": {
+      "epic": "speed",
+      "title": "Precedent: the cascade gate with one advance start, superseding PR-036",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-522"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-524.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t524",
+        "note": "Expected: PR-064 published (tier 1, supersedes PR-036, case C-004), ORCHESTRATION.md row cites PR-064 with same line count, section 10 paragraph gains the names-not-authenticated sentence, precedent tests and cite --all clean. Actual: all so. Rehearsed in a mktemp copy first (3 rounds; fixes: title <=80, repeated --tier-evidence/--sources flags, file:line source form). Replay: python3 .harness/bin/precedent.py show PR-064; python3 .harness/bin/precedent.py show PR-036 | grep superseded_by; python3 .harness/bin/precedent.py cite --all | tail -2; python3 .harness/bin/fast_tests.py .harness/tests/test_precedent*.py (400 passed); git diff ORCHESTRATION.md. Only PR-036 citation left in live docs is history (ruling, design). PR-040.json and PR-036.json were rewritten by publish (cited_by/superseded).",
+        "ts": "2026-12-25T06:25:10Z"
+      },
+      "created_at": "2026-12-25T05:39:29Z",
+      "created_by": "main",
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-25T06:26:10Z"
+      },
+      "completed_at": "2026-12-25T06:26:10Z",
+      "completed_by": "verifier-t524"
+    },
+    "T-525": {
+      "epic": "precedent-layer",
+      "title": "Quarterly entry for T-349, due 2026-11-10 (late): are handoff and memory conventions getting richer or thinner",
+      "status": "done",
+      "role": "thinker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 6,
+      "detail_file": ".harness/tasks/T-525.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t525",
+        "note": "Verdict RICHER (weak): Claude Code memory 12->18 and subagents +3 dated (+1 report path); 7 of 13 conventions flat; no dated loss of an ESTABLISHED type. Entry body 1117 words in docs/monitoring/part-vi-handoff-conventions.md. A.8: currency.py and reputation.py output reported, convergence NOT COMPUTED, no verdict; C.5 NOT YET MEASURABLE. Check: sources exist, metric structural, verdict follows counts. Next due 2027-02-10.",
+        "ts": "2026-12-25T06:36:19Z"
+      },
+      "created_at": "2026-12-25T06:29:58Z",
+      "created_by": "main",
+      "files": [
+        "docs/monitoring/part-vi-handoff-conventions.md"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-25T06:38:00Z"
+      },
+      "completed_at": "2026-12-25T06:38:00Z",
+      "completed_by": "verifier-t525"
+    },
+    "T-526": {
+      "epic": "light-governance",
+      "title": "Specification: the console has five tabs, not four (claude.md 3.A)",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 6,
+      "detail_file": ".harness/tasks/T-526.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Actual: claude.md 3.A, one line changed (git diff: four -> five tabs, 'precedents) and' -> 'precedents),', plus the Assistant clause). 2124 words, +21. Sources: five role=tab buttons in .harness/ui/index.html:24-28; read-only session and Confirm rule in .harness/bin/assistant.py docstring, READ_ONLY_ARGS, PROPOSAL_KINDS. Check: the sentence matches the code, nothing else in the spec moved. Tests that touch it: test_console_ui, test_assistant, test_close_checks.",
+        "ts": "2026-12-25T08:49:14Z"
+      },
+      "created_at": "2026-12-25T08:48:52Z",
+      "created_by": "main",
+      "files": [
+        "claude.md"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-25T08:50:31Z"
+      },
+      "completed_at": "2026-12-25T08:50:31Z",
+      "completed_by": "verifier-t526"
     }
   }
 }

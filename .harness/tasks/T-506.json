@@ -1,0 +1,19 @@
+{
+  "id": "T-506",
+  "title": "Spec: --changed follows indirect imports",
+  "description": "claude.md said --changed does not follow indirect imports; the approved wave 1281a46 made it transitive.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-17T04:54:31Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Commit f94fa93: one sentence in claude.md section 3.A (Tests, Fast). Check it against fast_tests.py's import graph and test_fast_tests.py."
+    },
+    {
+      "ts": "2026-12-17T04:55:02Z",
+      "agent": "verifier-t506",
+      "note": "VERIFIED: claude.md 3.A sentence checked. (1) fast_tests.py:44-47 docstring and transitive_dependents()/select_changed() (lines 368-423) walk the .harness/bin import graph transitively; harness_common.py has 27 direct importers and a transitive set of 28 modules, the extra one being console (indirect only, via graph read-only check). (2) Replay: 'python3 .harness/bin/fast_tests.py .harness/tests/test_fast_tests.py' -> '30 passed in 2.71s', EXIT=0, including test_a_change_to_a_shared_module_selects_its_indirect_dependent_too and the import-cycle test."
+    }
+  ]
+}

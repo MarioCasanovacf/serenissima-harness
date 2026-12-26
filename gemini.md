@@ -47,7 +47,7 @@ Gemini agents execute tools in a file-based workspace environment.
 *   **Tool Discovery (do this first)**: The deterministic control plane lives in `.harness/bin/` — list that directory and read each tool's docstring/`--help` before proposing new tooling; several affordances (e.g. `lock.py status`) already exist.
 *   **Goal Mode Loop**: Run iterative edit-compile-test cycles via `python3 .harness/bin/goal_mode.py run --cmd "<test command>"` — the iteration bound is enforced mechanically (exit 3 = bound reached: stop and mark the task `blocked`).
 *   **AST Semantic Indexing**: `python3 .harness/bin/ast_index.py query <symbol>` (after `build`) retrieves structural codebase elements (classes, functions, methods) quickly.
-*   **Remote Hook Notifications**: `python3 .harness/bin/notify.py {init|status|send}` posts a status message to a Telegram bot or a generic JSON webhook when a long task ends or needs a human. It ships disabled (`enabled=false`, `dry_run=true`, empty url); sending real traffic for the first time is a human gate, enforced by the tool itself.
+*   **Remote Hook Notifications**: `python3 .harness/bin/notify.py {init|status|send}` can post a status message to a Telegram bot or a generic JSON webhook; no hook calls it yet. It ships disabled (`enabled=false`, `dry_run=true`, empty url), and `send` stays a dry run until the config is edited by hand. The tool cannot tell who made that edit, so the first real send is a human gate by rule (`state.json` human_gates), not one the tool can enforce.
 
 ### B. Tool Call Handling
 * **Parallel Execution Rule**: Group and run non-conflicting parallel operations (e.g., multiple file reads or file searches) together. Do NOT run parallel write operations to the same file.

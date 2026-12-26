@@ -28,7 +28,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import threading
 import time
@@ -194,7 +193,14 @@ _busy = threading.Lock()
 
 def ask(root, question, context=None, session=None, lang="es"):
     """Ask once. Returns {state, text, proposals, dropped, session, seconds, lang}; state
-    is ended, error or timeout. Raises Refused when the question is not asked at all."""
+    is ended, error or timeout. Raises Refused when the question is not asked at all.
+
+    The session runs in its own process group through flow_runner._run_bounded: at TIMEOUT
+    the whole group is killed and the call returns without waiting on pipes a child holds.
+    This runs on a console request thread, so nothing here installs a signal handler. An
+    in-flight session is killed when the console exits normally (flow_runner registers an
+    atexit hook that kills every live group, from any thread); if the console is killed
+    by SIGTERM or SIGKILL no hook runs, and the session keeps running with nothing left to bound it. A child that calls setsid leaves the group and survives, but never holds the caller."""
     root = fr.resolve_root(root)
     question = (question or "").strip()
     if not question:
@@ -213,16 +219,8 @@ def ask(root, question, context=None, session=None, lang="es"):
         env = dict(os.environ)
         env["CLAUDE_HARNESS_AGENT_ID"] = AGENT
         t0 = time.monotonic()
-        try:
-            cp = subprocess.run(argv, input=build_prompt(question, context, lang, bool(session)),
-                                cwd=str(root), env=env, universal_newlines=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                timeout=TIMEOUT)
-            code, out, err, state = cp.returncode, cp.stdout, cp.stderr, "ended"
-        except subprocess.TimeoutExpired:
-            code, out, err, state = None, "", "", "timeout"
-        except OSError as e:
-            code, out, err, state = None, "", str(e), "error"
+        code, out, err, state = fr._run_bounded(
+            argv, build_prompt(question, context, lang, bool(session)), root, env, TIMEOUT)
         seconds = round(time.monotonic() - t0, 1)
     finally:
         _busy.release()

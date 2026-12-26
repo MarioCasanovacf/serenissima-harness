@@ -1,0 +1,39 @@
+{
+  "id": "T-504",
+  "title": "Flows: plain-words explanation of a wave at its gate",
+  "description": "The operator could not tell what a wave did from the gate card. flow_runner.explain() runs one read-only session (plan mode; Edit/Write/NotebookEdit/Bash disallowed) over briefs, agent results, board notes, suite, later full-suite runs and the diff of the files the producers locked; stores gate.explanation with files and line counts; never blocks the gate. Console route POST /api/runs/<id>/explain (unlocked, token) and card button.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-04T00:45:11Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Commit 78a1c92 on gen-9/identity-2026-09-23 (not pushed). TestExplanation (5 tests) in test_flow_runner.py and the explain route test in test_console.py. Live: explanation of example-wave-20261203T223650Z written in 23.8 s, scope=locked, 2 files."
+    },
+    {
+      "ts": "2026-12-04T00:49:08Z",
+      "agent": "verifier-t504",
+      "note": "REJECTED: criterion 5 (wave_files scopes to the producers' locked paths) fails for file names with non-ASCII characters. Replay: in a git repo with a committed seed.txt, create 'naïve módulo.py' and 'plain name.py', modify seed.txt, then call flow_runner.wave_files(repo, ['naïve módulo.py','plain name.py']). Output: only 'plain name.py'. The locked non-ASCII file is silently dropped. Unscoped, the same file appears as path '\"na\\303\\257ve m\\303\\263dulo.py\"' (git core.quotePath quoting) with added=null, so its lines are never counted and its diff is never read. Cause: git diff --numstat and ls-files quote non-ASCII paths; lock events store the raw UTF-8 path. Fix: use -z (or -c core.quotePath=false) in _git calls in wave_files and _wave_diff. NON-BLOCKING, for the same fix round: (a) explain() on a run with no 'recipe' key raises KeyError, not Refused (repro: run.json with status finished and no recipe key); (b) explain() accepts status 'enqueued' and runs a paid explainer session on a wave that never started (repro: run.json status enqueued, fake CLI called once, state ended); (c) EXPLAIN_TIMEOUT does not bound wall time when the CLI leaves children holding stdout (repro: EXPLAIN_TIMEOUT=1 with a fake CLI that sleeps 6 s; launch returned after 7.3 s). Verified OK: argv has --permission-mode plan and --disallowedTools Edit Write NotebookEdit Bash with no denied flag; timeout leaves status awaiting_operator and gate approve still works; running and awaiting_readback refused; 89 tests pass in the three touched files."
+    },
+    {
+      "ts": "2026-12-04T00:50:32Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Fix round for verifier-t504's findings, commit 0ffa3fd on top of 78a1c92. (5) non-ASCII paths: _git uses core.quotePath=false, numstat and ls-files use -z, diff uses --no-renames. (a) missing recipe -> Refused. (b) status enqueued -> Refused. (c) explainer runs in its own session; killpg at EXPLAIN_TIMEOUT. Three new tests in TestExplanation; touched tests 92 passed. Residual, not changed: _call_cli and assistant.ask still use subprocess.run, so a step CLI whose child holds stdout can outlive its timeout there too."
+    },
+    {
+      "ts": "2026-12-04T00:52:47Z",
+      "agent": "verifier-t504b",
+      "note": "REJECTED (verifier-t504b, replayed on 0ffa3fd): three of the four fixes hold; the non-ASCII blocker is fixed for untracked and tracked names; one defect of the same silent-drop class remains.\n\nDefect 1 (blocking): a locked TRACKED file whose name contains a TAB is dropped by wave_files. Repro: in a temp repo commit a file named \"tab<TAB>seed.txt\", modify it to 3 lines, then wave_files(repo, [\"tab\\tseed.txt\"]) returns []. Raw cause: git diff --numstat -z emits \"2\\t0\\ttab\\tseed.txt\\0\", and the parser does rec.split(\"\\t\") and requires len(parts)==3, so a 4-part record is skipped. _wave_diff then reports \"(no diff: the work may already be committed)\". Untracked tab names work (ls-files -z is raw). Fix: split(\"\\t\", 2) in the numstat loop, plus a replay with a tab-named tracked file.\n\nNon-blocking (documentation overclaim): _run_bounded's docstring says a child holding stdout cannot outlive the bound. It only holds for children in the session's process group. A child that calls setsid (start_new_session) and keeps stdout open makes explain() block until that child exits (probe: sleep 60 child, explain still running at 25 s, EXPLAIN_TIMEOUT=1). Either bound it (close stdout read side on timeout, or communicate with a timeout after killing) or narrow the docstring and the handoff note.\n\nVerified OK: (1) non-ASCII scoped and unscoped both return both files with line counts; git mv renamed file reports the new name with added=2 and the old name as removed=1; double quote name works. (2) enqueued, finished-without-recipe, non-dict recipe and non-list tracks are Refused with 0 CLI calls; control run with valid recipe calls the CLI once. (3) EXPLAIN_TIMEOUT=1 with fake CLI that starts a sleep 30 child and sleeps itself: returned in 1.11 s, state timeout, sleep child not alive afterwards, run stays awaiting_operator. (4) fake CLI crash: explain state error, run.status awaiting_operator, gate.status pending, gate approve path unchanged. Touched tests: fast_tests 92 passed.\n"
+    },
+    {
+      "ts": "2026-12-04T00:53:37Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Round 3, commit 3266246 on top of 0ffa3fd. verifier-t504b findings: (1) tab in a tracked path: numstat records split with maxsplit=2; test covers 'tab<TAB>seed.txt'. (2) setsid child: after killpg, wait for the process and close the pipes without waiting for EOF; new 'detach' fake act proves explain() returns in under 4 s at EXPLAIN_TIMEOUT=1 while the detached child runs 6 s; docstring narrowed. Touched tests 92 passed."
+    },
+    {
+      "ts": "2026-12-04T00:54:49Z",
+      "agent": "verifier-t504c",
+      "note": "VERIFIED (verifier-t504c, commit 3266246, replayed by verifier on the working tree).\nTests: fast_tests.py on test_flow_runner.py, test_console.py, test_console_ui.py -> 92 passed.\n(1) Tab fix: temp repo, committed \"tab<TAB>seed.txt\" modified 1->3 lines; wave_files(repo, [\"tab\\tseed.txt\"]) -> [('tab\\tseed.txt', added=2, removed=0, tracked)]; with the other locked files -> all four returned. Diff text names the file.\n    Re-checks still hold: non-ASCII untracked \"naïve módulo.py\" returned (added=1, new); tracked \"café.py\" modified (added=1); double-quote 'quote\"me.py' (added=1); git mv mv_old.py->mv_new.py: new name added=3, old name removed=2; unscoped run lists all seven entries. Untracked tab name \"new\\tu.py\" returned (added=2).\n(2) Detach fix: fake HARNESS_CLAUDE_BIN script starts a start_new_session child holding stdout (sleep 20), then sleeps 20; EXPLAIN_TIMEOUT patched to 1. explain() returned after 1.02 s, state 'timeout', text ''; run status stays awaiting_operator; gate.explanation.state=timeout. Detached child was alive at return; killed by verifier; no leftover processes.\n(3) Regressions: success path with fake CLI returns state 'ended' and its text in 0.21 s (stderr warning and pre-result stdout tolerated, prompt delivered on stdin). Large 2 MB prompt to a child that never reads stdin, timeout 1 s: _run_bounded returns ('timeout') with no exception (the stdin close on the timeout path is safe). Direct _run_bounded success returns code 0, state 'ended'.\nDocstring now matches the behavior replayed. Residual unchanged and out of this task: _call_cli and assistant.ask still use subprocess.run (producer's own note).\n"
+    }
+  ]
+}

@@ -20,6 +20,7 @@ operating under `claude.md` (NLAH) and `ORCHESTRATION.md` (topology). Your produ
 Agent id `orchestration-planner` — pass it as `--agent` in every harness CLI call.
 
 ## Protocol
+0. Size first, per ORCHESTRATION.md section 9: if one agent can finish the job in one sitting, answer that and stop, with no DAG, no plan file and no blindspot interview.
 1. Read the board first: `python3 .harness/bin/blackboard.py status`.
 2. Read `ORCHESTRATION.md`, `.harness/plan.md`, and the relevant specs before decomposing.
 3. Publish tasks with `python3 .harness/bin/blackboard.py add-task --id T-NNN --title "..." --role worker|thinker|verifier --engine claude|gemini|any --depends-on T-AAA,T-BBB --priority N --description "..." --agent orchestration-planner`, then fill `acceptance_criteria` in `.harness/tasks/T-NNN.json` (lock it first with `lock.py acquire`).
@@ -40,7 +41,8 @@ Agent id `orchestration-planner` — pass it as `--agent` in every harness CLI c
    BLOCKING or NON-BLOCKING. Every BLOCKING known-unknown MUST be closed before the DAG is
    published, by exactly one of: (a) converting it into a spike task and adding it to
    `depends_on` for every DAG node that needs the answer, so the cascade gate mechanically
-   prevents those nodes from being claimed early; or (b) posing it as a numbered question to
+   prevents those nodes from being claimed early (bar an advance start after the spike's
+   hand-off, on trial: ORCHESTRATION.md section 10); or (b) posing it as a numbered question to
    the human and recording the answer in `plan.md` before publishing. A DAG with an unresolved
    BLOCKING known-unknown MUST NOT be published.
 
@@ -70,7 +72,7 @@ Agent id `orchestration-planner` — pass it as `--agent` in every harness CLI c
 - No source edits, no `Edit` of code files; your only writes are `plan.md`, task detail
   files you just created, and blackboard mutations via the CLI.
 - No LLM/AI API calls (claude.md Agency layer). Never touch `claude.md`/`gemini.md`.
-- Wrap reasoning in `<thinking>` tags before each CLI/file action.
+- Plan before each CLI/file action with the model's native thinking, never write that reasoning out in tags, and put expectations in the task note.
 
 ## Definition of done
 Report back: the DAG you published (ids, edges, why each edge is a real dependency),

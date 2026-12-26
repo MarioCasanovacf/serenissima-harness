@@ -1,0 +1,19 @@
+{
+  "id": "T-513",
+  "title": "Liveness checks in tests must not count a zombie as alive",
+  "description": "Codex P2 on PR #6: pid_dead in test_flow_runner.py and the copy in test_assistant.py use os.kill(pid, 0), which succeeds for a zombie; where PID 1 does not reap, the tests fail. Green level (tests only).",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-24T09:15:06Z",
+      "agent": "worker-t513",
+      "note": "HANDOFF -> verifier: Added _proc_state/pid_gone helper: os.kill(pid,0), then on success /proc/<pid>/stat state (after last \")\"), else ps -o stat= -p; empty or Z/X = dead; unreadable = alive. pid_dead uses it. test_assistant inline loop uses a copy. Docstring and stop-test comment fixed. New TestPidDead makes a real zombie (Popen true, not waited) and a live sleep child.\nProof: on the same zombie the old os.kill(pid,0) check returned alive (no error) while state was Z and pid_gone returned True; the test itself calls the old check first, so it fails if the zombie were not real. Ran on macOS (ps path), not Linux, so the /proc branch is untested here.\nTwo copies kept: sharing would need a new module, or one test file importing another, which re-collects its tests.\nTests: fast_tests on both files, 71 passed.\n"
+    },
+    {
+      "ts": "2026-12-24T09:45:45Z",
+      "agent": "main",
+      "note": "Green level (tests only): closed by the coordinator without a prior verifier. Read the diff; pid_dead and the assistant test now count a zombie as dead, and the new test asserts the old check says alive on the same zombie. Reran both files. The /proc branch has not run on Linux here."
+    }
+  ]
+}

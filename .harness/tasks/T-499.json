@@ -1,0 +1,39 @@
+{
+  "id": "T-499",
+  "title": "Flows: the producer reads its brief back and waits for the operator's yes",
+  "description": "Recipe key readback (bool). Before a producer works it reads its brief in plan mode (no recipe permission flags) and answers in the operator's language: understood, will change, will not touch, how it tests, doubts. Run waits at awaiting_readback; operator approves or corrects (note and/or new brief, up to 5 readings) via operator_desk.record_readback_decision (run lock, leak scan) from CLI or console POST /api/runs/<id>/readback. Producer and verifier prompts carry the approved reading. Branch gen-9/console-voice-2026-12-03.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-03T22:54:37Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Commit c52a912 on branch gen-9/console-voice-2026-12-03 (local, not pushed; worktree in the session scratchpad). Tests: fast_tests.py on test_flow_runner, test_console, test_console_ui, test_operator_desk: 147 passed."
+    },
+    {
+      "ts": "2026-12-03T22:59:16Z",
+      "agent": "verifier-console-voice",
+      "note": "REJECTED: the reading can get stuck. A reading that nobody decides, or whose driver step throws, stays readback 'ready' while its track is failed, and run.json stays awaiting_readback while other tracks run. Probe (fixture, READBACK_WAIT=2, track T-903 delayed 4 s, approve T-903 only): after T-901 fails with 'nobody decided the reading', run status = awaiting_readback, T-901 readback = ready, T-903 working. fr.readback(T-901, approve) is ACCEPTED (status approved). Cause: flow_runner.py readback_track L799-802 and drive work() L886-898 never set the reading to failed, and _set_track (L839) does not call _refresh_status (L694). Fix: mark the reading failed on the expired, crash and exception paths and refresh the run status in _set_track; add a test for expiry with another track running. Passing: 147 tests; readback_argv (L566) carries only --permission-mode plan; launch refuses skip flags for both lists (L518-521); stop during awaiting_readback starts no producer; readings listed only when ready."
+    },
+    {
+      "ts": "2026-12-03T23:01:45Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Fix for the REJECTED defect in commit c9413cd (branch gen-9/console-assistant-2026-12-03, on top of c52a912): _set_track marks a running/ready reading failed (stopped when the track stopped) and refreshes the run status. Tests: test_a_failed_track_takes_its_reading_off_the_operators_desk, test_an_undecided_reading_expires_while_another_track_works."
+    },
+    {
+      "ts": "2026-12-03T23:06:50Z",
+      "agent": "verifier-console-assistant",
+      "note": "REJECTED: second round, commit c9413cd. The expiry fix holds (run.json after T-901 expiry: track failed, reading failed, run running; fr.readback approve of T-901 refused) but a decision made in time is dropped. flow_runner.py:768-781 wait_readback: the loop sleeps READBACK_POLL (2.0 s default, line 169) and then exits on the deadline without re-reading run.json, so an approval that lands in the last poll interval is never seen and the track is marked 'failed: nobody decided the reading' while operator_desk has accepted the approval (rb status approved). Replay (fixture, READBACK_WAIT=2, T-903 reading slowed 4 s, approve T-903 as soon as it is ready, default poll): T-903 track 'failed: nobody decided the reading', readback 'approved', run awaiting_operator. Same replay with HARNESS_READBACK_POLL=0.05: T-903 track done. Fix: re-read run.json once after the loop, or sleep min(poll, remaining) before the deadline check. Tests pass (162) but none covers an approval inside the last poll interval."
+    },
+    {
+      "ts": "2026-12-03T23:08:25Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Fixes for the second REJECTED round in commit 5428f36 (branch gen-9/console-assistant-2026-12-03): wait_readback re-reads at the deadline and sleeps min(poll, left); fullmatch on every id; session id cannot start with a dash; non-string kind dropped; Bash disallowed for the assistant; launch and stop proposals confirm twice. 165 passed over the five touched files."
+    },
+    {
+      "ts": "2026-12-03T23:10:43Z",
+      "agent": "verifier-console-r3",
+      "note": "VERIFIED (commit 5428f36, worktree <worktree>): replay of defect 1 with a probe, two tracks, READBACK_WAIT=2, T-903 reading slowed 1 s, each reading approved as soon as ready, default poll 2.0 s. Result: T-901 and T-903 both track done, board both done, run awaiting_operator, readbacks approved. Control with the pre-fix wait loop under the same probe: both tracks 'failed: nobody decided the reading' with readbacks approved, so the probe detects the defect. Expiry path from c9413cd still holds in the suite. Tests: fast_tests.py on the five files, 165 passed in 9.68s. Static read of wait_readback: the decision check runs before the deadline check on every read, and the sleep is min(poll, left)."
+    }
+  ]
+}

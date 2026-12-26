@@ -3,7 +3,7 @@
   "schema_version": 2,
   "title": "Cascade gate: claim refuses unmet depends_on",
   "subject": "cascade-gate",
-  "status": "active",
+  "status": "superseded",
   "authority_tier": 3,
   "tier_evidence": [
     "T-054",
@@ -25,9 +25,11 @@
   "confirmation_note": null,
   "relations": [],
   "cites": [],
-  "cited_by": [],
+  "cited_by": [
+    "PR-064"
+  ],
   "overruled_by": null,
-  "superseded_by": null,
+  "superseded_by": "PR-064",
   "voided_by": null,
   "issuing_task": "T-379",
   "published_by": "worker-cod-p1",

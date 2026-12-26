@@ -1,0 +1,19 @@
+{
+  "id": "T-518",
+  "title": "update --status blocked releases the task's locks, resuming takes them again",
+  "description": "The three worker contracts say a blocked worker releases its locks, but update --status blocked releases none, so two files stay locked for a whole lease. Found by the second look at T-516. Amber level.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-24T09:46:14Z",
+      "agent": "worker-t518",
+      "note": "HANDOFF -> verifier: Rule implemented: update --status blocked releases the task locks (held by acting agent or claimant); resuming from blocked via in_progress/claimed re-takes declared files all or none, refused with no change if busy. Extended the two existing conditions in cmd_update plus the docstring. 4 new tests in test_claim_locks.py; 36 pass.\n"
+    },
+    {
+      "ts": "2026-12-24T09:47:08Z",
+      "agent": "verifier-t518",
+      "note": "Verified independently. 36 tests pass. Own scenarios in a temp root all behave per brief: block by claimant and by coordinator releases the claimant's locks; foreign and other-task locks are kept; resume with live or expired lease takes files; resume of a review task takes none; a race for the file leaves exactly one holder and the board consistent; blocking twice and resuming with claimed works. Minor non-blocking: resume from blocked renews a live lease (producer already noted).\n"
+    }
+  ]
+}

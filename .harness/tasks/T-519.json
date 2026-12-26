@@ -1,0 +1,19 @@
+{
+  "id": "T-519",
+  "title": "Size first: ORCHESTRATION section 9 and the live-lane skill",
+  "description": "Small jobs skip the board: one agent, visible part first, one closing check. Adds section 9, the live-lane skill, one line in the planner definition, and makes migrate_project.py carry the skill. Amber: one verifier.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-25T03:27:15Z",
+      "agent": "worker-t519",
+      "note": "HANDOFF -> verifier: Expected: section 9 appended at end of ORCHESTRATION.md (nothing above moved), live-lane SKILL.md verbatim, planner step 0, migrate carries live-lane via the same _copy_guarded_dir guard, 3 new tests pass. Actual: all done; fast_tests --changed 18 passed (test_migrate_live_lane, test_sync_pr3_coverage). Note: a second run without --force refuses (whole .harness guard), so the test checks SKIP-EXISTS on a pre-existing differing skill file, refusal on re-run, and --force backup to SKILL.md.bak-1 plus copy."
+    },
+    {
+      "ts": "2026-12-25T03:27:55Z",
+      "agent": "verifier-t519",
+      "note": "Verified: ORCHESTRATION.md differs from HEAD only by 20 lines appended (section 9), equal to t519.md modulo one blank separator line; skill byte-equal to live-lane.md, frontmatter parses; no contradiction with claude.md, sections 1-8 or planner; migrate_project.py carries live-lane with harness-status guards (fresh dir twice: second refused without --force, SKIP-EXISTS keeps target file, --force backs up by rename, --dry-run writes nothing); 3 new tests fail on HEAD migrate in temp copy; no user path/username in new text; fast_tests --changed 18 passed."
+    }
+  ]
+}

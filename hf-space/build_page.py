@@ -509,7 +509,7 @@ footer p {{ font-family:var(--font-sans); font-size:13px; line-height:20px; colo
     &mdash; is enforced at the transition into <code>done</code>.</p>
     <table>
       <tr><th>Rule</th><th>Mechanism</th></tr>
-      <tr><td>No claiming a blocked task</td><td><code>blackboard.py claim</code> refuses any task whose <code>depends_on</code> aren&rsquo;t <code>done</code></td></tr>
+      <tr><td>No claiming a blocked task</td><td><code>blackboard.py claim</code> refuses any task whose <code>depends_on</code> aren&rsquo;t <code>done</code>, with one exception: an advance start, on trial, lets a task begin once the task it depends on is handed off (ORCHESTRATION.md section 10); it can never close early</td></tr>
       <tr><td>No editing a file someone else holds</td><td>TTL write-locks and a hook that blocks the edit before it lands</td></tr>
       <tr><td>No agent can freeze the swarm</td><td>Claims carry leases, locks carry TTLs; a crashed agent&rsquo;s work expires back to the pool</td></tr>
       <tr><td>No one approves their own work</td><td><code>--status done</code> is refused unless the task was reviewed and the actor differs from the producer of record</td></tr>

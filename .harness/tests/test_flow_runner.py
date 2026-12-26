@@ -9,6 +9,7 @@ import json
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -50,7 +51,10 @@ FAKE_CLI = textwrap.dedent('''\
         sys.stderr.write("the fake fell over\\n")
         sys.exit(1)
     elif act == "hang":  # a child keeps stdout open long after any timeout
-        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        kid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        if os.environ.get("FAKE_CHILD"):
+            open(os.environ["FAKE_CHILD"], "w").write(str(kid.pid))
+            open(os.environ["FAKE_CHILD"] + ".cli", "w").write(str(os.getpid()))
         import time; time.sleep(30)
     elif act == "detach":  # a child leaves the process group and keeps stdout open
         subprocess.Popen([sys.executable, "-c", "import time; time.sleep(6)"],
@@ -277,6 +281,17 @@ class TestAgents(Fixture):
                           ("producer", 2, "review"), ("verifier", 2, "done")])
         self.assertEqual(run["tracks"][0]["status"], "done")
 
+    def test_the_verifier_hands_off_its_own_task_only_after_an_approval(self):
+        """T-523: a verifier that returned T must not hand off its own task, which may
+        depend on T. The round still proceeds: run_track reads 'open' as sent back."""
+        track = recipe()["tracks"][0]
+        text = fr.build_prompt(recipe(), track, "verifier")
+        step = [l for l in text.splitlines() if l.startswith("5. ")][0]
+        self.assertIn("Only after an approval", step)
+        self.assertIn("After a return", step)
+        self.assertIn("add a note to " + track["verify_task"], step)
+        self.assertIn("do not hand it off", step)
+
     def test_rounds_run_out(self):
         r = recipe()
         r["tracks"][0]["rounds"] = 1
@@ -375,6 +390,127 @@ class TestAgents(Fixture):
         run = fr.launch(self.root, "demo", "agents", foreground=True)
         self.assertEqual([t["status"] for t in run["tracks"]], ["done", "done"])
         self.assertEqual(len(run["steps"]), 4)
+
+
+def _proc_state(pid):
+    """Process state letter, or None when the process is gone. Needs no ps on Linux."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as fh:
+            raw = fh.read().decode("ascii", "replace")
+        return raw[raw.rindex(")") + 1:].split()[0]  # the state follows the LAST ")"
+    except FileNotFoundError:
+        if os.path.isdir("/proc/self"):
+            return None  # procfs is mounted and the pid is not in it
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
+                             text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "?"  # cannot tell: count it as alive
+    return out[:1] or None
+
+
+def pid_gone(pid):
+    """True when the process is dead. A zombie (exited, not reaped) counts as dead."""
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return True
+    return _proc_state(pid) in (None, "Z", "X")
+
+def pid_dead(pid, wait=3.0):
+    """True once the process is dead; a zombie counts as dead, since nothing may reap it."""
+    end = time.monotonic() + wait
+    while True:
+        if pid_gone(pid):
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.05)
+
+
+class TestPidDead(unittest.TestCase):
+    def test_a_zombie_is_dead_and_a_sleeping_child_is_alive(self):
+        zombie = subprocess.Popen(["true"])  # exits at once and is not waited for
+        live = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(live.wait)
+        self.addCleanup(live.kill)
+        self.addCleanup(zombie.wait)
+        end = time.monotonic() + 5
+        while _proc_state(zombie.pid) != "Z" and time.monotonic() < end:
+            time.sleep(0.02)
+        os.kill(zombie.pid, 0)  # the old check: succeeds, so it would say alive
+        self.assertTrue(pid_dead(zombie.pid, 0))
+        self.assertFalse(pid_dead(live.pid, 0))
+
+
+class TestSessionGroups(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.child = self.base / "child.pid"
+        patcher = mock.patch.dict(os.environ, {"FAKE_CHILD": str(self.child)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def kid(self, wait=10):
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
+            if self.child.exists() and self.child.read_text().strip():
+                return int(self.child.read_text())
+            time.sleep(0.05)
+        self.fail("the fake CLI never started its child")
+
+    def test_call_cli_is_cut_at_its_bound_and_its_child_dies(self):
+        self.set_plan({"worker-a": [["hang", ""]]})
+        r = recipe(defaults={"model": "sonnet", "effort": "high", "rounds": 2, "timeout": 1})
+        track = r["tracks"][0]
+        t0 = time.monotonic()
+        seconds, state, keep = fr._call_cli(self.root, "run-x", r, track, "worker-a",
+                                            fr.claude_argv(r, track), "go", "out.json")
+        self.assertLess(time.monotonic() - t0, 6)
+        self.assertEqual(state, "timeout")
+        self.assertTrue(pid_dead(self.kid()))
+
+    def test_call_cli_keeps_the_stderr_tail_of_a_crash(self):
+        self.set_plan({"worker-a": [["crash", ""]]})
+        r = recipe()
+        track = r["tracks"][0]
+        _, state, keep = fr._call_cli(self.root, "run-x", r, track, "worker-a",
+                                      fr.claude_argv(r, track), "go", "out.json")
+        self.assertEqual((state, keep["exit"]), ("error", 1))
+        self.assertIn("fell over", keep["stderr_tail"])
+
+    def test_stop_ends_an_in_flight_session_and_its_child(self):
+        self.write_recipe(recipe())
+        self.set_plan({"worker-a": [["hang", ""]]})
+        run = fr.launch(self.root, "demo", "agents")
+        pid = run["pid"]
+
+        def reap():
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        self.addCleanup(reap)
+        kid = self.kid()
+        self.addCleanup(lambda: pid_dead(kid, 0) or os.kill(kid, signal.SIGKILL))
+        self.assertTrue(fr.stop(self.root, run["id"])["signalled"])
+        self.assertTrue(pid_dead(kid), "the session's child survived stop")
+        cli_file = pathlib.Path(str(self.child) + ".cli")
+        self.assertTrue(cli_file.exists(), "the fake CLI never recorded its pid")
+        cli = int(cli_file.read_text())
+        self.addCleanup(lambda: pid_dead(cli, 0) or os.kill(cli, signal.SIGKILL))
+        self.assertTrue(pid_dead(cli), "the CLI process itself survived stop")
+        end = time.monotonic() + 3  # the driver is our child: reap it so no zombie lingers
+        while time.monotonic() < end:
+            try:
+                if os.waitpid(pid, os.WNOHANG) != (0, 0):
+                    break
+            except ChildProcessError:  # subprocess already reaped the driver
+                break
+            time.sleep(0.05)
+        self.assertTrue(pid_dead(pid, 0), "the driver survived stop")
 
 
 class TestGateAndStop(Fixture):

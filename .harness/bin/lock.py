@@ -18,6 +18,16 @@ Rules:
   - The PreToolUse hook (check_lock.py) enforces these locks mechanically
     for Claude Code sessions; other engines must call this CLI voluntarily.
 
+T-514 (card 15): blackboard.py claim takes the locks of a task's declared files
+(add-task/claim --file) and handoff, update done/failed/open release them. The
+read/write behind acquire and release lives in helpers (lock_state_locked,
+write_lock_locked, collect_task_locks_locked) that both tools call while holding
+hc.guarded(). A release by task COLLECTS the live locks of the task inside the
+board's guarded() block; after that block is left, blackboard.py calls release()
+below for each, so the file is cleared by the one existing guarded unlink. A
+hand-made `acquire --task T` lock is released with the task too, when its holder
+is the agent handing off.
+
 G4 fix: `status` and `sweep` now ACCEPT (but ignore) a --agent flag. Neither
 subcommand needs an actor identity -- status is a read-only report and sweep
 only removes locks that are already expired regardless of who holds them --
@@ -94,6 +104,80 @@ def _dispatch_token_gate(epic, agent, task_id, role, token_file):
     return None
 
 
+def normalize_path(path):
+    """Workspace-relative form of PATH, or None when it lies outside the workspace root."""
+    if hc.lock_name_for(path) is None:
+        return None
+    p = Path(path)
+    if not p.is_absolute():
+        p = hc.ROOT / p
+    return str(p.resolve().relative_to(hc.ROOT))
+
+
+# T-514: the lock read/write that `acquire` and `release` do, factored out so that
+# blackboard.py claim/update/handoff call the same code INSIDE their own guarded()
+# block. guarded() is a plain flock and must never nest, so none of these helpers
+# takes it: the caller must already hold hc.guarded().
+
+def lock_state_locked(path, holder):
+    """Return (lock_path, existing, live, busy) for PATH as seen by HOLDER. `busy`
+    means a live lock held by someone else. Caller holds hc.guarded()."""
+    lock_path = hc.LOCKS / hc.lock_name_for(path)
+    existing = hc.read_json(lock_path)
+    live = existing and not hc.lock_is_expired(existing)
+    busy = bool(live and existing.get("holder") != holder)
+    return lock_path, existing, live, busy
+
+
+def log_busy(path, existing, requester, task):
+    """P-006: record the refusal itself and return the message to show."""
+    hc.log_event(
+        "lock_busy",
+        path=_normalized_log_path(path),
+        holder=existing.get("holder"),
+        requester=requester,
+        task=task,
+    )
+    return ("busy: '{}' held by '{}' (task {}, acquired {}, ttl {}s). "
+            "Pick another task/file or wait for expiry.".format(
+                path,
+                existing.get("holder"),
+                existing.get("task_id", "?"),
+                existing.get("acquired_at"),
+                existing.get("ttl_seconds"),
+            ))
+
+
+def write_lock_locked(lock_path, path, holder, task, ttl):
+    """Write (or refresh) the lock file. Caller holds hc.guarded()."""
+    hc.atomic_write_json(lock_path, {
+        "path": path,
+        "holder": holder,
+        "task_id": task,
+        "acquired_at": hc.now_iso(),
+        "ttl_seconds": ttl,
+    })
+
+
+def collect_task_locks_locked(task_id, holders):
+    """Collect (path, holder) of every live lock whose task_id is TASK_ID and whose
+    holder is in HOLDERS; a lock held by anyone else is left alone. Nothing is written
+    or deleted here: the caller leaves its guarded() block, then calls release() for
+    each entry (release clears the file and logs lock_released). Caller holds
+    hc.guarded()."""
+    found = []
+    if not hc.LOCKS.is_dir():
+        return found
+    for lp in sorted(hc.LOCKS.glob("*.lock")):
+        data = hc.read_json(lp)
+        if not data or data.get("task_id") != task_id or data.get("holder") not in holders:
+            continue
+        if hc.lock_is_expired(data):
+            continue
+        found.append((data.get("path", lp.name), data.get("holder")))
+    return found
+
+
 def acquire(args):
     epic, role = _task_epic_and_role(args.task)
     refusal = _dispatch_token_gate(epic, args.holder, args.task, role,
@@ -107,42 +191,17 @@ def acquire(args):
     if name is None:
         print("refused: '{}' is outside the workspace root {}".format(args.path, hc.ROOT))
         return 1
-    lock_path = hc.LOCKS / name
-    payload = {
-        "path": args.path,
-        "holder": args.holder,
-        "task_id": args.task,
-        "acquired_at": hc.now_iso(),
-        "ttl_seconds": args.ttl,
-    }
     with hc.guarded():
-        existing = hc.read_json(lock_path)
-        live = existing and not hc.lock_is_expired(existing)
-        if live and existing.get("holder") != args.holder:
+        lock_path, existing, live, busy = lock_state_locked(args.path, args.holder)
+        if busy:
             # P-006: contention observability -- record the refusal itself,
             # not just the eventual acquire, so cross-agent contention is
             # visible in events.jsonl even when the requester gives up.
-            hc.log_event(
-                "lock_busy",
-                path=_normalized_log_path(args.path),
-                holder=existing.get("holder"),
-                requester=args.holder,
-                task=args.task,
-            )
-            print(
-                "busy: '{}' held by '{}' (task {}, acquired {}, ttl {}s). "
-                "Pick another task/file or wait for expiry.".format(
-                    args.path,
-                    existing.get("holder"),
-                    existing.get("task_id", "?"),
-                    existing.get("acquired_at"),
-                    existing.get("ttl_seconds"),
-                )
-            )
+            print(log_busy(args.path, existing, args.holder, args.task))
             return 1
         stole_expired = bool(existing and not live and existing.get("holder") != args.holder)
         refreshed = bool(live and existing.get("holder") == args.holder)
-        hc.atomic_write_json(lock_path, payload)
+        write_lock_locked(lock_path, args.path, args.holder, args.task, args.ttl)
     hc.log_event(
         "lock_acquired",
         path=_normalized_log_path(args.path),

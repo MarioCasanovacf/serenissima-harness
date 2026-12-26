@@ -30,6 +30,15 @@ FILES = {
     ".harness/bin/beta.py": "Y = 2\n",
     ".harness/bin/gamma.py": "Z = 3\n",
     ".harness/bin/orphan.py": "W = 4\n",
+    # shared/consumer: consumer reaches shared only through its own import, so a test
+    # of consumer must be selected when shared changes even though it never names shared
+    ".harness/bin/shared.py": "S = 1\n",
+    ".harness/bin/consumer.py": "from shared import S\nC = S + 1\n",
+    ".harness/tests/test_consumer.py": HEADER + "import consumer\n\n\ndef test_ok():\n    assert consumer.C == 2\n",
+    # cyclea/cycleb import each other; the transitive walk must still terminate
+    ".harness/bin/cyclea.py": "from cycleb import CB\nCA = 1\n",
+    ".harness/bin/cycleb.py": "from cyclea import CA\nCB = 2\n",
+    ".harness/tests/test_cycleb.py": HEADER + "import cycleb\n\n\ndef test_ok():\n    assert True\n",
     "examples/demo/runner.py": "R = 5\n",
     "README.md": "readme\n",
     ".harness/tests/test_alpha.py": HEADER + "import alpha\n\n\ndef test_ok():\n    assert alpha.X == 1\n",
@@ -111,6 +120,26 @@ class SelectionTests(Repo):
         self.put(".harness/bin/alpha.py", "X = 1\n# edited\n")
         picked, _ = self.selected()
         self.assertEqual(set(picked), {"test_alpha.py"})
+
+    def test_a_change_to_a_shared_module_selects_its_indirect_dependent_too(self):
+        self.put(".harness/bin/shared.py", "S = 1\n# edited\n")
+        picked, ignored = self.selected()
+        self.assertEqual(set(picked), {"test_consumer.py"})
+        self.assertIn("imports consumer.py, which transitively imports changed module "
+                      ".harness/bin/shared.py", picked["test_consumer.py"])
+        self.assertEqual(ignored, [])
+
+    def test_a_direct_change_is_still_reported_as_direct(self):
+        self.put(".harness/bin/consumer.py", "from shared import S\nC = S + 1\n# edited\n")
+        picked, _ = self.selected()
+        self.assertEqual(set(picked), {"test_consumer.py"})
+        self.assertIn("imports changed module .harness/bin/consumer.py",
+                      picked["test_consumer.py"])
+
+    def test_an_import_cycle_does_not_loop_forever_and_still_selects_the_other_side(self):
+        self.put(".harness/bin/cyclea.py", "from cycleb import CB\nCA = 1\n# edited\n")
+        picked, _ = self.selected()
+        self.assertEqual(set(picked), {"test_cycleb.py"})
 
     def test_an_examples_module_is_scanned_like_a_bin_module(self):
         self.put("examples/demo/runner.py", "R = 5\n# edited\n")

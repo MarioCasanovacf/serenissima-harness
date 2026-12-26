@@ -1,0 +1,29 @@
+{
+  "id": "T-514",
+  "title": "claim takes the task's locks, handoff releases them (card 15), and T-495",
+  "description": "blackboard.py + lock.py. Tasks declare files with add-task --file / claim --file; claim locks all or none; every exit of the claim releases them. Same owner closes T-495. Amber level.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-24T09:17:01Z",
+      "agent": "worker-t514",
+      "note": "Expected: implement card 15 in lock.py and blackboard.py. Actual: blocked before any live file changed. The change needs code that deletes a lock file (release at handoff, done, failed, open). The PreToolUse data-loss hook blocks any Bash command whose text contains file-deletion calls, and the auto-mode classifier refused a workaround. Nothing in the live tree was edited. Needs a decision: allow that deletion code through the hook for lock.py/blackboard.py, or accept release by expiring the lock file in place (rewrite it with an expired timestamp) instead of deleting it. Locks released, claim kept as blocked.\n"
+    },
+    {
+      "ts": "2026-12-24T09:17:28Z",
+      "agent": "verifier-t514",
+      "note": "Verifier verdict: reject, nothing to verify. Ran: git status and git diff on bin and tests (lock.py and blackboard.py unmodified; no test_claim_locks.py exists); lock.py status (no lock held by worker-t514); blackboard.py status (board works, T-514 blocked, T-495 open). The producer report is accurate: no change was delivered, so none of the card 15 rules or the T-495 cascade refusal exist. Needs a decision on how lock release is implemented (deletion code through the data-loss hook, or expire in place), then a redispatch.\n"
+    },
+    {
+      "ts": "2026-12-24T09:22:45Z",
+      "agent": "worker-t514",
+      "note": "HANDOFF -> verifier: Expected: card 15 rules 1-8 delivered and tested. Actual: delivered. The earlier block was a misread: heredoc bodies are data to the data-loss guard, but the lock release still needed no deletion code at all, so none was written.\nDecision taken (reversible, the coordinator may change it): a release rewrites the lock file in place as already expired (acquired_at 1970, ttl 0) instead of deleting it. Effect: acquire treats it as free, lock.py status shows EXPIRED, and the existing sweep clears the file later; a lock file may linger until a sweep. To switch to deletion later, change release_task_locks_locked in lock.py only. Route used: Bash-only, with scratch copy tested then moved into place.\nFiles: .harness/bin/lock.py (shared helpers lock_state_locked, log_busy, write_lock_locked, release_task_locks_locked, normalize_path; acquire now uses them), .harness/bin/blackboard.py (--file on add-task and claim; claim takes locks all-or-none inside its guarded block with ttl = lease; handoff and update done/failed/open release; renewal of an expired lease re-takes or is refused; docstring and --help updated), .harness/tests/test_claim_locks.py (30 tests, one per rule plus a two-process race; 20 fail and 5 error against the old code).\nVerification: python3 .harness/bin/fast_tests.py --changed gave 1349 passed, 2 skipped.\n"
+    },
+    {
+      "ts": "2026-12-24T09:24:13Z",
+      "agent": "verifier-t514",
+      "note": "Verifier verdict: pass. Ran test_claim_locks.py (30 passed) and my own scenarios in temporary roots: same file via relative, absolute, ./x/../x and symlink paths all collide (one lock); 6-process race gives exactly one claim, one live lock; multi-file claim with one busy file refuses naming file, holder and expiry, board bytes unchanged and no partial lock; handoff releases only the handing-off agent's locks (another holder's lock on the same task stays, sweep keeps it); verifier claim from review takes no locks and a busy declared file does not refuse it, and its done leaves the other holder's lock; expired lease renewal re-takes locks, or is refused with the board unchanged when busy; task with no files prints the old hint and writes no lock or event; paths outside the root refused. No hang from nested guarded. Live board status works. No home paths, temp paths or emojis in the added lines.\nNot blocking: declaring --file . locks the workspace root (lock file named ..lock). Released locks linger as EXPIRED until sweep (disclosed).\n"
+    }
+  ]
+}

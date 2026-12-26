@@ -160,9 +160,9 @@
         "last_outcome_at": "2026-07-05T05:16:11Z"
       },
       "main": {
-        "tasks_done": 44,
+        "tasks_done": 54,
         "tasks_failed": 1,
-        "last_outcome_at": "2026-12-03T22:35:08Z"
+        "last_outcome_at": "2026-12-25T08:50:31Z"
       },
       "tournament-judge": {
         "tasks_done": 2,
@@ -933,6 +933,96 @@
         "tasks_done": 1,
         "tasks_failed": 0,
         "last_outcome_at": "2026-11-18T05:48:59Z"
+      },
+      "worker-changed-imports": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-03T22:40:06Z"
+      },
+      "worker-t509": {
+        "tasks_done": 2,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-19T22:11:33Z"
+      },
+      "worker-t507": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-19T22:10:57Z"
+      },
+      "worker-t508": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-19T22:12:00Z"
+      },
+      "worker-t511": {
+        "tasks_done": 2,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-19T22:18:32Z"
+      },
+      "worker-t514": {
+        "tasks_done": 2,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:24:13Z"
+      },
+      "worker-t515": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:44:41Z"
+      },
+      "worker-t516": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:44:53Z"
+      },
+      "worker-t513": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:45:45Z"
+      },
+      "worker-t518": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:47:08Z"
+      },
+      "worker-t517": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-24T09:47:30Z"
+      },
+      "worker-t519": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T03:27:55Z"
+      },
+      "worker-t520": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T04:33:10Z"
+      },
+      "worker-t521": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T04:36:02Z"
+      },
+      "worker-t523": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T05:43:50Z"
+      },
+      "worker-t522": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T06:23:07Z"
+      },
+      "worker-t524": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T06:26:10Z"
+      },
+      "worker-t525": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-25T06:38:00Z"
       }
     }
   },

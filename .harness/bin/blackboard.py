@@ -27,6 +27,42 @@ This tool mechanically encodes the delegation topology (see ORCHESTRATION.md):
     event verifier_execute_done. Self-done by the creator is still refused;
     worker/thinker-role tasks are unaffected.
 
+  - CLAIM TAKES THE LOCKS (T-514, card 15): a task declares the files it will
+    write (`add-task --file PATH`, repeatable; `claim --file PATH` adds more).
+    A claim from 'open' takes the write lock of every declared file, all or
+    none, in the same guarded block as the claim; if one is held live by
+    another holder the claim is refused and nothing changes. The lock lives as
+    long as the lease (ttl_seconds = lease). A claim from 'review' (a verifier)
+    takes no locks. `handoff` and `update --status done|failed|open|blocked` release
+    the locks of that task held by the acting agent or the claimant, including
+    ones taken by hand with `lock.py acquire --task`. A lease that expires takes
+    its locks with it; `update --status in_progress|claimed` that renews an expired
+    lease, or resumes a blocked task, takes the declared files again and is refused if one is busy. A task
+    with no declared files behaves exactly as before.
+  - NO DONE OVER AN OPEN DEPENDENCY (T-495): `update --status done` applies the
+    same cascade gate as claim, on every path to done, including the
+    verifier_execute_done path and --override-producer-check. The way through
+    is to finish the dependency.
+  - ADVANCE START, ON TRIAL (T-522, card C of operator-rulings-2026-12-25.md; design in
+    design-T-522-advance-start.md): a dependent task may be claimed while every unmet base
+    is handed off but not done. `claim` refuses with the cascade text, plus one line
+    `advance start: not allowed: <reason>`, unless: the permission is on (the last 3 first
+    verdicts were approvals, and no more than 3 of the first 20 advances were false:
+    ADVANCE_STREAK / ADVANCE_TRIAL / ADVANCE_MAX_FALSE, the operator's numbers); the task is
+    not a verifier role; no base has unmet bases of its own (one step); the task declares
+    files, none shared with an unmet base and none in a signed or append-only register.
+    The advance takes locks and a lease like any claim, is recorded in the task's `advances`
+    list, and prints ADVANCE START. A task in review with unmet bases is not claimable and
+    `update --status claimed|in_progress` on an open, blocked or review one is refused for
+    everybody, the holder of the live advance included (the way back is claim); `handoff` on
+    an open or blocked one is refused unless the agent holds the live advance (which outlives
+    its lease). claude.md and gemini.md, at any depth and case, are not discardable.
+    `update` writes `first_verdict` once (approved, or returned), only when the acting agent
+    is not the producer in handoff.from, and never on an override close; it settles
+    live advances in the base's own guarded block: base done -> held (when all its bases
+    are done); base returned -> false, the task goes back to open and its locks stay until
+    their lease ends. `status` prints the permission, the trial count and who may start early.
+
 Usage examples:
   python3 .harness/bin/blackboard.py status
   python3 .harness/bin/blackboard.py next --agent substrate-worker --role worker
@@ -65,6 +101,7 @@ Usage examples:
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import sys
@@ -72,6 +109,7 @@ from pathlib import Path
 
 import harness_common as hc
 import dispatch_token as dtok
+import lock as lockmod
 
 VALID_STATUS = ["open", "claimed", "in_progress", "blocked", "review", "done", "failed"]
 VALID_ROLES = ["thinker", "worker", "verifier"]
@@ -166,11 +204,317 @@ def deps_unmet(bb, t):
     return [d for d in t.get("depends_on", []) if bb["tasks"].get(d, {}).get("status") != "done"]
 
 
+def cascade_refusal(task_id, unmet, agent):
+    """The cascade-gate refusal text, shared by claim and update --status done."""
+    return ("refused (cascade gate): {} depends on unfinished task(s): {}. "
+            "Delegation is dependency-gated — claim an unblocked task instead: "
+            "`python3 .harness/bin/blackboard.py next --agent {}`".format(
+                task_id, ", ".join(unmet), agent))
+
+
+def declared_files(t, extra=None):
+    """The task's declared files plus EXTRA (workspace-relative, deduplicated)."""
+    files = list(t.get("files") or [])
+    for f in extra or []:
+        if f not in files:
+            files.append(f)
+    return files
+
+
+def normalize_files(paths):
+    """Workspace-relative form of each --file value; exits on a path outside the root."""
+    out = []
+    for raw in paths or []:
+        rel = lockmod.normalize_path(raw)
+        if rel is None:
+            sys.exit("refused: --file '{}' is outside the workspace root {}".format(raw, hc.ROOT))
+        if (hc.ROOT / rel).is_dir():
+            sys.exit("refused: --file '{}' is a directory; name the files to lock".format(raw))
+        if rel not in out:
+            out.append(rel)
+    return out
+
+
+def take_task_locks_locked(files, agent, task_id, ttl):
+    """All or none: take a write lock on every file for AGENT, with TTL seconds.
+    Call only while holding hc.guarded() (it never takes it itself). Returns
+    (refusal_or_None, [lock_acquired event fields]); on refusal nothing was written."""
+    states = [(f,) + lockmod.lock_state_locked(f, agent) for f in files]
+    for f, _lp, existing, _live, busy in states:
+        if busy:
+            lockmod.log_busy(f, existing, agent, task_id)
+            acquired = hc.parse_iso(existing.get("acquired_at", ""))
+            try:
+                expires = (acquired + dt.timedelta(seconds=float(existing.get("ttl_seconds", 900)))
+                           ).strftime(hc.ISO_FMT)
+            except (TypeError, ValueError):
+                expires = "unknown"
+            return ("refused: {} declares '{}', which is held by '{}' (task {}) until {}. "
+                    "Nothing was claimed and no lock was taken; wait for the expiry or "
+                    "pick another task.".format(task_id, f, existing.get("holder"),
+                                                existing.get("task_id", "?"), expires)), []
+    taken = []
+    for f, lp, existing, live, _busy in states:
+        lockmod.write_lock_locked(lp, f, agent, task_id, ttl)
+        taken.append(dict(path=f, holder=agent, task=task_id, ttl_seconds=ttl,
+                          stole_expired=bool(existing and not live and existing.get("holder") != agent),
+                          refreshed=bool(live and existing.get("holder") == agent)))
+    return None, taken
+
+
+def log_locks(taken, to_release):
+    """After the guarded block: log the per-file lock_acquired events, then release each
+    collected (path, holder) through lock.py's own release, which clears the file inside its
+    own guarded() block, logs lock_released and prints one line. guarded() must not nest,
+    hence this runs only after the board block is left.
+
+    Between leaving the guard and the release the lock is still ours and live, so nobody
+    can take it; if this process dies in that gap the TTL ends the lock."""
+    for fields in taken:
+        hc.log_event("lock_acquired", **fields)
+    for path, holder in to_release:
+        lockmod.release(argparse.Namespace(path=path, holder=holder, force=False))
+
+
 def is_claimable(bb, t):
-    """Open with all dependencies done, or handed off for review."""
+    """Open with all dependencies done, or handed off for review with its bases done
+    (T-522: a task in review with unmet bases waits for them)."""
     if t.get("status") == "review":
-        return True
+        return not deps_unmet(bb, t)
     return t.get("status") == "open" and not deps_unmet(bb, t)
+
+
+# ---------- T-522: advance start (design-T-522-advance-start.md) ----------
+#
+# Authority: .harness/operator-rulings-2026-12-25.md, card C. A dependent task may be
+# claimed while its bases are handed off but not done ("advance"), on trial.
+# The three numbers are the operator's; no agent may change them. The streak counts
+# the FIRST verdict of each task (the coordinator's reading); fewer than 3 means no
+# permission yet.
+ADVANCE_STREAK = 3
+ADVANCE_TRIAL = 20
+ADVANCE_MAX_FALSE = 3
+# .harness/ folders that hold signed or append-only records: early work never lands there.
+ADVANCE_NO_FOLDERS = frozenset(["trust", "keys", "constitutional", "warrants", "attestations",
+                                "acts", "precedents", "rulings", "decisions", "revocations"])
+
+
+def handed_off(base):
+    """A base is handed off when it has a hand-off record and is in review, or is held
+    (claimed/in_progress) by somebody other than the producer of that hand-off."""
+    h = base.get("handoff")
+    if not h:
+        return False
+    if base.get("status") == "review":
+        return True
+    return (base.get("status") in ("claimed", "in_progress")
+            and base.get("claimed_by") != h.get("from"))
+
+
+def live_advance(t):
+    """The last advance entry of the task that is not settled, or None."""
+    for e in reversed(t.get("advances") or []):
+        if e.get("outcome") is None:
+            return e
+    return None
+
+
+def holds_advance(t, agent):
+    adv = live_advance(t)
+    return bool(adv and adv.get("by") == agent)
+
+
+def advance_trial(bb):
+    """(started, false) over the first ADVANCE_TRIAL advances of the board by time,
+    the replaced ones left out."""
+    rows = []
+    for tid, t in bb.get("tasks", {}).items():
+        for i, e in enumerate(t.get("advances") or []):
+            if e.get("outcome") != "replaced":
+                rows.append((e.get("at") or "", tid, i, e))
+    rows.sort(key=lambda r: r[:3])
+    window = [r[3] for r in rows[:ADVANCE_TRIAL]]
+    return len(window), sum(1 for e in window if e.get("outcome") == "false")
+
+
+def advance_permission(bb):
+    """(on, reason). Off when the trial failed (never switches back by itself) or when
+    the last ADVANCE_STREAK first verdicts are not all approvals."""
+    started, false = advance_trial(bb)
+    if false > ADVANCE_MAX_FALSE:
+        return False, "trial failed: {} of the first {} early starts were false (limit {})".format(
+            false, ADVANCE_TRIAL, ADVANCE_MAX_FALSE)
+    verdicts = sorted((t["first_verdict"].get("ts") or "", tid, t["first_verdict"].get("outcome"))
+                      for tid, t in bb.get("tasks", {}).items() if t.get("first_verdict"))
+    last = verdicts[-ADVANCE_STREAK:]
+    if len(last) < ADVANCE_STREAK:
+        return False, "fewer than {} first verdicts so far ({})".format(ADVANCE_STREAK, len(last))
+    if any(v[2] != "approved" for v in last):
+        return False, "one of the last {} first verdicts was a return".format(ADVANCE_STREAK)
+    return True, "last {} first verdicts approved".format(ADVANCE_STREAK)
+
+
+def advance_trial_text(bb):
+    started, false = advance_trial(bb)
+    return "trial: {} started, {} false, limit {} of {}".format(
+        started, false, ADVANCE_MAX_FALSE, ADVANCE_TRIAL)
+
+
+def discardable_refusal(files):
+    """A reason when a declared file lives in a signed or append-only register, or
+    cannot be placed inside the repository. Paths are normalised and compared without
+    case (the filesystem may be case-insensitive)."""
+    for f in files:
+        norm = os.path.normpath(str(f))
+        parts = [p.lower() for p in Path(norm).parts]
+        if parts and parts[-1] in ("claude.md", "gemini.md"):
+            return ("'{}' is a spec file whose edits are a human gate; early work must be "
+                    "discardable".format(f))
+        if Path(norm).is_absolute() or (parts and parts[0] == ".."):
+            return "'{}' is outside the repository; early work must be discardable".format(f)
+        if len(parts) >= 2 and parts[0] == ".harness" and (
+                parts[1] in ADVANCE_NO_FOLDERS or parts[1].startswith("operator-rulings-")):
+            return "'{}' is in a signed or append-only register; early work must be discardable".format(f)
+    return None
+
+
+def paths_overlap(a, b):
+    """True when two declared paths are the same file or one is a folder holding the
+    other. Compared without case: the filesystem may be case-insensitive."""
+    pa = Path(os.path.normpath(str(a)).lower()).parts
+    pb = Path(os.path.normpath(str(b)).lower()).parts
+    n = min(len(pa), len(pb))
+    return n > 0 and pa[:n] == pb[:n]
+
+
+def advance_ineligible(bb, t, unmet, files):
+    """Why an open task with unmet bases may NOT advance (reasons 2 to 6 of the design),
+    or None. Reason 1 (a base not handed off) is the caller's: it keeps the plain text."""
+    ok, why = advance_permission(bb)
+    if not ok:
+        return "the permission is off ({})".format(why)
+    if t.get("role") == "verifier":
+        return "a review never starts early (role verifier)"
+    for b in unmet:
+        if deps_unmet(bb, bb["tasks"][b]):
+            return "{} has unmet bases of its own; only one step early is allowed".format(b)
+    if not files:
+        return "the task declares no file, so its early work is not separable"
+    for b in unmet:
+        bt = bb["tasks"][b]
+        theirs = list(bt.get("files") or []) + list(bt.get("artifacts") or [])
+        shared = [f for f in files if any(paths_overlap(f, g) for g in theirs)]
+        if shared:
+            return "'{}' is also a file or artifact of {}".format(shared[0], b)
+    return discardable_refusal(files)
+
+
+def advance_candidates(bb):
+    """[(task, [bases])] that `claim` would let advance now, with their declared files."""
+    out = []
+    for tid, t in sorted(bb.get("tasks", {}).items()):
+        unmet = deps_unmet(bb, t)
+        if (t.get("status") == "open" and unmet
+                and all(handed_off(bb["tasks"].get(b, {})) for b in unmet)
+                and not advance_ineligible(bb, t, unmet, declared_files(t))):
+            out.append((tid, unmet))
+    return out
+
+
+def false_start_hint(task_id, t, agent):
+    """Extra refusal text for an agent whose advance on this task just turned false."""
+    last = [e for e in (t.get("advances") or []) if e.get("by") == agent]
+    if not last or last[-1].get("outcome") != "false":
+        return ""
+    lines = ["\nadvance start: your early start on {} turned out false: {} was returned. "
+             "Stop work on it.".format(task_id, last[-1].get("returned_base", "a base"))]
+    for path, holder in lockmod.collect_task_locks_locked(task_id, {agent}):
+        lines.append("You still hold a lock; give it back with: python3 .harness/bin/lock.py "
+                     "release {} --holder {}".format(path, holder))
+    return "\n".join(lines)
+
+
+def gate_refusal(bb, task_id, t, unmet, agent, files=None):
+    """The cascade refusal for a task that may not start now, or None when an advance is
+    allowed. Reason 1 gives today's text alone; reasons 2 to 6 add one line."""
+    text = cascade_refusal(task_id, unmet, agent) + false_start_hint(task_id, t, agent)
+    if t.get("status") != "open" or not all(handed_off(bb["tasks"].get(b, {})) for b in unmet):
+        return text
+    why = advance_ineligible(bb, t, unmet, declared_files(t) if files is None else files)
+    return text + "\nadvance start: not allowed: {}".format(why) if why else None
+
+
+def side_door_refusal(bb, task_id, t, agent, verb="update"):
+    """update --status claimed|in_progress and handoff on an open, blocked or review task
+    with unmet bases go through claim. `update` is refused for everybody, the holder of the
+    live advance included (the way back in is claim); only `handoff` lets that holder through."""
+    unmet = deps_unmet(bb, t)
+    if not unmet or t.get("status") not in ("open", "blocked", "review"):
+        return None
+    holder = holds_advance(t, agent)
+    if holder and verb == "handoff":
+        return None
+    if verb == "review" and t.get("status") == "review":
+        return None
+    text = cascade_refusal(task_id, unmet, agent) + false_start_hint(task_id, t, agent)
+    if holder:
+        text += ("\nadvance start: you hold the advance on this task, but update cannot "
+                 "put it back in progress; the way back in is claim.")
+    return text
+
+
+def start_advance_locked(bb, task_id, t, unmet, agent):
+    """Mark an older unsettled advance replaced and append the new one."""
+    for e in t.get("advances") or []:
+        if e.get("outcome") is None:
+            e["outcome"] = "replaced"
+            e["settled_at"] = hc.now_iso()
+    t.setdefault("advances", []).append({"by": agent, "at": hc.now_iso(), "bases": list(unmet),
+                                         "outcome": None, "settled_at": None})
+
+
+def advance_message(task_id, unmet):
+    return ("ADVANCE START: {t} rests on {b}, which {v} still in review.\n"
+            "Write only the declared files. Do not push, delete, sign or send anything.\n"
+            "Hand off when ready. Nobody can review it before {b} is done. If {b} is returned, "
+            "stop: this task goes back to open.").format(
+                t=task_id, b=", ".join(unmet), v="is" if len(unmet) == 1 else "are")
+
+
+def settle_advances_locked(bb, base_id, outcome, agent):
+    """Settle every live advance that rests on BASE_ID, in the guarded block of the base's
+    verdict. outcome 'held' (base done, and only when all the bases are done) or 'false'
+    (base returned: the task goes back to open, its locks stay until the lease ends).
+    Returns [(task, base, outcome)]; notes are written here, events and lines by the caller."""
+    settled = []
+    for tid, t in sorted(bb.get("tasks", {}).items()):
+        adv = live_advance(t)
+        if not adv or base_id not in adv.get("bases", []):
+            continue
+        if outcome == "held" and any(bb["tasks"].get(b, {}).get("status") != "done"
+                                     for b in adv["bases"]):
+            continue
+        adv["outcome"], adv["settled_at"] = outcome, hc.now_iso()
+        if outcome == "false":
+            adv["returned_base"] = base_id
+            if t.get("status") in ("claimed", "in_progress", "review", "blocked"):
+                t["status"] = "open"
+                t["claimed_by"] = None
+                t["claim_expires_at"] = None
+                t["handoff"] = None
+            append_note(tid, agent, "ADVANCE FALSE: {} was returned. The early work is in: {}. "
+                        "Compare it with the change made to {} before going on. Locks of this "
+                        "task are kept until their lease ends.".format(
+                            base_id, ", ".join(t.get("files") or []) or "(no declared file)",
+                            base_id))
+        settled.append((tid, base_id, outcome))
+    return settled
+
+
+def report_settled(settled, agent):
+    for tid, base, outcome in settled:
+        hc.log_event("advance_settled", task=tid, base=base, outcome=outcome, by=agent)
+        print("advance start: {} on {} settled as {}.".format(tid, base, outcome))
 
 
 def bump_reputation_locked(agent, outcome):
@@ -509,11 +853,15 @@ def cmd_status(args):
         ))
     claimable = [tid for tid in sorted(tasks) if is_claimable(bb, tasks[tid])]
     blocked = {tid: deps_unmet(bb, tasks[tid]) for tid in sorted(tasks)
-               if tasks[tid].get("status") == "open" and deps_unmet(bb, tasks[tid])}
+               if tasks[tid].get("status") in ("open", "review") and deps_unmet(bb, tasks[tid])}
     print()
     print("claimable now: {}".format(", ".join(claimable) or "none"))
     for tid, unmet in blocked.items():
         print("gated (cascade): {} waits for {}".format(tid, ", ".join(unmet)))
+    on, why = advance_permission(bb)
+    print("advance start: {} ({}; {})".format("ON" if on else "OFF", why, advance_trial_text(bb)))
+    for tid, unmet in advance_candidates(bb):
+        print("may start early: {} on {}".format(tid, ", ".join(unmet)))
     for ann in bb.get("announcements", [])[-2:]:
         print("announcement [{}]: {}".format(ann.get("ts", "?"), ann.get("message", "")))
     print(phase_b_advisory_line(bb, args.agent))
@@ -640,6 +988,7 @@ def _dispatch_token_gate(bb, epic, agent, task_id, role, token_file):
 
 
 def cmd_claim(args):
+    new_files = normalize_files(getattr(args, "file", None))
     with hc.guarded():
         bb = load_bb()
         released = expire_claims(bb)
@@ -647,12 +996,15 @@ def cmd_claim(args):
         if t is None:
             sys.exit("unknown task {}".format(args.task_id))
         unmet = deps_unmet(bb, t)
+        advancing = False
+        if t.get("status") == "review" and unmet:
+            sys.exit(cascade_refusal(args.task_id, unmet, args.agent))
         if t.get("status") == "open" and unmet:
-            sys.exit(
-                "refused (cascade gate): {} depends on unfinished task(s): {}. "
-                "Delegation is dependency-gated — claim an unblocked task instead: "
-                "`python3 .harness/bin/blackboard.py next --agent {}`".format(
-                    args.task_id, ", ".join(unmet), args.agent))
+            refusal = gate_refusal(bb, args.task_id, t, unmet, args.agent,
+                                   declared_files(t, new_files))
+            if refusal:
+                sys.exit(refusal)
+            advancing = True
         if t.get("status") not in ("open", "review"):
             extra = " (claimed_by={})".format(t.get("claimed_by")) if t.get("claimed_by") else ""
             sys.exit("refused: {} is '{}'{} — not claimable.".format(args.task_id, t.get("status"), extra))
@@ -664,6 +1016,18 @@ def cmd_claim(args):
             sys.exit("refused: {}".format(refusal))
         lease = args.lease if args.lease is not None else default_lease()
         previous_status = t.get("status")
+        files = declared_files(t, new_files)
+        taken = []
+        if previous_status == "open" and files:
+            # T-514: all or none, inside this same guarded block. A refusal exits
+            # before save_bb, so the board, the locks and the token nonce are untouched.
+            refusal, taken = take_task_locks_locked(files, args.agent, args.task_id, lease)
+            if refusal:
+                sys.exit(refusal)
+        if files:
+            t["files"] = files
+        if advancing:
+            start_advance_locked(bb, args.task_id, t, unmet, args.agent)
         t["status"] = "claimed"
         t["claimed_by"] = args.agent
         t["claim_expires_at"] = hc.iso_in(lease)
@@ -671,11 +1035,22 @@ def cmd_claim(args):
     report_expirations(released)
     hc.log_event("task_claimed", task=args.task_id, holder=args.agent,
                  lease_seconds=lease, previous_status=previous_status)
+    if advancing:
+        hc.log_event("advance_started", task=args.task_id, agent=args.agent, bases=unmet)
+    log_locks(taken, [])
     print("claimed {} for {} (lease {}s, expires {}).".format(
         args.task_id, args.agent, lease, t["claim_expires_at"]))
-    print("next steps: acquire locks (lock.py acquire <path> --holder {a} --task {t}), "
-          "then `blackboard.py update {t} --status in_progress --note \"<plan>\"`".format(
-              a=args.agent, t=args.task_id))
+    if taken:
+        print("next steps: write locks are held on {} (until the claim ends: handoff, done, "
+              "failed or open releases them), then `blackboard.py update {} --status "
+              "in_progress --note \"<plan>\"`".format(", ".join(f["path"] for f in taken),
+                                                       args.task_id))
+    else:
+        print("next steps: acquire locks (lock.py acquire <path> --holder {a} --task {t}), "
+              "then `blackboard.py update {t} --status in_progress --note \"<plan>\"`".format(
+                  a=args.agent, t=args.task_id))
+    if advancing:
+        print(advance_message(args.task_id, unmet))
     return 0
 
 
@@ -703,6 +1078,7 @@ def cmd_update(args):
         override_used = False
         verifier_execute_used = False
         unconfirmed_allowed = None
+        taken, released_locks = [], []
         if args.status and previous_status in ("done", "failed"):
             # P-023: done/failed are terminal for EVERY verb, not just reopen's
             # docstring. Without this, `update --status open` was a silent
@@ -717,7 +1093,40 @@ def cmd_update(args):
                 "off done/failed; the only sanctioned way back is `blackboard.py reopen {tid} "
                 "--agent <you> --note \"why\"` (mandatory note, audited).".format(
                     tid=args.task_id, prev=previous_status))
+        if args.status in ("claimed", "in_progress"):
+            # T-522: no side door around claim for a task with unmet bases.
+            refusal = side_door_refusal(bb, args.task_id, t, args.agent)
+            if refusal:
+                hc.log_event("cascade_gate_refused", task=args.task_id, agent=args.agent,
+                             unmet=deps_unmet(bb, t), requested_status=args.status)
+                sys.exit(refusal)
+        if args.status == "review" and previous_status in ("open", "blocked"):
+            # T-522: update --status review on an open or blocked task with unmet bases is a
+            # hand-off without a hand-off record: it skips the advance checks. Refused for
+            # everybody, the holder of the live advance included (it uses `handoff`).
+            refusal = side_door_refusal(bb, args.task_id, t, args.agent, verb="review")
+            if refusal:
+                hc.log_event("cascade_gate_refused", task=args.task_id, agent=args.agent,
+                             unmet=deps_unmet(bb, t), requested_status="review")
+                sys.exit(refusal)
+        if (args.status in ("open", "failed") and t.get("handoff") and live_advance(t)
+                and deps_unmet(bb, t)):
+            # T-522: nobody reviews early work before its base is done, and a return is a
+            # review. Only the producer may take its own hand-off back.
+            if args.agent != t["handoff"].get("from"):
+                unmet = deps_unmet(bb, t)
+                hc.log_event("cascade_gate_refused", task=args.task_id, agent=args.agent,
+                             unmet=unmet, requested_status=args.status)
+                sys.exit(cascade_refusal(args.task_id, unmet, args.agent))
         if args.status == "done":
+            # T-495: the cascade gate claim applies, on EVERY path to done (normal,
+            # verifier_execute_done, --override-producer-check). No override flag:
+            # the way through is to finish the dependency.
+            unmet = deps_unmet(bb, t)
+            if unmet:
+                hc.log_event("cascade_gate_refused", task=args.task_id, agent=args.agent,
+                             unmet=unmet, requested_status="done")
+                sys.exit(cascade_refusal(args.task_id, unmet, args.agent))
             # MECHANICAL producer != approver guardrail -- AUTHORSHIP-FIRST (P-011).
             # Originally this gated on previous_status == 'review' BEFORE checking
             # authorship, which false-refused legitimate cross-agent verifiers who
@@ -805,16 +1214,37 @@ def cmd_update(args):
                     hc.log_event("confirmation_gate_refused", task=args.task_id,
                                  agent=args.agent, records=pending)
                     sys.exit(gate)
+        settled = []
         if args.status:
+            had_handoff = bool(t.get("handoff"))
+            if (args.status in ("done", "open", "failed") and had_handoff
+                    and not t.get("first_verdict") and not override_used
+                    and args.agent != (t.get("handoff") or {}).get("from")):
+                # T-522: the first verdict after the first hand-off feeds the streak. A
+                # producer taking back its own hand-off reviewed nothing: no verdict.
+                t["first_verdict"] = {"outcome": "approved" if args.status == "done" else "returned",
+                                      "ts": hc.now_iso()}
             t["status"] = args.status
             if args.status in ("claimed", "in_progress"):
                 # NO STALLS: a claimed/in_progress task must always carry a live
                 # lease, or expire_claims can never release it when its owner
                 # dies (update was a lease-less side door around claim).
                 exp = hc.parse_iso(t.get("claim_expires_at") or "")
-                if exp is None or exp < hc.now_utc():
-                    t["claimed_by"] = t.get("claimed_by") or args.agent
-                    t["claim_expires_at"] = hc.iso_in(default_lease())
+                if exp is None or exp < hc.now_utc() or previous_status == "blocked":
+                    holder = t.get("claimed_by") or args.agent
+                    lease = default_lease()
+                    if t.get("files") and not t.get("handoff"):
+                        # T-514 rule 6: the expired lease took its locks with it; a
+                        # renewed claim takes them again, or is refused if one is busy.
+                        refusal, taken = take_task_locks_locked(t["files"], holder,
+                                                                args.task_id, lease)
+                        if refusal:
+                            sys.exit(refusal)
+                    t["claimed_by"] = holder
+                    t["claim_expires_at"] = hc.iso_in(lease)
+            if args.status in ("done", "failed", "open", "blocked"):
+                released_locks = lockmod.collect_task_locks_locked(
+                    args.task_id, {h for h in (args.agent, claimant) if h})
             if args.status in ("done", "failed"):
                 t["completed_at"] = hc.now_iso()
                 t["completed_by"] = args.agent
@@ -836,6 +1266,10 @@ def cmd_update(args):
                 t["claimed_by"] = None
                 t["claim_expires_at"] = None
                 t["handoff"] = None
+            if args.status == "done":
+                settled = settle_advances_locked(bb, args.task_id, "held", args.agent)
+            elif args.status in ("open", "failed") and had_handoff:
+                settled = settle_advances_locked(bb, args.task_id, "false", args.agent)
         if args.artifact:
             arts = t.setdefault("artifacts", [])
             for art in args.artifact:
@@ -851,6 +1285,8 @@ def cmd_update(args):
     hc.log_event("task_updated", task=args.task_id, agent=args.agent, status=args.status,
                  artifact=args.artifact, has_note=bool(note),
                  override_producer_check=override_used if args.status == "done" else None)
+    log_locks(taken, released_locks)
+    report_settled(settled, args.agent)
     if verifier_execute_used:
         # P-022: explicit, separately-greppable event for the verifier-execute
         # done path (distinct from producer_check_overridden -- this is not an
@@ -892,15 +1328,33 @@ def cmd_handoff(args):
             sys.exit("refused: {tid} is '{status}' -- terminal (P-023). Reopen it first "
                      "(`blackboard.py reopen {tid} --agent <you> --note \"why\"`) before "
                      "handing it off again.".format(tid=args.task_id, status=t.get("status")))
+        refusal = side_door_refusal(bb, args.task_id, t, args.agent, verb="handoff")
+        if refusal and (t.get("status") in ("open", "blocked")
+                        or (t.get("status") == "review" and not t.get("handoff"))):
+            # T-522: also a task in review without a hand-off record (reached by
+            # `update --status review`): only the holder of the live advance may hand off.
+            sys.exit(refusal)
+        if (t.get("status") == "review" and t.get("handoff") and live_advance(t)
+                and deps_unmet(bb, t) and args.agent != t["handoff"].get("from")):
+            # T-522: early work in review keeps its producer's hand-off; nobody else
+            # may overwrite it (the producer-only check on update reads handoff.from).
+            unmet = deps_unmet(bb, t)
+            hc.log_event("cascade_gate_refused", task=args.task_id, agent=args.agent,
+                         unmet=unmet, requested_status="handoff")
+            sys.exit(cascade_refusal(args.task_id, unmet, args.agent))
         t["status"] = "review"
         t["handoff"] = {"to_role": args.to_role, "from": args.agent,
                         "note": note, "ts": hc.now_iso()}
         t["claimed_by"] = None
         t["claim_expires_at"] = None
+        # T-514 rule 5: release every lock of this task held by the agent handing off,
+        # including ones it took by hand with `lock.py acquire --task`. Others' stay.
+        released_locks = lockmod.collect_task_locks_locked(args.task_id, {args.agent})
         save_bb(bb, args.agent)
         if note:
             append_note(args.task_id, args.agent, "HANDOFF -> {}: {}".format(args.to_role, note))
     report_expirations(released)
+    log_locks([], released_locks)
     hc.log_event("task_handoff", task=args.task_id, from_agent=args.agent, to_role=args.to_role)
     print("handed off {} to role '{}'. A {} must now claim it and verdict done/open.".format(
         args.task_id, args.to_role, args.to_role))
@@ -1174,6 +1628,7 @@ def cmd_add_task(args):
     if args.engine not in VALID_ENGINES:
         sys.exit("invalid --engine '{}'. Valid: {}".format(args.engine, ", ".join(VALID_ENGINES)))
     deps = [d.strip() for d in (args.depends_on or "").split(",") if d.strip()]
+    files = normalize_files(getattr(args, "file", None))
     with hc.guarded():
         bb = load_bb()
         if args.id in bb.get("tasks", {}):
@@ -1197,6 +1652,8 @@ def cmd_add_task(args):
             "created_at": hc.now_iso(),
             "created_by": args.agent,
         }
+        if files:
+            bb["tasks"][args.id]["files"] = files
         save_bb(bb, args.agent)
         hc.atomic_write_json(detail_path(args.id), {
             "id": args.id,
@@ -1418,7 +1875,7 @@ def main(argv):
     p_show.add_argument("task_id")
     p_show.set_defaults(func=cmd_show)
 
-    p_claim = sub.add_parser("claim", parents=[common], help="claim a task (refused if dependencies unmet)")
+    p_claim = sub.add_parser("claim", parents=[common], help="claim a task (refused if dependencies unmet; takes the locks of its declared files)")
     p_claim.add_argument("task_id")
     p_claim.add_argument("--lease", type=int, default=None, help="seconds (default from state.json)")
     p_claim.add_argument("--token-file", dest="token_file", default=None,
@@ -1427,6 +1884,12 @@ def main(argv):
                               "given; REQUIRED only if the task's epic carries an "
                               "operator-signed requirement (dispatch_token.epic_requires_token). "
                               "Consumed single-use on success.")
+    p_claim.add_argument("--file", action="append", default=None, metavar="PATH",
+                         help="T-514: repeatable; a file this task will write, added to the task's "
+                              "declared files. A claim from 'open' takes the write lock of every "
+                              "declared file, all or none, for the life of the lease (refused if one "
+                              "is held live by another holder, or if the path is outside the "
+                              "workspace). A claim from 'review' takes no locks.")
     p_claim.set_defaults(func=cmd_claim)
 
     p_upd = sub.add_parser("update", parents=[common], help="update status / add note / register artifact")
@@ -1480,6 +1943,9 @@ def main(argv):
     p_add.add_argument("--depends-on", dest="depends_on", default="")
     p_add.add_argument("--priority", type=int, default=5)
     p_add.add_argument("--epic", default="E-01")
+    p_add.add_argument("--file", action="append", default=None, metavar="PATH",
+                       help="T-514: repeatable; a file this task will write, stored as the task's "
+                            "'files'. claim locks them and handoff/done/failed/open release them.")
     p_add.set_defaults(func=cmd_add_task)
 
     # allow_abbrev=False: `--literal <text>` must not be read as an abbreviation

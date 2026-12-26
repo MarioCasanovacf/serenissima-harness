@@ -1377,6 +1377,13 @@ def cmd_case_verdict(args):
                       .format(args.judge, args.seq, act.get("task"), args.task),
                       prec, case=args.case, judge=args.judge, seq=args.seq, task=args.task)
 
+    if (act.get("ref") or "") != args.case:
+        return refuse("case_verdict_refused",
+                      "act {}#{}'s ref {!r} does not name case {!r}: a verdict act must be "
+                      "signed about the case it disposes (exact match, no prefix or substring)"
+                      .format(args.judge, args.seq, act.get("ref"), args.case),
+                      prec, case=args.case, judge=args.judge, seq=args.seq, task=args.task)
+
     case_err = validate_case_for_disposal(hroot, args.case, "case verdict")
     if case_err:
         return refuse("case_verdict_refused", case_err, prec, case=args.case, judge=args.judge,
@@ -1727,6 +1734,13 @@ def cmd_case_appeal(args):
         return refuse("case_appeal_refused",
                       "{}#{} does not verify under {!r}'s own key: {}"
                       .format(args.by, args.seq, args.by, verify_why),
+                      prec, case=args.case, by=args.by, seq=args.seq)
+
+    if (act.get("ref") or "") != args.case:
+        return refuse("case_appeal_refused",
+                      "{}#{}'s ref {!r} does not name case {!r}: an appeal act must be "
+                      "signed about the case it appeals (exact match, no prefix or substring)"
+                      .format(args.by, args.seq, act.get("ref"), args.case),
                       prec, case=args.case, by=args.by, seq=args.seq)
 
     existing = suit.get("appeals") or []

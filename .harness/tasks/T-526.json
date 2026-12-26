@@ -1,0 +1,24 @@
+{
+  "id": "T-526",
+  "title": "Specification: the console has five tabs, not four (claude.md 3.A)",
+  "description": "claude.md 3.A says the console serves four tabs and lists Live, Operator, Society and Flows. The page has five: the Assistant tab (T-500) is missing. The operator approved this correction and its push to PR 6 on 2026-12-25. Scope: that one sentence. Red file: one verifier plus a second lens.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-25T08:48:52Z",
+      "agent": "main",
+      "note": "Expected: one sentence changes in claude.md 3.A (four to five tabs, plus the Assistant tab as assistant.py behaves); no other line, rule or limit changes; about 20 more words (2103 now); the full suite stays at 1619 passed, 4 skipped."
+    },
+    {
+      "ts": "2026-12-25T08:49:14Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Actual: claude.md 3.A, one line changed (git diff: four -> five tabs, 'precedents) and' -> 'precedents),', plus the Assistant clause). 2124 words, +21. Sources: five role=tab buttons in .harness/ui/index.html:24-28; read-only session and Confirm rule in .harness/bin/assistant.py docstring, READ_ONLY_ARGS, PROPOSAL_KINDS. Check: the sentence matches the code, nothing else in the spec moved. Tests that touch it: test_console_ui, test_assistant, test_close_checks."
+    },
+    {
+      "ts": "2026-12-25T08:50:31Z",
+      "agent": "verifier-t526",
+      "note": "VERIFIED: index.html has five role=tab tabs (live, operator, society, flows, assistant), matching the sentence's names and order; the diff touches one line of claude.md (four to five, comma before Flows kept, 'and Assistant (...)' added) and README lines 7-13 agree on five tabs. The four older parentheses match the page, and the Assistant clause matches the code (plan mode, Edit/Write/Bash denied, proposals run only on Confirm). Tests: 82 passed (test_console_ui, test_assistant, test_close_checks)."
+    }
+  ]
+}

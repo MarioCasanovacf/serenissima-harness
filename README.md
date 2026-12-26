@@ -4,14 +4,15 @@ This workspace contains the foundational specifications, research digests, refer
 
 ## The Console
 
-The harness has a local web console: `python3 .harness/bin/console.py --open` serves it on 127.0.0.1:8765 (nothing leaves the machine). Four tabs, in Spanish and English:
+The harness has a local web console: `python3 .harness/bin/console.py --open` serves it on 127.0.0.1 (port 8765 by default); the server listens on this machine only. Five tabs, in Spanish and English:
 
 *   **Live**: agents at work, the task board, the event stream and minutes per wave.
 *   **Operator**: everything that waits on the human: decision cards, verdicts on tasks in review, wave gates, unsigned drafts shown as commands to copy (a withdrawn, expired, undated or placeholder draft is shown blocked, never offered), and commit and push behind a leak scan. At a wave's gate a read-only session explains in plain words what the wave changed, why, which files, how it was tested, the risks and a recommendation.
 *   **Society**: names, seats, signed acts, cases and precedents.
-*   **Flows**: recipes in `.harness/flows/` you can launch as a wave of agents. Before a producer works it reads its brief back in plan mode and waits for your approval or correction.
+*   **Flows**: recipes in `.harness/flows/` you can launch as a wave of agents. In agents mode each agent is a Claude Code session, and in a recipe with `readback: true` a producer first reads its brief back in plan mode and waits for your approval or correction. Enqueue mode only creates the board tasks.
+*   **Assistant**: answers questions about what the console shows; it can read the repository but never changes it, and any act it proposes runs only when you press Confirm.
 
-An assistant tab answers questions about what the console shows; it can read the repository but never changes it, and any act it proposes runs only when you press Confirm. Every write needs the token the server puts in the page, and a GET writes nothing. Design and recorded deviations: [.harness/design-T-484-ui.md](.harness/design-T-484-ui.md).
+Every write needs the token the server puts in the page, and a GET writes nothing. Design and recorded deviations: [.harness/design-T-484-ui.md](.harness/design-T-484-ui.md).
 
 ---
 
@@ -45,7 +46,8 @@ These reference source repositories are cloned into the operator's local workspa
 
 ### 4. Runtime Substrate & Orchestration (Generation 0 — bootstrapped 2026-07-03)
 *   **[AGENTS.md](AGENTS.md)**: The capability directory — every resident agent, skill, hook, and loop that ships with the harness, with intent-to-resource routing and the extension patterns proven in sibling deployments. Engines should read this before deciding how to route a task.
-*   **[ORCHESTRATION.md](ORCHESTRATION.md)**: The delegation topology contract — dependency-DAG delegation (cascade where a real artifact dependency exists, parallel everywhere else), claims with leases, TTL write locks, producer ≠ approver, engine routing, and the seeded task DAG.
+*   **[SOCIETY.md](SOCIETY.md)**: The full text of the eight society tools (rosters, warrants, signed acts, contracts, dispatch tokens, revocations, epic-close checks, currency health), moved out of `claude.md`, which keeps one line per tool. Read it before running or changing one.
+*   **[ORCHESTRATION.md](ORCHESTRATION.md)**: The delegation topology contract — dependency-DAG delegation (cascade where a real artifact dependency exists, parallel everywhere else), claims with leases, TTL write locks (taken by `claim --file`, released by `handoff`), producer ≠ approver, review by traffic light, engine routing, and the seeded task DAG.
 *   **[.harness/](.harness/)**: The Runtime layer (R): guarded `blackboard.json`, `state.json` (limits, capability contracts, human gates, evolution queue), `tasks/` detail files, `locks/`, `logs/` (JSONL observability), and the deterministic control plane in `bin/` (`blackboard.py`, `lock.py`, hook scripts). See `.harness/README.md`.
 *   **[examples/onboarding/](examples/onboarding/)**: A 4-task example board, one task in each lifecycle state, for learning the protocol in a throwaway copy of the harness, plus the `blackboard.py reset --yes` recipe an adopter uses to start their own project clean. It is not the live board: this repository's board stays in `.harness/`, where the precedent registry and the signed acts cite its task ids. See `examples/onboarding/README.md`.
 *   **[.claude/](.claude/)**: Claude Code integration — the agent bench (orchestration-planner, substrate-worker, harness-verifier, evolution-analyst, research-librarian), observability + lock-enforcement hooks in `settings.json`, and the `harness-status` skill.

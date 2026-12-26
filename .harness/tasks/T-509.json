@@ -1,0 +1,24 @@
+{
+  "id": "T-509",
+  "title": "operator_desk.py: two concurrent rulings on one decision write only one",
+  "description": "Codex P2 on PR #5. rule() checks already-ruled, allocates R-NNN and flips the card with no lock held across the three steps, so two concurrent rulings on the same decision write R-001 and R-002. Hold one lock across check, allocate, write and flip.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-19T22:07:11Z",
+      "agent": "worker-t509",
+      "note": "EXPECTED: rule() holds one flock across check, allocate, write, flip; thread/process race tests show exactly one R file per decision, others Refused."
+    },
+    {
+      "ts": "2026-12-19T22:09:08Z",
+      "agent": "worker-t509",
+      "note": "HANDOFF -> verifier: Changed: operator_desk.py rule() now validates ids, then holds one _flock across check, allocate, write and flip (body moved to _rule_locked). Lock file: .harness/runs/.rule.lock; .harness/runs/ is in .gitignore so git never sees it, and _list_rulings only globs R-*.json so it is never a ruling. (.harness/locks was avoided: lock.py globs *.lock there.) Rulings stay append-only. Recovery path kept (test). Tests: ConcurrentRulings (threads x8 behind barrier x10 reps, processes x6 x3 reps, two different decisions, lock-file, recovery). test_refusals_write_nothing now ignores the empty lock file. Unlocked measurement in scratch copy: threads failed 5/5, processes 3/5.\nCommand: python3 .harness/bin/fast_tests.py .harness/tests/test_operator_desk.py -> 81 passed.\nResidual: lock is advisory flock; on filesystems without flock support (some network mounts) exclusion is not guaranteed. Empty lock file persists in runs/.\nACTUAL matches EXPECTED.\n"
+    },
+    {
+      "ts": "2026-12-19T22:11:33Z",
+      "agent": "verifier-t509",
+      "note": "VERIFIED: T-509 (verifier-t509, round 1). Files: .harness/bin/operator_desk.py, .harness/tests/test_operator_desk.py.\n\nREPLAYED\n- python3 .harness/bin/fast_tests.py .harness/tests/test_operator_desk.py -> \"81 passed in 5.57s\".\n- Mutation, old code (HEAD operator_desk.py, new tests, scratch copy): ConcurrentRulings thread test FAILED (10/10 runs; winners=2 or more, e.g. R-001 and R-002 both ok). Process test FAILED (10/10). test_lock_file_is_not_a_ruling_and_is_ignored_by_git FAILED (lock not present in old code). Recovery and two-different-decisions tests PASS on old code: they pin preserved behaviour (requirements 3 and 4), not the fix; this is expected and not a blocking finding.\n- Mutation, current code with the flock replaced by a no-op (scratch copy): thread test failed 10/10 runs; process test failed 9/10 runs. The producer's docstring states 5/5 and 3/5; the docstring figures are a smaller sample and understate the rate (minor).\n- Repo runs of the new tests: thread test 10/10 pass, process test 10/10 pass.\n\nPROBES (scratch copy of the reviewed module, temp roots only)\n- A: 8 threads behind a barrier, different choices, 30 decisions: 0 violations. Each time exactly one R file, card ruling equals that file, 7 refusals all \"already ruled by <winner>\".\n- B: 8 real CLI processes (gated start, via operator_desk.main), 30 decisions: 0 violations. Exactly one exit 0, one R file, 7 refusals.\n- C: two different decisions at once, 30 pairs, threads: 0 violations, 60 R files, 60 distinct ids. Same with two CLI processes: 0 violations, 60 R files, distinct ids.\n- D: recovery (R file exists, card reset to open): next rule() flips card to ruled and raises Refused \"already ruled by R-001\"; no new R file.\n- E: append-only: 5 decisions, 8-thread storms; existing R file inode, size, mtime and sha256 unchanged; no file removed or renamed; no lock file under rulings/.\n- F: child process holds the lock via _flock and is SIGKILLed; next ruling in a fresh process returned R-001 in 0.03 s (no block).\n- G: _list_rulings returns only R-001 while runs/.rule.lock exists; a run-directory glob ignores the lock.\n- Git: git check-ignore on .harness/runs/.rule.lock -> .gitignore:25 (.harness/runs/). git status --ignored shows the directory as ignored. A scratch repo with the same .gitignore: git add -A -n lists only .gitignore and the R file, never the lock.\n- Only rule() writes rulings (grep: _write_json_exclusive and _flip_card are called only from _rule_locked).\n\nFINDINGS\n- None blocking. Minor: docstring rates (5/5 threads, 3/5 processes) are below what the scratch replay produced (10/10 and 9/10); suggest updating the docstring to the larger sample.\n- Residual (advisory flock on filesystems without flock support) is acknowledged by the producer; not a rejection reason.\n"
+    }
+  ]
+}

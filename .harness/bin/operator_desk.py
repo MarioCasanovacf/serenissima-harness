@@ -201,6 +201,14 @@ def runtime_literals(extra=()):
     return out
 
 
+def _home_regex(home):
+    """The home directory as a PATH: not glued to a preceding path-name character, and
+    not continuing into a longer component (a final full stop is punctuation)."""
+    home = home.rstrip("/") or home
+    return re.compile(r"(?<![A-Za-z0-9_.~-])" + re.escape(home)
+                      + r"(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9_])")
+
+
 def scan_text(text, where, extra=()):
     """Return [{where, line, rule}] for every leak in `text`. Never echoes the match."""
     hits = []
@@ -208,7 +216,7 @@ def scan_text(text, where, extra=()):
     word_literals = []
     for name, lit in literals:
         if name == "home-directory":
-            word_literals.append((name, re.compile(re.escape(lit))))
+            word_literals.append((name, _home_regex(lit)))
         else:
             word_literals.append((name, re.compile(r"(?<![A-Za-z0-9])" + re.escape(lit)
                                                    + r"(?![A-Za-z0-9])", re.I)))
@@ -333,6 +341,13 @@ def rule(root, decision_id, choice, note="", via="cli"):
         raise Refused("not a decision id: {!r}".format(decision_id))
     if via not in ("cli", "console"):
         raise Refused("via must be cli or console")
+    # One lock across check, allocate, write and flip. It lives in the ignored runs/
+    # directory: git never sees it and _list_rulings (R-*.json) never lists it.
+    with _flock(_harness(root) / "runs" / ".rule.lock"):
+        return _rule_locked(root, decision_id, choice, note, via)
+
+
+def _rule_locked(root, decision_id, choice, note, via):
     card_path = _decisions_dir(root) / (decision_id + ".json")
     card = _read_json(card_path)
     if card is None:

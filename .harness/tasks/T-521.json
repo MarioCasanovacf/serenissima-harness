@@ -1,0 +1,19 @@
+{
+  "id": "T-521",
+  "title": "Flaky flow_runner stop test: the driver may already be reaped",
+  "description": "test_stop_ends_an_in_flight_session_and_its_child calls os.waitpid on a child that subprocess may have reaped already, and fails with ChildProcessError under load. Tests only: green.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-25T04:35:43Z",
+      "agent": "worker-t521",
+      "note": "HANDOFF -> verifier: Expected: loop tolerates ChildProcessError, still asserts driver dead. Actual: cause shown in scratch (Popen dropped unwaited then new Popen runs _cleanup, waitpid raises ECHILD); fixed in test_flow_runner.py only; mutant stop=no-op still fails the test; file 54 passed; test 20/20 passes. No other waitpid in file. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_flow_runner.py"
+    },
+    {
+      "ts": "2026-12-25T04:36:02Z",
+      "agent": "main",
+      "note": "Green (tests only): read the diff, the final driver-is-dead assertion stays; full suite replayed by the coordinator."
+    }
+  ]
+}
