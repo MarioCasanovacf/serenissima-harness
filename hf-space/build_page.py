@@ -197,12 +197,19 @@ def cronsplain_test_count():
 
 
 def wave_close_handoffs():
-    """handoffs and sent_back from close_checks.py wave-close (read-only report)."""
+    """handoffs and sent_back from close_checks.py wave-close (read-only report). The event log behind them is
+    local, so a clone has none, or a young one: refuse rather than publish a count that went down."""
     cp = subprocess.run([sys.executable, str(REPO / ".harness" / "bin" / "close_checks.py"),
                          "--json", "wave-close"], capture_output=True, text=True, cwd=str(REPO))
-    d = json.loads(cp.stdout)
-    h = d["signals"]["handoffs"]
-    return int(h["handoffs"]), int(h["sent_back"])
+    h = json.loads(cp.stdout)["signals"]["handoffs"]
+    handoffs, sent_back = int(h.get("handoffs", 0)), int(h.get("sent_back", 0))
+    before = int(json.loads(ST_FILE.read_text(encoding="utf-8"))["counts"]["handoffs"])
+    if handoffs < before:
+        print("refresh refused: the event log here has {} handoffs and the last snapshot had {}. The log "
+              "(.harness/logs/events.jsonl) is local and not in the repository, so refresh where the harness "
+              "works; nothing written".format(handoffs, before))
+        sys.exit(1)
+    return handoffs, sent_back
 
 
 def take_snapshots():
