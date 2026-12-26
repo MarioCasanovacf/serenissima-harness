@@ -1,0 +1,24 @@
+{
+  "id": "T-527",
+  "title": "Seven precedent tests pass only on the operator's machine",
+  "description": "On a fresh clone of main seven tests fail, before and after PR 6: three read commit a2aceac, which is not in the public history, and four need events that live only in the local, git-ignored event log. Tests only (green).",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-26T04:04:46Z",
+      "agent": "worker-t527",
+      "note": "Expected: point the baseline at the public commit and add a log-coverage guard; tests stay strict where the log covers the moment, skip or tolerate only uncovered event tokens elsewhere."
+    },
+    {
+      "ts": "2026-12-26T04:05:27Z",
+      "agent": "worker-t527",
+      "note": "HANDOFF -> verifier: Actual: both test files now use e8b76e2 as the v0 baseline (class skips if the commit is absent) and a small log_covers/uncovered_event helper; the event-log test skips when the log starts after the migration events, and the three citation tests assert that the dangling citations are exactly the uncovered event: tokens (exit 3 with any, else 0). Results: here 37 passed 0 skipped; full-history clone with no log 36 passed 1 skipped; shallow clone with young log 33 passed 4 skipped; 0 failed."
+    },
+    {
+      "ts": "2026-12-26T04:09:40Z",
+      "agent": "main",
+      "note": "VERIFIED (green, tests only, closed by the coordinator). Diff read. Suite here: 1619 passed, 4 skipped, as before. Clean clone of main plus the fix: 1617 passed, 6 skipped, 0 failed; without it, 7 failed. Attempts to fool it, all caught: PR-004's event removed from a full log, the migration events removed, and a false citation under a young log. The public commit e8b76e2 holds the same four records byte for byte."
+    }
+  ]
+}

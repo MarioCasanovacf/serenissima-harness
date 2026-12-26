@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-25T08:50:31Z",
-  "updated_by": "verifier-t526",
+  "updated_at": "2026-12-26T04:09:40Z",
+  "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
     "write_rule": "NEVER hand-edit this file. All mutations go through `python3 .harness/bin/blackboard.py <command>`, which serializes writes through a guard flock and enforces the cascade gate (a task is claimable only when all depends_on are done).",
@@ -7998,6 +7998,37 @@
       },
       "completed_at": "2026-12-25T08:50:31Z",
       "completed_by": "verifier-t526"
+    },
+    "T-527": {
+      "epic": "light-governance",
+      "title": "Seven precedent tests pass only on the operator's machine",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 6,
+      "detail_file": ".harness/tasks/T-527.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t527",
+        "note": "Actual: both test files now use e8b76e2 as the v0 baseline (class skips if the commit is absent) and a small log_covers/uncovered_event helper; the event-log test skips when the log starts after the migration events, and the three citation tests assert that the dangling citations are exactly the uncovered event: tokens (exit 3 with any, else 0). Results: here 37 passed 0 skipped; full-history clone with no log 36 passed 1 skipped; shallow clone with young log 33 passed 4 skipped; 0 failed.",
+        "ts": "2026-12-26T04:05:27Z"
+      },
+      "created_at": "2026-12-26T04:04:12Z",
+      "created_by": "main",
+      "files": [
+        ".harness/tests/test_precedent_migration.py",
+        ".harness/tests/test_precedent_seed.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-26T04:09:40Z"
+      },
+      "completed_at": "2026-12-26T04:09:40Z",
+      "completed_by": "main"
     }
   }
 }
