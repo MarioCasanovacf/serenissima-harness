@@ -82,11 +82,36 @@ def git_show_head(relpath):
 # environment fact (HEAD holds schema v1 seeds) that legitimate activity
 # (the migration commit itself) invalidated. Same defect class as
 # TEST-SEED-A (validity_conditions): fix the anchor, not the assertion.
-# a2aceac ("Precedent layer v0: jurisprudence for agent sessions") is the
+# e8b76e2 ("Precedent layer v0: jurisprudence for agent sessions") is the
 # immutable pre-migration commit -- PR-001..PR-004 are still schema_version
 # 1 there, and always will be, since it is a historical commit no one can
-# move. That makes it the permanent v0 baseline for these checks.
-V0_BASELINE_COMMIT = "a2aceac"
+# move. That makes it the permanent v0 baseline for these checks. It is the
+# public-history twin of the local commit a2aceac, which a clone does not
+# have; the four seed records are byte-identical in both.
+V0_BASELINE_COMMIT = "e8b76e2"
+
+
+def log_covers(moment):
+    """True when the live event log starts at or before `moment` (UTC, in the
+    form 2026-07-05T00:56:51Z). events.jsonl is git-ignored, so a clone has
+    none or a young one; then an event of `moment` cannot be expected."""
+    try:
+        with open(LIVE_EVENTS, "r", encoding="utf-8") as f:
+            for line in f:
+                try:
+                    ts = json.loads(line).get("ts")
+                except (ValueError, AttributeError):
+                    continue
+                if isinstance(ts, str):
+                    return ts <= moment
+    except OSError:
+        pass
+    return False
+
+
+def uncovered_event(token):
+    """True for an `event:<ts>` token the live log is too young to hold."""
+    return token.startswith("event:") and not log_covers(token[len("event:"):])
 
 
 def git_show_v0(relpath):
@@ -291,8 +316,16 @@ class ContentPreservationTests(unittest.TestCase):
     """AC-3: the migration must not alter a single character of any
     pre-existing field. Compares the CURRENT live record against the
     PRE-MIGRATION content recoverable from git at the immutable
-    V0_BASELINE_COMMIT (`git show a2aceac:...`) -- the verifier's own
+    V0_BASELINE_COMMIT (`git show e8b76e2:...`) -- the verifier's own
     independent replay path, anchored so it survives HEAD moving forward."""
+
+    @classmethod
+    def setUpClass(cls):
+        have = subprocess.run(["git", "cat-file", "-e", V0_BASELINE_COMMIT + "^{commit}"],
+                               cwd=str(ROOT), capture_output=True)
+        if have.returncode != 0:
+            raise unittest.SkipTest("commit {} is not in this clone's history (shallow clone?)"
+                                    .format(V0_BASELINE_COMMIT))
 
     def test_immutable_fields_are_byte_identical_to_pre_migration_git_head(self):
         for pr_id in SEED_IDS:
@@ -474,6 +507,12 @@ class MigrationEventLoggedTests(unittest.TestCase):
     record, into the LIVE events.jsonl, naming the operator directive as
     authority (A9.2)."""
 
+    @classmethod
+    def setUpClass(cls):
+        if not log_covers("2026-08-11T22:30:38Z"):
+            raise unittest.SkipTest("events.jsonl is git-ignored and this clone's log starts "
+                                    "after 2026-08-11T22:30:38Z (the precedent_migrated events)")
+
     def test_precedent_migrated_events_recorded_for_all_four_with_operator_authority(self):
         seen = {}
         with open(LIVE_EVENTS, "r", encoding="utf-8") as f:
@@ -503,10 +542,14 @@ class CiteAllBaselineTests(unittest.TestCase):
 
     def test_cite_all_baseline_zero_dangling_in_gen6(self):
         result = run("cite", "--all")
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(result.stdout.count("DANGLING"), 0,
-                          "expected zero dangling citations post-P-023 ratification in Gen-6; got:\n{}"
-                          .format(result.stdout))
+        # Dangling are exactly the event: tokens the live log is too young to
+        # hold (none on a full log); every other citation must resolve.
+        lines = [l.rsplit(": ", 1) for l in result.stdout.splitlines() if " cites " in l]
+        dangling = sorted(l[0] for l in lines if l[1].startswith("DANGLING"))
+        expected = sorted(l[0] for l in lines if uncovered_event(l[0].split(" cites ", 1)[1]))
+        self.assertEqual(dangling, expected,
+                          "dangling citations beyond the uncovered events:\n{}".format(result.stdout))
+        self.assertEqual(result.returncode, 3 if dangling else 0, result.stdout + result.stderr)
         self.assertIn("PR-001 cites P-023: OK", result.stdout)
 
 

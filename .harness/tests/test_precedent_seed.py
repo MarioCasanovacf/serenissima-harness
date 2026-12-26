@@ -60,6 +60,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PRECEDENT_PY = ROOT / ".harness" / "bin" / "precedent.py"
 LIVE_REGISTRY = ROOT / ".harness" / "precedents"
+LIVE_EVENTS = ROOT / ".harness" / "logs" / "events.jsonl"
 ORCHESTRATION = ROOT / "ORCHESTRATION.md"
 
 # Load precedent.py as a module so schema checks reuse ITS OWN vocabulary
@@ -84,6 +85,29 @@ def run(*args):
     a "read the live registry" test at something else."""
     cmd = [sys.executable, str(PRECEDENT_PY)] + list(args) + ["--root", str(LIVE_REGISTRY)]
     return subprocess.run(cmd, text=True, capture_output=True)
+
+
+def log_covers(moment):
+    """True when the live event log starts at or before `moment` (UTC, in the
+    form 2026-07-05T00:56:51Z). events.jsonl is git-ignored, so a clone has
+    none or a young one; then an event of `moment` cannot be expected."""
+    try:
+        with open(LIVE_EVENTS, "r", encoding="utf-8") as f:
+            for line in f:
+                try:
+                    ts = json.loads(line).get("ts")
+                except (ValueError, AttributeError):
+                    continue
+                if isinstance(ts, str):
+                    return ts <= moment
+    except OSError:
+        pass
+    return False
+
+
+def uncovered_event(token):
+    """True for an `event:<ts>` token the live log is too young to hold."""
+    return token.startswith("event:") and not log_covers(token[len("event:"):])
 
 
 def load_record(pr_id):
@@ -295,18 +319,26 @@ class CitationResolutionTests(unittest.TestCase):
         return [t for t in tokens if not precedent.resolve_citation(t, LIVE_REGISTRY)]
 
     def test_seed_records_have_zero_dangling_citations_cli(self):
+        # Dangling are exactly the event: tokens the live log is too young to
+        # hold (none on a full log); every other citation must resolve.
         for pr_id in ("PR-001", "PR-002", "PR-003", "PR-004"):
             with self.subTest(pr_id=pr_id):
                 result = run("cite", "--record", pr_id)
-                self.assertEqual(result.returncode, 0,
+                lines = [l.rsplit(": ", 1) for l in result.stdout.splitlines() if " cites " in l]
+                dangling = [l[0].split(" cites ", 1)[1] for l in lines if l[1].startswith("DANGLING")]
+                expected = [l[0].split(" cites ", 1)[1] for l in lines
+                            if uncovered_event(l[0].split(" cites ", 1)[1])]
+                self.assertEqual(dangling, expected, result.stdout)
+                self.assertEqual(result.returncode, 3 if dangling else 0,
                                   "{} cite --record: {}".format(pr_id, result.stdout + result.stderr))
-                self.assertNotIn("DANGLING", result.stdout)
 
     def test_seed_records_have_zero_dangling_citations_module(self):
         for pr_id in ("PR-001", "PR-002", "PR-003", "PR-004"):
             with self.subTest(pr_id=pr_id):
+                tokens = list(load_record(pr_id).get("cites", [])) + list(load_record(pr_id).get("tier_evidence", []))
+                expected = [t for t in tokens if uncovered_event(t)]
                 dangling = self._dangling_via_module(load_record(pr_id))
-                self.assertEqual(dangling, [], "{}: {}".format(pr_id, dangling))
+                self.assertEqual(dangling, expected, "{}: {}".format(pr_id, dangling))
 
     def test_pr001_cites_ratified_p023_ok(self):
         result = run("cite", "--record", "PR-001")
