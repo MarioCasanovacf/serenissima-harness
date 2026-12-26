@@ -1,6 +1,140 @@
-# Universal Agent Harness Workspace
+# Serenissima Harness
 
-This workspace contains the foundational specifications, research digests, reference implementations, and research papers to build the **Universal Agent Harness**, coordinated by the strongest Claude model available in the main session (tested with Fable 5; runs identically on Opus or Sonnet).
+**Your agent says it's done. A different agent has to agree.**
+
+Run several coding agents on one repository. A shared task board splits the work, file locks keep the agents off each other's files, and the command refuses to let an agent approve its own work.
+
+Made for Claude Code. Any agent that can run a command line, such as Codex or Gemini CLI, can use the same board. Plain files and Python's standard library: no hosted service, no extra API keys.
+
+## Start: say this to your agent, inside your project
+
+```
+Bring the harness from
+https://github.com/MarioCasanovacf/serenissima-harness
+into this project, then: <your goal>
+```
+
+The agent adds a `.harness/` folder, three documents, some agents and skills, three lines at the end of `CLAUDE.md` and about ten at the end of `.gitignore`. Nothing of yours is overwritten. [Here is how to undo it](#to-undo-it).
+
+<p align="center">
+  <img src="hf-space/refusal.svg" width="400" alt="A terminal card. An agent called builder tries to mark its own task done, and the board answers: refused, the agent that did the work cannot approve it. Then a different agent, checker, finds that the login page accepts an empty password and sends the task back. builder fixes it, and checker approves it.">
+</p>
+
+## Other ways to start
+
+As a Claude Code plugin:
+
+```
+/plugin marketplace add MarioCasanovacf/serenissima-harness
+/plugin install serenissima-harness@serenissima-harness
+/serenissima-harness:start <your goal>
+```
+
+<details>
+<summary>By hand</summary>
+
+```
+git clone --depth 1 https://github.com/MarioCasanovacf/serenissima-harness
+python3 serenissima-harness/.harness/bin/migrate_project.py <your-project> --dry-run
+python3 serenissima-harness/.harness/bin/migrate_project.py <your-project>
+```
+
+The first `migrate_project.py` line only previews: it prints what it would do and writes nothing.
+
+</details>
+
+You need Python 3.9 or newer, git, and Claude Code or another agent that can run commands.
+
+Did it fail on your machine? [Open an issue](https://github.com/MarioCasanovacf/serenissima-harness/issues/new?title=First%20run%3A%20&body=What%20I%20ran%3A%0A%0AWhat%20it%20printed%3A%0A%0AMy%20system%20and%20Python%20version%3A%0A) with what you ran and what it printed. That helps more than a star.
+
+### What it adds to your project
+
+- A `.harness/` folder: the task board, the file locks, the tools, the console's web page (`.harness/ui/`) and an empty `.harness/flows/` folder for recipes you save from the console.
+- Three documents at the top of the project: `ORCHESTRATION.md`, `SOCIETY.md` and `USAGE.md`.
+- Six agents in `.claude/agents/` and two skills in `.claude/skills/` (`harness-status` and `live-lane`).
+- Hooks in `.claude/settings.json`, only if the project has no such file. They keep agents off each other's files, keep a local log of what your agents run, and refuse commands that destroy work, such as `rm -rf`, `git reset --hard` or a force push. If the project has its own settings file, yours stays as it is and the hooks stay off until you add them by hand.
+- Three lines at the end of `CLAUDE.md`, between two markers, that load `.harness/harness-rules.md`: the rules your agent reads when a session starts. The file is created if it is missing.
+- About ten lines at the end of `.gitignore` (git projects only) that keep the harness's local state out of git.
+
+Nothing of yours is overwritten. When a file with the same name is already there, the install skips it and says so. The log is in `.harness/logs/`. It never leaves your machine, and `.gitignore` keeps it out of git.
+
+### To undo it
+
+Take out what it put in. There is no uninstall command, because the install only adds. In a git project, commit your work first. Then `git status` lists every new file, and `git diff` shows the only two files it edits: `CLAUDE.md` and `.gitignore`, both by appending. Delete `.harness/`, the three documents, the files it added under `.claude/`, the three lines in `CLAUDE.md` (and the empty line before them) and the harness lines in `.gitignore`. Do the deleting yourself, in a terminal: once the hooks are on, they refuse `rm` when an agent runs it. The plugin's own summary at the end of the install lists the same things.
+
+## What the second agent caught
+
+Three real cases from this repository's own board. Each link opens the task's notes, with the commands the second agent ran.
+
+- **[T-044](.harness/tasks/T-044.json).** A new `npm test` passed. It had run zero tests. Its maker had noted the doubt and handed the work over anyway. The checker ran it, saw "tests 0", and sent it back.
+- **[T-310](.harness/tasks/T-310.json).** A guard against deletion let the deletion of the very folder it protected go through. The checker ran that exact command. The fix came back and was approved the same day.
+- **[T-392](.harness/tasks/T-392.json).** A report asked for approval and said the tests were green. One was failing.
+
+Across the board's history, an agent handed work over for a check 258 times, and the second agent sent it back 41 times: about 1 in 6. Read that number with its limits. It is a snapshot of 26 December 2026 (`hf-space/data/state.json`, `counts`), taken from a local log that is not in this repository. It comes from one person's repository, and most of that work was the harness working on itself.
+
+## When not to use it
+
+For a small job, do not open the board. Here is one small API, built with the same model, checked by the same 20 hidden checks, every run complete:
+
+- One agent alone: 1 to 2.5 minutes.
+- One agent, plus one closing check by a different agent: 3.5 to 6 minutes.
+- The full board: 6 to 11 minutes.
+
+These are a few runs of one small job, so read them as a direction, not a constant. [ORCHESTRATION.md](ORCHESTRATION.md), section 9, has the numbers and the rule for choosing the size.
+
+## Limits
+
+- Agent names are labels. An agent that lies about its name can approve itself. The rule stops accidents, not cheating.
+- The second agent is also a model. It can miss things.
+- Two agents cost more tokens than one.
+- It is not a sandbox. Your agents keep the permissions you gave them.
+- The test suite runs on macOS. The code has paths for Linux and Windows, with no test run on record yet.
+
+## Watch it work
+
+The harness has a local web console. It shows the agents at work, the task board, the events as they happen, and how long each wave took. A wave is a group of agents that work at the same time. The console listens on your machine only. From your project's root folder:
+
+```
+python3 .harness/bin/console.py --open
+```
+
+<picture>
+  <source media="(max-width: 600px)" srcset="hf-space/console-phone.png">
+  <img src="hf-space/console.png" width="720" alt="The Live tab of the harness console: counts of active agents and tasks, the agents working now, minutes per wave as a bar chart, and the latest events.">
+</picture>
+
+## If you are an agent
+
+You were told to bring the harness into a project. Do these steps in order, from the project's root folder.
+
+1. Stop if `.harness/bin/blackboard.py` already exists here. The harness is already in this project: go to step 6.
+2. Clone it, shallow, over HTTPS, into a temporary folder:
+   ```
+   HARNESS="$(mktemp -d)/serenissima-harness"
+   git clone --depth 1 https://github.com/MarioCasanovacf/serenissima-harness "$HARNESS"
+   ```
+3. Preview. This writes nothing:
+   ```
+   python3 "$HARNESS/.harness/bin/migrate_project.py" . --dry-run
+   ```
+   Tell the user in two lines what will be added (see "What it adds to your project" above), and that nothing of theirs is overwritten.
+4. Run it:
+   ```
+   python3 "$HARNESS/.harness/bin/migrate_project.py" .
+   ```
+   If it prints an error, show it to the user in plain words and stop.
+5. Tell the user that the hooks start working the next time Claude Code opens in this project, and that they keep agents off each other's files and refuse commands that destroy work, such as `rm -rf`, `git reset --hard` or a force push. If the install kept their own `.claude/settings.json`, say that the hooks are not on.
+6. Read `ORCHESTRATION.md`, section 9 ("Size first"), before you create any task.
+7. Then do the user's goal in the smallest shape that fits. A small job: do it directly, with no board and no plan. Build first the part a person can see, run it, then finish the rest. End with one closing check by a different agent, who runs it and reads the code once against the goal. A larger job: read `USAGE.md` and split it onto the board with `python3 .harness/bin/blackboard.py`. The agent that did the work never approves it.
+8. Close with three lines: what works, what is missing, how to start it.
+
+---
+
+The name comes from how its author pictured it: the whole city of Venice in the Renaissance working toward your goal, a society of agents coordinated by institutions instead of a single brain.
+
+The rest of this page is for people who work on the harness itself. The documents below call this project the Universal Agent Harness, the name it had before Serenissima Harness. It is the same project.
+
+This workspace holds the specifications, research digests, reference implementations and research papers behind the harness, coordinated by the strongest Claude model available in the main session (tested with Fable 5; runs identically on Opus or Sonnet).
 
 ## The Console
 
