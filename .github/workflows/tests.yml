@@ -22,7 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Ubuntu is pinned: ubuntu-latest is 26.04, and setup-python has no 3.9 for it.
+        os: [ubuntu-24.04, macos-latest]
         python: ['3.9', '3.13']
     defaults:
       run:
