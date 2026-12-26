@@ -160,9 +160,9 @@
         "last_outcome_at": "2026-07-05T05:16:11Z"
       },
       "main": {
-        "tasks_done": 54,
+        "tasks_done": 55,
         "tasks_failed": 1,
-        "last_outcome_at": "2026-12-25T08:50:31Z"
+        "last_outcome_at": "2026-12-26T06:18:15Z"
       },
       "tournament-judge": {
         "tasks_done": 2,
@@ -1028,6 +1028,16 @@
         "tasks_done": 1,
         "tasks_failed": 0,
         "last_outcome_at": "2026-12-26T04:09:40Z"
+      },
+      "worker-t528": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-26T05:52:00Z"
+      },
+      "worker-t529": {
+        "tasks_done": 1,
+        "tasks_failed": 0,
+        "last_outcome_at": "2026-12-26T06:12:17Z"
       }
     }
   },

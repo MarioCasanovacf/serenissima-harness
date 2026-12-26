@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-26T04:09:40Z",
+  "updated_at": "2026-12-26T06:19:12Z",
   "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
@@ -8029,6 +8029,113 @@
       },
       "completed_at": "2026-12-26T04:09:40Z",
       "completed_by": "main"
+    },
+    "T-528": {
+      "epic": "public-page",
+      "title": "Public page: the harness as it is in December 2026, from reduced snapshots",
+      "status": "done",
+      "role": "worker",
+      "engine": "claude",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 8,
+      "detail_file": ".harness/tasks/T-528.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t528",
+        "note": "HANDOFF T-528 -> verifier. Expected: stdlib-only deterministic builder, allow-list snapshots, leak gate, page at 1280 and 390 px with no clipped text. Actual: matches; checked by screenshots of every figure in both widths and by the numbers below.\n\nREPLAY\n python3 hf-space/build_page.py --refresh      (rewrites both data files and index.html; leak gate runs first)\n python3 hf-space/build_page.py                (twice; cmp of the two index.html files: identical, 215542 bytes)\n python3 -m py_compile hf-space/build_page.py ; grep for U+2014, &mdash;, plotly, networkx, <script src in hf-space/index.html (0 hits)\n node <scratch>/shot.mjs \"file://<abs>/hf-space/index.html\" out.png 1280 full 3000 light   and   ... 390 full 3000 light mobile\n Screenshot results: 1280 overflow-x false, 390 overflow-x false, requests only fonts.googleapis.com and fonts.gstatic.com, no console errors.\n Min rendered SVG text (JS check): 390 px: 11.1 px (figures), 11.0 px (graph, scrolls inside its box); 1280 px: 11.3 px.\n Tooltip check: mouseover on a graph node gives id, state, title, closer; select change swaps stream.\n\nNUMBERS (all recomputed from .harness/blackboard.json): 323 tasks, 266 done, 215 closed by a different agent (handoff.from != completed_by), 53 failed, 46 of them titled scratch*, 4 not closed (2 open, 1 blocked, 1 in_progress = T-528 itself), 26 weeks, 15 streams. Precedents 64 (PR-*.json), CLIs 34, handoffs 255, sent_back 41 (1 in 6), generations 6, accepted 28, pending/rejected 2, mdtoc 74, cronsplain 99.\n\nPALETTE VALIDATOR (surface #F4EFE6, --pairs all). Output saved in <scratch>/palette.txt:\nFigs 6 and 7 (four states: ink solid, ink outline hollow, grey, ochre; fills ink, grey, ochre):\n\nPalette (light, surface #F4EFE6, categorical): 3 slots\n  [FAIL] Lightness band         outside band: [[\"#1A1814\",0.21]]\n  [FAIL] Chroma floor           below floor (reads gray): [[\"#1A1814\",0.008],[\"#B1AA9E\",0.019]]\n  [PASS] CVD separation         worst all-pairs #A87333↔#B1AA9E ΔE 15.8 (deutan) · tritan 16.5\n  [PASS] Normal-vision floor    worst all-pairs #A87333↔#B1AA9E ΔE 16.6 (normal)\n  [WARN] Contrast vs surface    below 3:1 — relief required (visible labels or table view): [[\"#B1AA9E\",2.01]]\n\n  → FAILED — fix the marked checks  (CVD in the 6–8 floor band is legal ONLY with secondary encoding: direct labels, gaps, or texture)\n  scope: categorical palettes only. For a lone status/text color check text contrast with this script's apca() or contrast(); for a sequential ramp, lightness monotonicity.\n ...\n\nPalette (light, surface #F4EFE6, categorical): 2 slots\n  [FAIL] Lightness band         outside band: [[\"#1A1814\",0.21],[\"#6E1F1F\",0.366]]\n  [FAIL] Chroma floor           below floor (reads gray): [[\"#1A1814\",0.008]]\n  [PASS] CVD separation         worst all-pairs #6E1F1F↔#1A1814 ΔE 10.4 (protan) · tritan 21.0\n  [PASS] Normal-vision floor    worst all-pairs #6E1F1F↔#1A1814 ΔE 19.0 (normal)\n  [PASS] Contrast vs surface    all 2 >= 3:1\n\n  → FAILED — fix the marked checks  (CVD in the 6–8 floor band is legal ONLY with secondary encoding: direct labels, gaps, or texture)\n  scope: categorical palettes only. For a lone status/text color check text contrast with this script's apca() or contrast(); for a sequential ramp, lightness monotonicity.\nBoth runs print FAILED only on Lightness band and Chroma floor, which are inherent to the house ink (a neutral near-black used for text) and cannot be met without leaving the tokens. What matters passes: normal-vision floor 16.6 and CVD 15.8 for the three fills, 19.0 and 10.4 for ink vs oxblood. The first try with INK_4 (#948D82) failed the normal-vision floor (9.9 against ochre), so the failed-or-stopped mark uses the lighter step #B1AA9E of the same hue. It is 2.01:1 on paper (WARN), relieved by a legend, the table view, a thin darker outline and its fixed stack position.\n\nDEVIATIONS\n1. state.json counts carries two extra keys, mdtoc_tests and cronsplain_tests. The brief says the projects are counted at build time, and also that a plain build reads only the data files and must be deterministic; counting at --refresh and storing the result satisfies both.\n2. cronsplain count is 99, not the 98 fallback: Node 24 prints \"tests 99\" with a different marker than the old regex (# tests); regex updated, fallback now 99. mdtoc 74 unchanged.\n3. CHECK sentence on skipped tests: replayed the files that hold skips in a fresh clone of HEAD (269 passed, 6 skipped). The 6 are 2 that need the git-ignored local event log and 4 that need Python 3.11+ to read TOML. Caption says exactly that. The 4 TOML skips exist only below Python 3.11.\n4. CHECK Limits callout \"the one number you can't recount\" is not true: the section 03 run times are also not recountable from the repository. The callout now names both.\n5. Section 03: ORCHESTRATION.md section 9 says \"every run complete\", not \"passed them all\"; the page says \"every run came out complete\".\n6. Section 08: \"disposable probes, created to check that the refusals really fire\" is only true of some of the 46 (others are swarm and smoke probes); the page says \"created to exercise the board and to check that the refusals really fire\".\n7. Em dashes in task titles and ledger summaries are flattened to a hyphen in the snapshots as well as on the page; \"Mario\" in epic ids, titles and agent names becomes \"operator\" (e.g. epic operator-taste-calibration).\n8. --refresh also rebuilds index.html (one command), in addition to writing the data files.\n9. CSS: --full now includes the 24 px side padding (it was min(960px,100vw-48px) and made phone content inset twice). Stats row, ledger and pre blocks use the full figure width; the first-column ledger widths are fixed with wrapping paths.\n10. Fig. 4 (console) is left out because hf-space/console.png does not exist; figures are numbered 1 to 7 (topology, size first, lifecycle, evolution loop, weekly squares, dependency graph, tests). The code reads width and height from the PNG header when it appears.\n11. Wide and narrow variants of Figs 1, 2, 3, 5 and 7 are separate SVGs switched by CSS at 687 px (redrawn, not scaled). The weekly chart has no text in the SVG (month labels are HTML) and scrolls sideways inside its box on phones; the dependency graph also scrolls inside its box. The one stream wider than 960 px (codification, 14 layers) scrolls on desktop too.\n12. No tooltips on the weekly squares for keyboard users (323 tab stops); graph nodes take keyboard focus and show the tooltip. Squares work with mouse and tap.\n\nOPEN DOUBTS\n - \"6 generations\" is evolution.generation in state.json (last audit 2026-08-24), while board epics and branches are named up to gen-10. The page uses the computed value as briefed.\n - Section 01 \"no external API\": notify.py can post to a webhook but ships disabled. Kept as briefed.\n - HARNESS_TESTS 1,617 and skips are a constant from T-527, not recounted.\nFiles touched: hf-space/build_page.py, hf-space/data/blackboard.json, hf-space/data/state.json, hf-space/index.html, hf-space/README.md, requirements.txt. Scratch clone and screenshots only under the scratchpad.\n",
+        "ts": "2026-12-26T05:42:54Z"
+      },
+      "created_at": "2026-12-26T05:26:40Z",
+      "created_by": "main",
+      "files": [
+        "hf-space/build_page.py",
+        "hf-space/index.html",
+        "hf-space/data/blackboard.json",
+        "hf-space/data/state.json",
+        "hf-space/README.md",
+        "requirements.txt"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-26T05:52:00Z"
+      },
+      "completed_at": "2026-12-26T05:52:00Z",
+      "completed_by": "main"
+    },
+    "T-529": {
+      "epic": "public-page",
+      "title": "Public page, second pass: the reviewers' remarks and a real picture of the console",
+      "status": "done",
+      "role": "worker",
+      "engine": "claude",
+      "depends_on": [
+        "T-528"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 8,
+      "detail_file": ".harness/tasks/T-529.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t529",
+        "note": "T-529 handoff (worker-t529). Expected: every item A to G applied in hf-space/build_page.py; page true, leak-free, readable at 1280 and 390 px. Actual: as expected, with the deviations listed at the end.\n\nReplay:\n  python3 hf-space/build_page.py --refresh   (then twice: python3 hf-space/build_page.py; sha256 of index.html identical: 6fc1d864...f0fc)\n  node <scratchpad>/space26/shot.mjs \"file://<repo>/hf-space/index.html\" out.png 1280 full 3000 light   (and 390 ... light mobile): page overflow false, hosts only fonts.googleapis.com and fonts.gstatic.com, no console errors\n  Leak gate probe: import build_page and call leak_gate([(\"probe\",\"x someone@example.com\")]) -> exit 1, prints \"probe line 1 rule email-address\", never the match.\n  Console picture fallback: point CONSOLE_PNG at a missing file or at a non-PNG -> one line printed, page built without the figure, no traceback.\n\nItems:\nA. console.png and console-phone.png in hf-space/ (cp of console-q.png and console-phone-q.png); picture/source (max-width 687px), width and height from the PNG headers, lazy, 1px rule border, alt text, caption with the CONSOLE_DATE constant. Fig. 4; later figures renumber. See deviation 1.\nB. Hero second line and the two links (GitHub with target _blank rel noopener, How to start to #start on section 10).\nC. All replaced sentences applied (01, 02, Fig. 1 \"plans the task graph\", 05 intro, row 1 and last row, 06, 07 both, 08, 09 with 19 of 20 computed over epics mdtoc and cronsplain). Checks: see deviations 2 and 3.\nD. Fig. 2 row 2 \"One agent, audible part first, then a check\" with two spans (2:21 to 4:02 \"the work\"; 3:34 to 5:58 \"with the closing check\"), row 1 \"no check\", red marks kept, label halos so no tick or label touches a mark. 03 paragraph replaced. See deviation 4.\nE. Proposals table inside details \"All 30 proposals, with the files each one changes\", sorted by id, \"declined\" for P-027 and P-028, no inner scroll box, pills and stacked labels 11 px. Unit chart caption directly under the chart, before the details; table fits 340 px at 390 wide (columns 118+68+39*3+35, no sideways scroll). Legend inside both figures under the double rule. Graph text line carries the group name; noscript line and caption sentence as specified. Every scroll box (2 pre, unit chart, week table, 15 graph boxes) has tabindex 0, role region, aria-label, and a hint set by the script (phones only without JS). pre.code on var(--wide) (tree line for .claude/agents wraps onto a second line so it fits). Stat label changed. Fonts through link rel stylesheet.\nF. EMAIL pattern added to leak_gate (data files and page); tested.\nG. --refresh run (324 tasks, 216 cross, 267 done, 53 failed, 46 probes, 34 CLIs, 64 precedents, 255 handoffs, 41 sent back = 1 in 6), two plain builds byte-identical. Looked at every changed figure at 1280 and 390 (crops read with the Read tool), plus ledger and week table opened at 390.\n\nPalette validator (colors unchanged from T-528): ink/grey/ochre: CVD and normal-vision separation PASS (ochre vs grey dE 16.6), lightness band and chroma floor FAIL for ink (near black by design), contrast WARN for grey 2.0 to 2.3 (relief: legend, hollow vs solid, table view). ink/oxblood: separation PASS, contrast PASS, lightness and chroma FAIL for ink by design.\n\nDeviations from the brief:\n1. console-phone.png is the supplied console-phone-q.png cropped from 2392 to 2366 px high: the source ended in the middle of a text line (\"Wall-clock minutes from the first agent start to the last\"). Now it ends after the chart legend. Desktop picture copied unchanged.\n2. 07 Limits: the brief said \"automatic git checkpoints for every agent run\". P-027 is an auto-commit and revert for the test-and-fix loop (goal_mode.py), so the page says \"automatic git checkpoints inside the test-and-fix loop\". P-028 matches the brief. Both carry a reopening condition (revisit_trigger).\n3. 07 audit sentence checked: .harness/logs/audit_gen2.md 2.4 (a verifier rejected Rev-1 because the P-008 evidence count was 4 and the true count was 9) and coordinator-decisions-ruling-round-2.md (the blind red-team found the coordinator's bench arithmetic, 73 vs a stock of about 4). Sentence is exact. 05 last row: no command reads state.json human_gates for a harness edit, so \"no command enforces it\" is true.\n4. ORCHESTRATION.md section 9 gives the work range (2:21 to 4:02) and the check range (1:13 to 1:56) separately and no per-run totals. 3:34 and 5:58 are the sums of the ends of the two ranges, taken from the brief as the measured fastest and slowest totals. The verifier may want to confirm that with the coordinator.\n5. Group labels: the select label reads \"Group of tasks\" and the page says \"group\" in all places the brief used it; week-table heads use the legend swatches (with hidden text) so the table fits 340 px.\n",
+        "ts": "2026-12-26T06:04:00Z"
+      },
+      "created_at": "2026-12-26T05:52:00Z",
+      "created_by": "main",
+      "files": [
+        "hf-space/build_page.py",
+        "hf-space/index.html",
+        "hf-space/data/blackboard.json",
+        "hf-space/data/state.json",
+        "hf-space/console.png",
+        "hf-space/console-phone.png"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-26T06:12:17Z"
+      },
+      "completed_at": "2026-12-26T06:12:17Z",
+      "completed_by": "main"
+    },
+    "T-530": {
+      "epic": "public-page",
+      "title": "Public page, last touches: English titles, tournament explained, the picture loads at once",
+      "status": "done",
+      "role": "worker",
+      "engine": "claude",
+      "depends_on": [
+        "T-529"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 8,
+      "detail_file": ".harness/tasks/T-530.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Handoff of T-530 (producer: main). Six edits in hf-space/build_page.py, page rebuilt.\n1. reduce_board translates three board titles written in Spanish (T-408, T-409, T-410) in the snapshot only; the board keeps the original words.\n2. Section 07 says \"Reviews have also caught the harness's own mistakes\" (one of the two cases was a review, not an audit).\n3. Section 09 explains the tournament: 3 agents for the mdtoc slugger (T-024 to T-026), 2 for the cronsplain schedule (T-047, T-048), scored by tournament-judge (T-027, T-049), winner's algorithm unchanged.\n4. Size chart: row 1 reads \"no check; sound only near the end\" (first sound at 75 of 75 s and 133 of 145 s); the caption says \"of two or three runs\" (2, 3 and 2).\n5. The scroll hint needs more than 8 px of overflow, and the widest line of the file tree is shorter.\n6. The console picture loads at once and links to its full size.\nExpected: only those differences, two builds byte-identical, leak gate clean. Actual: index.html 6ae06e43 twice, no overflow at 360, 390, 414, 768, 1024 and 1280 px, hints only on phones where the box is really wider, picture complete on load.\nReplay: python3 hf-space/build_page.py (twice, compare sha256).\n",
+        "ts": "2026-12-26T06:15:53Z"
+      },
+      "created_at": "2026-12-26T06:12:17Z",
+      "created_by": "main",
+      "files": [
+        "hf-space/build_page.py",
+        "hf-space/index.html",
+        "hf-space/data/blackboard.json",
+        "hf-space/data/state.json"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-26T06:18:15Z"
+      },
+      "completed_at": "2026-12-26T06:18:15Z",
+      "completed_by": "verifier-t530"
     }
   }
 }
