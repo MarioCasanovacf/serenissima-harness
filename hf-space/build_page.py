@@ -49,11 +49,11 @@ GREY = "#B1AA9E"
 RULE = "rgba(26,24,20,0.16)"
 
 # ----------------------------------------------------------------------------- constants
-# Full suite of the harness, run on a fresh clone of main: 1,617 passed, 6 skipped, 0 failed,
-# 2026-12-26, task T-527. Of the 6 skips, 2 need the author's local (git-ignored) event log and
+# Full suite of the harness, run twice on a fresh clone: 1,685 passed, 6 skipped, 0 failed,
+# 2026-12-26, task T-537. Of the 6 skips, 2 need the author's local (git-ignored) event log and
 # 4 need Python 3.11 or newer to read TOML. A fresh clone cannot give the harness count at
 # build time, so it stays a constant until someone repeats the run.
-HARNESS_TESTS, HARNESS_SKIPPED, SKIPPED_LOG, SKIPPED_TOML = 1617, 6, 2, 4
+HARNESS_TESTS, HARNESS_SKIPPED, SKIPPED_LOG, SKIPPED_TOML = 1685, 6, 2, 4
 # Fallbacks for the two shipped projects: last confirmed all-green counts (2026-12-26).
 MDTOC_FALLBACK, CRONSPLAIN_FALLBACK = 74, 99
 
