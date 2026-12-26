@@ -1,0 +1,29 @@
+{
+  "id": "T-510",
+  "title": "operator_desk.py: the home-directory leak rule matches a path, not a substring",
+  "description": "Codex P2 on PR #5. scan_text compiles the home directory as an unbounded substring: with HOME=/root it flags .harness/trust/root.pub. The rule needs a path-component boundary on both sides.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-19T22:07:11Z",
+      "agent": "worker-t509",
+      "note": "EXPECTED: home-directory rule is path-bounded; HOME=/root no longer flags trust/root.pub; tests in test_operator_desk show hit/no-hit lists."
+    },
+    {
+      "ts": "2026-12-19T22:09:08Z",
+      "agent": "worker-t509",
+      "note": "HANDOFF -> verifier: Changed: operator_desk.py new _home_regex used by scan_text for the home-directory rule: not preceded by [A-Za-z0-9_.~-], not followed by [A-Za-z0-9_-] nor by '.' plus a name char; trailing slash of HOME stripped; re.escape for metacharacters. Other rules untouched. Tests: HomeDirectoryRule (all MUST hit / MUST NOT hit cases with HOME=root-style, Users-style, trailing slash, dots and plus; scan_path_name on trust/root.pub; this test file scans clean under both homes; literals built in pieces).\nCommand: python3 .harness/bin/fast_tests.py .harness/tests/test_operator_desk.py -> 81 passed.\nResidual: a home directory preceded by a name char in a path (eg /a/b/root) is deliberately not flagged; a home whose last component is followed by '.name' (/root.pub) is treated as a different file.\nACTUAL matches EXPECTED.\n"
+    },
+    {
+      "ts": "2026-12-19T22:10:19Z",
+      "agent": "verifier-t510",
+      "note": "VERIFIED: T-510 (verifier-t510, round 1). Replayed and probed; all criteria hold.\nReplay: python3 .harness/bin/fast_tests.py .harness/tests/test_operator_desk.py -> 81 passed.\nMutation: new HomeDirectoryRule and ConcurrentRulings tests run against HEAD operator_desk.py in a scratch copy: 7 failed, 5 passed (home-rule tests fail: test_root_home_does_not_hit_other_components, test_users_style_home, test_scan_path_name_leaves_trust_root_pub_alone, test_this_file_is_clean_under_the_scan). The home-rule tests pin the fix.\nMust-hit (HOME=/root, scan_text and scan_path_name): \"/root\", \"/root/x\", \"cd /root && ls\", quoted, \"path=/root\", \"file:///root/x\", \"in /root.\", \"/root/\": all hit.\nMust-not-hit: \".harness/trust/root.pub\", \"trust/root\", \"/rooted\", \"/root.pub\", \"https://example.com/root/x\": none hit.\nHOME=<users>/NAME: \"<users>/NAME/proj\" hits; \"<users>/NAME2/x\" does not.\nEdge: HOME with trailing slash hits; metacharacter home \"/srv/a.b+c\" hits \"/srv/a.b+c/x\", not \"/srv/aXb+c/x\" or \"/srv/a.bbc/x\"; HOME=/ hits nothing; empty HOME does not crash.\nPosition: start, end, after colon, after =, quoted, file:// all hit.\nOther rules: os-username and operator-term hits identical to HEAD on 19 sample strings (no differences).\nIntegration (temp git repo, HOME=/root, dry-run commit): tracked trust/root.pub now passes the scan; a file containing /root/secret is refused. HEAD code refuses both (the defect reproduces on old code).\nSelf-scan: scan_text on .harness/tests/test_operator_desk.py returns no hits under HOME=/root, a made-up /Users home, and the real operator home.\nResiduals accepted as the producer stated (/a/b/root not flagged; /root.pub treated as another file).\n"
+    },
+    {
+      "ts": "2026-12-26T11:58:52Z",
+      "agent": "main",
+      "note": "REDACTED: 3 occurrence(s) of a withheld literal in this task's records replaced with '<users>/NAME'. Why: Redacted a made-up home path in an old probe note: it was never a real path, but the commit scan stops on its shape."
+    }
+  ]
+}

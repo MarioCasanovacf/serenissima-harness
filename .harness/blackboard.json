@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-26T06:19:12Z",
+  "updated_at": "2026-12-26T12:51:08Z",
   "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
@@ -8136,6 +8136,299 @@
       },
       "completed_at": "2026-12-26T06:18:15Z",
       "completed_by": "verifier-t530"
+    },
+    "T-531": {
+      "epic": "front-door",
+      "title": "Front door 1: the Claude Code plugin installs for a stranger and blocks nothing",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-531.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "door-plugin",
+        "note": "HANDOFF -> verifier: T-531 second pass (door-plugin). Expected: items A to H of brief2 done, touched tests pass, fast_tests --changed passes. Actual: they do.\n\nWHAT CHANGED\nA. bring_harness.py: \"Added:\" lists .harness/ once and the exact new files; a folder with 4 or more new files is named once with every file name (all new), e.g. \"6 files in .claude/agents (...)\". CLAUDE.md and .gitignore are read before the run: if the project had them they leave \"Added\" and go to a separate line \"Added lines to files you already have: CLAUDE.md (...); .gitignore (...)\" with the exact count (\"the last N lines of the file\", counted from the file before and after). If it did not have them, they are new files and listed as such. Undo line: remove .harness/ and the new files listed under Added; in the files under the second line delete only the lines named there and keep the files. Preview says the same (\"It would add lines to files you already have\", count from the migration plan).\nB. A .harness folder without bin/blackboard.py: one clear message naming the folder, \"Rename that folder (for example to .harness-old) and run again. Nothing was changed.\" No --force. Checked before any clone.\nC. The temporary clone: shallow_clone records the folder it made; run() removes it in a finally (success, dry run, error, Ctrl-C); a failed clone removes its folder before the error leaves. remove_temp only touches a folder whose name starts with serenissima-harness-. The old \"(a copy ... was fetched into ...)\" line is gone.\nD. Tests (test_claude_plugin.py, 27 now): names of the project never in Added (preview and real); no folder listed when the project had files in it; the undo text followed to the letter in a copy (test code parses the printed text and does what it says) gives back every original file byte for byte, also in a bare project; .harness without board tool; temp clone removed on success, dry run, migration refused, clone failed; remove_temp only its own prefix. Repaired: snapshot before the run (test_a_from_folder_that_is_not_a_checkout...); NoConstitutionNoLine test now asserts run_mock.assert_not_called() first. Each new test broken once by hand and seen failing: extended-as-new, off-by-one count, no pre-check, no cleanup, cleanup without prefix check, folder instead of names, \"--force\" in the message (all fail on exactly the tests that name them); the snapshot test fails when the script writes into the project before refusing; the mock assertion fails when the constitution guard is removed (Expected 'run' to not have been called). Mutation scripts: $S/mutate_bring.py, $S/mutate_migrate.py (restore the file in a finally; checked equal).\nE. plugins/serenissima-harness/README.md: \"What it needs\", \"When not to use it\" (numbers of brief2: 1 to 2.5 / 3.5 to 6 / 6 to 11 minutes, a direction not a constant, link to ORCHESTRATION.md section 9), fifth limit in the exact words, console command run from the project's root.\nF. migrate_project.py carries .harness/ui and .harness/flows; docstring updated. NOT carried: ui/waves-measured.json (this repository's times) and the recipes in flows/ (example-wave.json names this repository's own T-493/T-494 and a fast_tests brief; the folder arrives empty). Console started in a fresh project on port 57036 (stopped, only my pid): / and /ui/* and all 11 api routes of the five tabs answer 200; Live tab says \"No measured waves yet.\" (waves = []), Flows says \"No recipes yet\" with New recipe. What a newcomer would have seen broken: the page opened in Spanish whatever the browser; app.js now takes the browser language on first visit (Spanish for es, English otherwise) and a language chosen with ES/EN is kept (test_console_ui.py has a static test; broken once and seen failing). Tests: test_migrate_next_steps.py class MigrateConsole (4 tests, incl. starting the new project's own console.py in a subprocess and fetching every tab's routes; broken 4 ways: no ui, waves file carried, recipes carried, no flows).\nG. blackboard.py refusal now reads exactly: refused: T-001 was handed off by 'builder'. The agent that did the work cannot approve it. A different agent must mark it done, or pass --override-producer-check with a --note that says why. (same sentence whatever the status; exit code, event producer_check_refused and the override path unchanged). Readers of the old words: test_lifecycle_invariants.py test_producer_cannot_approve_own_work (it asserted only the word \"producer\", now pins the sentence; fails against the HEAD blackboard.py, passes against the new one with HARNESS_TEST_BB_SRC). Tested on a copy first, then put in place with one os.replace. Not mine, still carrying the old words: hf-space/build_page.py REFUSAL_ALT (\"producer cannot verdict their own work\") and the img width=\"463\" height=\"471\" (picture is now 400x452); hf-space/index.html and hf-space/data are built from it.\nH. hf-space/build_refusal.py: WRAP 46, padding 20, card 400x452 (was 463x471); asserts text >= 11 px at 342 px wide (it is 11.1) and natural width between 380 and 440; comments wrap too; the two notes of the drawn commands are shorter so a command fits in 3 lines; DESC and <title> in plain words (\"refused: the agent that did the work cannot approve it\"). PATH_FRAGMENTS built in pieces: operator_desk.scan_text on the script and on the svg gives nothing. Build is deterministic (two runs, cmp equal). Seen at 342 (phone), 440 and 1280 (picture in a 440 column), final state and mid-animation; reduced motion proven by opening the SVG itself with prefers-reduced-motion emulated (an SVG inside img does not take Chrome's emulation, the real setting does): the finished picture shows at once.\n\nREPLAY (repository root; S = $S)\n1. python3 .harness/bin/fast_tests.py .harness/tests/test_claude_plugin.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_blackboard_next_ordering.py .harness/tests/test_lifecycle_invariants.py .harness/tests/test_console_ui.py .harness/tests/test_migrate_live_lane.py   -> 132 passed\n2. python3 .harness/bin/fast_tests.py --changed   -> 697 passed, 2 skipped\n3. python3 $S/mutate_bring.py ; python3 $S/mutate_migrate.py   -> every mutation fails named tests, \"restored True\"\n4. mkdir -p $S/p2/proj; git init it; give it CLAUDE.md, .gitignore, .claude/agents/mine.md, .claude/skills/mine/SKILL.md; python3 plugins/serenissima-harness/scripts/bring_harness.py $S/p2/proj --from . --dry-run, then without --dry-run: the Added line names none of them.\n5. python3 hf-space/build_refusal.py --out X.svg twice; cmp; python3 -c \"import sys; sys.path.insert(0,'.harness/bin'); import operator_desk as od; print(od.scan_text(open('hf-space/build_refusal.py').read(),'x'))\"  -> []\n6. Console: new project (git init, migrate_project.py), then python3 .harness/bin/console.py --port <free> from its root; shots in $S/shots (console-fresh2-first.png) and the picture in $S/pic.\n7. One real session (the only one this pass): cd $S/sess4 (new empty git project) && claude -p \"/serenissima-harness:start a tiny page that says hello\" --plugin-dir \"<repo>/plugins/serenissima-harness\" --setting-sources project --model haiku --allowedTools Read Write Edit Glob Grep Agent \"Bash(python3:*)\" \"Bash(ls:*)\" \"Bash(cat:*)\" \"Bash(git:*)\" \"Bash(test:*)\" \"Bash(open:*)\"  -> hello.html written, 0 files in .harness/tasks, a fresh subagent did the closing check, last message ends with the reopen line; the summary the script printed has the new Added line (log $S/session4.jsonl; 0.19 USD).\n\nDEVIATIONS / FLAGS\n- The harness data-loss hook blocks any Bash command whose text contains the Python call that removes a folder tree, so bring_harness.py's cleanup (shutil removal of its own temp folder) and the test that follows the undo were written with the Edit tool, not with Bash. The script deletes only a folder it created in the same run (name prefix checked).\n- The recipes of flows/ are not carried (brief said to carry .harness/flows): see F.\n- Language default of the console changed for everybody (browser language on first visit), not only for newcomers: app.js and test_console_ui.py were locked for this by lock.py.\n- 54 leftover serenissima-harness-* folders sit in the machine's temp folder from runs of the OLD script before this fix (latest 06:06); not removed, they are not mine to remove.\n- Not proven: the marketplace route with the new summary on a real GitHub URL (needs the branch pushed); the new text is covered by the --from route and by one real session through --plugin-dir.\n",
+        "ts": "2026-12-26T11:27:13Z"
+      },
+      "created_at": "2026-12-26T10:38:00Z",
+      "created_by": "main",
+      "files": [
+        ".claude-plugin/marketplace.json",
+        ".claude-plugin/plugin.json",
+        "plugins/serenissima-harness/.claude-plugin/plugin.json",
+        "plugins/serenissima-harness/skills/start/SKILL.md",
+        "plugins/serenissima-harness/scripts/bring_harness.py",
+        "plugins/serenissima-harness/README.md",
+        "plugins/serenissima-harness/LICENSE",
+        ".harness/bin/migrate_project.py",
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_claude_plugin.py",
+        ".harness/tests/test_migrate_next_steps.py",
+        ".harness/tests/test_blackboard_next_ordering.py",
+        "AGENTS.md",
+        "hf-space/build_refusal.py",
+        "hf-space/refusal.svg",
+        ".harness/bin/console.py",
+        ".harness/tests/test_migrate_live_lane.py"
+      ],
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2026-12-26T10:58:58Z"
+      },
+      "completed_at": "2026-12-26T11:46:02Z",
+      "completed_by": "check-stranger"
+    },
+    "T-532": {
+      "epic": "front-door",
+      "title": "Front door 2: a picture of the refusal, drawn from a real run of the board",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-532.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "door-picture",
+        "note": "Expected: three real outputs of the board in a throwaway project, drawn as one dark terminal card; determinism; 360 px readable; final state visible without motion.\nReplay:\n  python3 hf-space/build_refusal.py --out /some/scratch/a.svg ; run it twice and cmp the two files (identical)\n  python3 hf-space/build_refusal.py   (writes hf-space/refusal.svg; same bytes)\nSaw: the real refusal printed whole (wrapped at spaces, 6 lines), the send-back and the approval, temp folder shown as ~/my-app, no time or date in any drawn line. Contrast on the card computed in the script: paper 15.5, muted 6.5, ochre 7.7, red 7.3, green 8.9 (all >= 4.5). Card 463x471, longest line 53 chars, 10.1 px text at 360 px wide (script asserts >= 9.5). Leak gate (operator_desk.scan_text + path prefixes + email) clean. Rendered through <img> at 1280 and 360 at 0.1 s, 3 s, 7.5 s and with reduced motion (Chrome flag --force-prefers-reduced-motion): the reduced-motion shot shows the full final state. No script, link, or font file in the SVG.\nShots: .../door-picture/final-1280-mid.png, final-360-end.png, s-360-100.png, s-360-3000.png, s-360-7500.png, s-360-rm.png, s-1280-*.png\nNot done: no unit test for build_refusal.py (not asked). Reduced-motion cannot be emulated for <img> by CDP emulation alone; used the Chrome flag.\n",
+        "ts": "2026-12-26T10:45:30Z"
+      },
+      "created_at": "2026-12-26T10:38:00Z",
+      "created_by": "main",
+      "files": [
+        "hf-space/build_refusal.py",
+        "hf-space/refusal.svg"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-26T10:47:26Z"
+      },
+      "completed_at": "2026-12-26T10:47:26Z",
+      "completed_by": "check-picture"
+    },
+    "T-533": {
+      "epic": "front-door",
+      "title": "Front door 3: README first screen says what it is, shows it and starts it",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-532"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-533.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "door-readme",
+        "note": "HANDOFF -> verifier (pass 3, after T-537). Expected: the README says what the install really writes (three lines in CLAUDE.md, about ten in .gitignore), names the full job of the hooks, ends the needs line with \"or another agent that can run commands\", gives the first user a way to report a failure, shows a phone picture of the console on narrow screens, defines a wave, and says one line on the name; at 390 x 844 the whole start sentence and the line on what it adds are on the first screen.\nReplay:\n  git diff HEAD -- README.md   (edits: paragraph under the start sentence; needs line and Did it fail line; What it adds (hooks, CLAUDE.md, .gitignore bullets and the paragraph below); To undo it; Watch it work (wave defined, <picture>); step 5 of If you are an agent; one name line under the divider)\n  Fresh project (git init, own CLAUDE.md and .gitignore, committed), then: python3 plugins/serenissima-harness/scripts/bring_harness.py . --from <repo>   Saw: CLAUDE.md gets exactly 4 lines (one empty, BEGIN marker, @.harness/harness-rules.md, END marker); .gitignore gets 11 lines (one empty, 10 harness lines); git diff --stat: 2 files, 15 insertions; .harness/harness-rules.md exists; .harness/ui and an empty .harness/flows exist; .claude/settings.json is new. I read migrate_project.py and bring_harness.py as they are now before writing.\n  Hook examples checked against .harness/bin/prevent_data_loss.py by running it on four payloads (script in scratch, written with the Write tool): rm -rf, git reset --hard, git push --force and git push -f each exit 2 with a block message; git status exits 0. The hook list of .claude/settings.json: lock check on Edit/Write, path guard and data-loss guard on Bash, event log on session start, every tool call and stop.\n  Leak check on README.md: operator_desk.scan_text(text, \"README.md\") = []; no emoji; no em dash in the new top (the 7 em dashes are in the old index below the divider, unchanged); none of producer, verdict, DAG, epic, sales words above the divider.\n  python3 .harness/bin/fast_tests.py .harness/tests/test_claude_plugin.py: 42 passed.\nRender: gh api markdown (mode gfm, context of the public repo) after the leak check on the final text. GitHub's output keeps the <picture> and its <source media=\"(max-width: 600px)\" srcset=\"hf-space/console-phone.png\"> (wrapped in a themed-picture element); the media query survives, so I kept the picture. Looked at 390 and 1280. At 390 the phone image shows (the narrow Live tab, tabs cut at \"A\"); at 1280 the wide image shows at 720 px. At 390 x 844 the heading, all three lines of the start sentence (the URL line scrolls sideways inside its block, as before) and the whole paragraph on what it adds are on the first screen. The hooks bullet and the CLAUDE.md bullet read as written; the log paragraph below does not repeat the bullet.\nNot run: the three plugin commands, the sentence with a real model, console.py --open (opens a browser). A full-length 390 px screenshot of the whole page hung the screenshot tool (13000 px); I shot the page in parts instead.\nDeviations and notes:\n  1. The brief names bring_harness.py in .harness/bin; it lives in plugins/serenissima-harness/scripts/.\n  2. To undo it also says: do the deleting yourself in a terminal, because once the hooks are on they refuse rm when an agent runs it (the data-loss guard blocks direct rm too; checked). Small addition to match the hooks bullet; cut it if you want it shorter.\n  3. Step 5 for agents now says \"the hooks are not on\" (it said \"the lock hook\"), because a kept settings file turns all the hooks off, not only the lock hook.\n  4. The line under the divider on the name says only what hf-space/index.html section 03 says; the old line about the name Universal Agent Harness stays below it.\n  5. My first gh api markdown call ran in the same command as a leak-check script that errored on a wrong call, so the first render went out before a clean scan; the text is the same public README text and the scan on the final text is clean. I ran the check again before looking at anything.\nOnly README.md was changed. Files outside scratch: none.\n",
+        "ts": "2026-12-26T12:18:27Z"
+      },
+      "created_at": "2026-12-26T10:38:00Z",
+      "created_by": "main",
+      "files": [
+        "README.md"
+      ],
+      "advances": [
+        {
+          "by": "door-readme",
+          "at": "2026-12-26T10:46:21Z",
+          "bases": [
+            "T-532"
+          ],
+          "outcome": "held",
+          "settled_at": "2026-12-26T10:47:26Z"
+        }
+      ],
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2026-12-26T11:12:35Z"
+      },
+      "completed_at": "2026-12-26T12:28:25Z",
+      "completed_by": "check-facts"
+    },
+    "T-534": {
+      "epic": "front-door",
+      "title": "Front door 4: public page hero, install box, card tags and thumbnail",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-532"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-534.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "door-space",
+        "note": "HANDOFF -> verifier: PASS 3 (sent back twice). EXPECTED: the line under the start box says .harness folder, a few files and three lines in CLAUDE.md; the start section matches migrate_project.py as of T-537 (rules file, three lines, hooks said completely, undo list), has the needs line and the failure link; Fig. 6 fits a phone; two plain builds byte-identical; leak gate clean; first screen shows the start box at 1280x900 and 390x844. ACTUAL: all of it, seen in screenshots.\n\nCHANGES (hf-space/build_page.py; index.html generated; hf-space/README.md; no --refresh, hf-space/data untouched, HARNESS_TESTS untouched, thumbnail.png not touched this pass)\n1. Line under the start box (page and card README): \"It adds a .harness folder, a few files and three lines in your CLAUDE.md. Nothing of yours is overwritten.\" Page keeps the link \"How to undo it\" (nowrap so it never breaks as an orphan \"undo it\" on a phone); the card says \"The page says how to undo it.\"\n2. Start section:\n   - needs line: \"What it needs: Python 3.9 or newer, git, and Claude Code or another agent that can run commands. There is nothing to install. Pick one of three ways.\"\n   - What it adds: separate bullets for .claude agents and skills, for hooks (exact words of brief3: only if no settings file; keep agents off each other's files, keep a local log, refuse commands that destroy work such as rm -rf, git reset --hard or a force push; own settings file stays as it is and the hooks stay off until added by hand), and for CLAUDE.md (\"three lines at the end of CLAUDE.md, between two markers, that load .harness/harness-rules.md: the rules your agent reads when a session starts. The file is created if it is missing\").\n   - Undo: .harness/ (it holds harness-rules.md); the three guide files and the .claude agents, skills and settings.json if it added one; in CLAUDE.md the three lines from BEGIN to END UNIVERSAL-HARNESS and the blank line before them; the .gitignore lines under the comment.\n   - Failure line at the end of the section: \"Did it fail on your machine? Open an issue with what you ran and what it printed. That helps more than a star.\" Link = the brief3 URL (ISSUE_URL constant, escaped in the attribute).\n3. Fig. 6 on a phone: removed one CSS rule (@media max-width 760: .unit width 1250px). The chart now fits the 342 px column: all 26 weeks, Jul to Dec, no sideways scroll, so the sideways hint no longer shows (the script turns it on only when the box is wider). Desktop view untouched (the rule only applied under 760 px; desktop screenshot of Fig. 6 identical). Trade: squares are about 2 px on a phone, so tapping one for its tooltip is not practical there; the table under the figure (\"The same numbers as a table\") has the same numbers.\n\nCHECKED AGAINST THE CODE\n- Ran migrate_project.py once into a fresh git project with its own CLAUDE.md and .gitignore (scratch folder): CLAUDE.md got one blank line and exactly the three lines; .harness/harness-rules.md was written; .gitignore got a comment and 9 lines; .claude/settings.json was copied because the project had none; hooks in it: log (SessionStart, PostToolUse, Stop), check_lock on Edit/Write, guard_paths and prevent_data_loss on Bash.\n- The three examples against prevent_data_loss.py: ran the hook on rm -rf build, git reset --hard, git push --force origin main, git push -f: all exit 2; git status exit 0 (probe script in the scratch folder).\n\nREPLAY\na. python3 hf-space/build_page.py ; shasum -a 256 hf-space/index.html ; again -> same hash (38a3b508...ad54). Leak gate runs inside the build.\nb. python3 -c \"import sys; sys.path.insert(0,'.harness/bin'); import operator_desk as od; [print(f, od.scan_text(open(f,encoding='utf-8').read(), f)) for f in ('hf-space/refusal.svg','hf-space/README.md','hf-space/index.html','hf-space/build_page.py')]\" -> [] each. No em dash in the three text files.\nc. git status --short hf-space/data -> empty.\nd. Screenshots (shot.mjs): first screen at 1280x900 and 390x844 show the start box and the new line; no sideways scroll at either width; Fig. 6 at 390 shows Jul to Dec.\n\nNOTES FOR THE VERIFIER\n- Limit 5 still says no test run on record (no workflow run yet).\n- The card README does not carry the failure link; brief3 names README, page and plugin README.\n",
+        "ts": "2026-12-26T12:15:57Z"
+      },
+      "created_at": "2026-12-26T10:38:00Z",
+      "created_by": "main",
+      "files": [
+        "hf-space/build_page.py",
+        "hf-space/index.html",
+        "hf-space/README.md",
+        "hf-space/thumbnail.png"
+      ],
+      "advances": [
+        {
+          "by": "door-space",
+          "at": "2026-12-26T10:45:53Z",
+          "bases": [
+            "T-532"
+          ],
+          "outcome": "held",
+          "settled_at": "2026-12-26T10:47:26Z"
+        }
+      ],
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2026-12-26T11:12:35Z"
+      },
+      "completed_at": "2026-12-26T12:28:39Z",
+      "completed_by": "check-facts"
+    },
+    "T-535": {
+      "epic": "front-door",
+      "title": "Front door 5: the author's personal web page points to the harness",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-532"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-535.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "door-web",
+        "note": "Returned for one word, done. In the scratch clone of the author's personal web page (outside this repository), the showcase item 02 link text \"Public page\" is now \"See it work\"; the arrow and the link target are unchanged. The prepared commit was amended (now f18ff05, was 4b0cc27), same message and trailer, nothing pushed.\nReplay: in the clone, git diff 4b0cc27 HEAD shows exactly one changed line in site/src/components/site/Overview.astro, and git show --stat HEAD still lists the same 2 files (Overview.astro, agent-harness.mdx). In site/, npm run build passes (17 pages).\nSeen: built site served with astro preview, item 02 at 1280 px and at 390 px: the link reads \"See it work\", sits between the case study link and the GitHub link, no horizontal overflow at either width. Preview stopped.\n",
+        "ts": "2026-12-26T11:14:29Z"
+      },
+      "created_at": "2026-12-26T10:38:00Z",
+      "created_by": "main",
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2026-12-26T11:12:35Z"
+      },
+      "completed_at": "2026-12-26T12:29:56Z",
+      "completed_by": "check-facts"
+    },
+    "T-536": {
+      "epic": "front-door",
+      "title": "Front door 6: the test suite runs on GitHub for Linux and macOS",
+      "status": "review",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-536.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "door-readme",
+        "note": "Expected: a valid read-only workflow; each run step executed by hand in a fresh clone with the same result; nothing needs a secret.\nFile: .github/workflows/tests.yml. Triggers: pull_request and push to main. permissions: contents read. Matrix: ubuntu-latest and macos-latest, Python 3.9 and 3.13, timeout 30 minutes, fail-fast off, concurrency cancels older runs of the same ref. Actions at the current major, looked up with gh api repos/<action>/releases/latest on 2026-12-26: actions/checkout v7 (v7.0.1), actions/setup-python v7 (v7.1.0), actions/setup-node v7 (v7.2.0); the v7 tag exists for each. Node 24 (cronsplain needs 18 or newer, and three console UI tests use node). fetch-depth 0 because test_precedent_migration reads commit e8b76e2 with git show and skips on a shallow clone. No secrets, no write permission, no token use beyond the default read.\nSteps, by hand, in a fresh clone of the working tree (git clone of the repo, then the working tree files copied over and committed there, so that HEAD equals what a pull request would hold), with an empty git config (GIT_CONFIG_GLOBAL=/dev/null, no identity, as on a runner), system Python 3.9.6, node 24.15, ssh-keygen present:\n  1. python -m pip install pytest: ok\n  2. python .harness/bin/fast_tests.py (the one full run): 3 failed, 1640 passed, 6 skipped in 109 s. The 3 failures were mine: I had put HOME inside the temp folder, and test_console redacts temp paths before home paths. With HOME as on a runner, python .harness/bin/fast_tests.py test_console.py: 29 passed. I did not repeat the full run (rule: once).\n  3. python -m unittest discover -s projects/mdtoc/tests -t projects/mdtoc: Ran 74 tests, OK\n  4. cd projects/cronsplain && npm test: tests 99, pass 99, fail 0\n  The YAML parses (Ruby YAML; no actionlint on this machine).\nNeeds no git identity: the tests that commit set their own. Skips on 3.9: the tomllib tests (Python 3.11 or newer); they run on 3.13.\nCannot prove here: the Linux path, Python 3.13, macOS arm64 runners, and the speed on a 2 to 4 core runner (full suite took 109 s on a ten-core machine; 30 minutes is a generous bound). Only a push shows it. The README badge says only that the workflow exists and shows its latest result.\n",
+        "ts": "2026-12-26T10:57:19Z"
+      },
+      "created_at": "2026-12-26T10:39:37Z",
+      "created_by": "main",
+      "files": [
+        ".github/workflows/tests.yml"
+      ]
+    },
+    "T-537": {
+      "epic": "front-door",
+      "title": "Front door 7: the install adds three lines to CLAUDE.md, not the whole rule book",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-531"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-537.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "door-plugin",
+        "note": "T-537 handoff (producer: door-plugin). Expected before acting: the install writes .harness/harness-rules.md (bytes of claude.md) and adds one empty line plus three lines to CLAUDE.md; each new test fails when its target is broken. Actual: matches; 26 hand-made breakages are all caught (list below).\n\nREPLAY (run from the repository root; S is any empty scratch folder)\n1. Tests of the files touched:\n   python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py .harness/tests/test_lifecycle_invariants.py .harness/tests/test_advance_start.py .harness/tests/test_sync_pr3_coverage.py\n   saw: 160 passed.\n   python3 .harness/bin/fast_tests.py --changed   saw: 725 passed, 2 skipped.\n2. The three lines, by hand, in a project with its own CLAUDE.md without a final newline:\n   mkdir $S/p && cd $S/p && git init -q . && printf '# mine\\nlast line' > CLAUDE.md && printf 'node_modules/' > .gitignore\n   python3 plugins/serenissima-harness/scripts/bring_harness.py $S/p --from . --dry-run   (run from the repository root, --from takes the root)\n   python3 plugins/serenissima-harness/scripts/bring_harness.py $S/p --from .\n   saw: CLAUDE.md = original + \"\\n\\n\" + 3 lines; the summary says \"the last 4 lines of the file: one empty line, then <!-- BEGIN UNIVERSAL-HARNESS -->, @.harness/harness-rules.md and <!-- END UNIVERSAL-HARNESS -->, and your last line had no newline at its end, so one newline was added after it: remove that newline too\"; cmp $S/p/.harness/harness-rules.md claude.md is identical. The undo, followed to the letter, is run by test_a_file_without_a_final_newline_is_said_so_and_the_undo_gives_it_back and test_following_the_undo_text_gives_the_original_files_back_byte_for_byte (both byte-exact, CLAUDE.md and .gitignore).\n3. Second-hand install: test_migrate_next_steps.py::MigrateRules::test_a_second_hand_install_carries_the_rules_and_none_of_the_first_projects_notes (a private line in the first project's CLAUDE.md appears in no file of the second project) and ::test_a_source_set_up_by_an_older_install_gives_only_what_is_between_its_markers.\n4. Wave close before and after (a git project with its own CLAUDE.md, set up with the old and the new migrate_project.py, then python3 .harness/bin/close_checks.py wave-close): same 15 held tools, same movable one (recontext.py), same 16 idle, same counts. Only three \"named by\" entries changed: close_checks.py, fast_tests.py and notify.py are now named by .harness/harness-rules.md instead of CLAUDE.md (close_checks.py does a git grep that includes untracked files and .harness/harness-rules.md is not ignored). Right as it is.\n5. Real session (haiku, no tools, --setting-sources project) in a fresh git project with a 2-line CLAUDE.md set up with bring_harness.py --from the working tree. Prompt: \"Without using any tool: in this project, when should you not open the task board, and which file defines the topology? One line.\" Answer: \"Never hand-edit `.harness/blackboard.json`: only mutate it via `blackboard.py`; the topology is defined in `ORCHESTRATION.md`.\" Control (same project with only its own CLAUDE.md, no harness): \"I don't see information about a task board or topology file ...\". Evidence files in the producer's scratch folder: real-session.txt, control-session.txt.\n6. Breakages by hand: python3 <scratch>/mutate.py (the producer's scratch). 26 edits (load line, blank line, rules bytes, bare project, final newline added/said, markers present, own CLAUDE.md preferred as source, older-install markers, ignore line hides rules, count off by one, newline note, marker names, new-file label, blank line not counted, clone error last line / advice, event reason, exit code, board sentence, picture sentence, README limit / time range / console command / limit differing from the repository README, rules file not refused as a discardable file): each makes at least one test fail; the files were restored and compared byte for byte.\n\nWHAT CHANGED\n- .harness/bin/migrate_project.py: rules to .harness/harness-rules.md (byte for byte); three lines in CLAUDE.md (one empty line first when the file has content; one newline first when there was no final newline, said in the report); markers present: untouched, also with --force (rules file still written); source with .harness/harness-rules.md: that file is the spec, its CLAUDE.md is never read; source set up by an older install: only the text between its markers; claude.md is now looked up before CLAUDE.md so the report names the right file. Docstring, report lines and dry-run plan updated.\n- plugins/serenissima-harness/scripts/bring_harness.py: summary and undo exact for the new block (count includes the empty line, marker names, new-file label, no-final-newline sentence for CLAUDE.md and .gitignore), line when the markers were already there, \"the hooks are not on\" (was \"the lock hook\"); git failure prints the first \"fatal:\" line (else the first line) and keeps the advice.\n- plugins/serenissima-harness/skills/start/SKILL.md step 2 and plugins/serenissima-harness/README.md: three lines in CLAUDE.md, hooks said completely (examples checked against prevent_data_loss.py: exit 2 for each), what it needs in one line, the install prints what it added and how to undo it, the \"Did it fail\" line with the issue link, \"By hand\" heading.\n- Also (fix for something that got worse): .harness/bin/blackboard.py discardable_refusal now refuses .harness/harness-rules.md like claude.md (before, the rule book of an adopter's project was in CLAUDE.md, which was refused). Test case added to test_advance_start.py. Locks taken by hand: blackboard.py, test_advance_start.py, test_claude_plugin.py, hf-space/refusal.svg (read, and briefly broken and restored in the breakage run).\n- Tests: test_migrate_next_steps.py (class MigrateRules, 12 tests), test_claude_plugin.py (class PluginWords, 8 tests, plus 7 in BringHarness; the undo helper is byte-exact), test_lifecycle_invariants.py (event producer_check_refused with its sentence and exit code 1; refusal.svg joined contains the sentence the board prints for T-001 and builder, skipped with a reason when hf-space is not in the tree).\n\nNOT DONE / FOR THE COORDINATOR\n- README.md (root), hf-space/build_page.py and hf-space/index.html still say \"the block between BEGIN and END UNIVERSAL-HARNESS\" and \"a few lines at the end of CLAUDE.md\" (T-533, T-534 own them); the line \"the hook that keeps agents off each other's files\" in README.md is also incomplete (brief3).\n- .claude/agents/*.md name `claude.md` as the spec; in an adopter project the rules are .harness/harness-rules.md. Not changed (not in the task's files).\n- A project set up from another adopter's checkout also carries that adopter's own .claude/settings.json, agents and skills (the migration copies .claude/ from its source). Not in scope; worth a task.\n- The plugin README no longer says \"no hosted service, no extra API keys\" (brief3: what it needs is one line); the root README still does.\n",
+        "ts": "2026-12-26T12:10:36Z"
+      },
+      "created_at": "2026-12-26T11:59:44Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/migrate_project.py",
+        "plugins/serenissima-harness/scripts/bring_harness.py",
+        "plugins/serenissima-harness/skills/start/SKILL.md",
+        "plugins/serenissima-harness/README.md",
+        ".harness/tests/test_claude_plugin.py",
+        ".harness/tests/test_migrate_next_steps.py",
+        ".harness/tests/test_lifecycle_invariants.py",
+        ".harness/tests/test_sync_pr3_coverage.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-26T12:22:36Z"
+      },
+      "completed_at": "2026-12-26T12:22:36Z",
+      "completed_by": "check-stranger"
+    },
+    "T-538": {
+      "epic": "front-door",
+      "title": "Front door 8: the suite passes twice in a row on a fresh clone",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-537"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-538.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "T-538 handoff (producer: main). Commits a2b3f2e and a9fc785, plus the You need edit inside 16c1e50.\nExpected before acting: a fresh clone passes the full suite with 0 failures.\nActual, first try at 8df0c92: 1 failed, 1685 passed, 5 skipped. Cause: the hook test of T-531 ran the guard with the repository as the workspace and left three refusals that never happened in the clone's own log. After a2b3f2e: 1685 passed, 6 skipped. A second run in the same clone would then have failed again, because the first run writes its own tests_run line; found by running the one test by hand. After a9fc785: 1685 passed, 6 skipped, twice.\nWorking tree: 1687 passed, 4 skipped.\nBreakage tried: an old log with five kinds makes the second test fail, as it should.\nSide effect to know: before the fix, runs of the hook test on this machine left at least 16 sets of three data_loss_action_blocked events dated 2026-12-26 with agent codex in the live event log. They are test probes, not refusals. The log is append-only evidence, so they stay, and this note says what they are.\n",
+        "ts": "2026-12-26T12:41:38Z"
+      },
+      "created_at": "2026-12-26T12:41:38Z",
+      "created_by": "main",
+      "files": [
+        ".harness/tests/test_claude_plugin.py",
+        ".harness/tests/test_precedent_distinguish.py",
+        "hf-space/build_page.py",
+        "hf-space/index.html"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-26T12:51:07Z"
+      },
+      "completed_at": "2026-12-26T12:51:07Z",
+      "completed_by": "check-stranger"
     }
   }
 }

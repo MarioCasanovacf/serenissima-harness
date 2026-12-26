@@ -1,0 +1,49 @@
+{
+  "id": "T-535",
+  "title": "Front door 5: the author's personal web page points to the harness",
+  "description": "Prepared in a scratch copy outside this repository; nothing here changes. Links to the repository and the public page, the same words as the README, and no claim the records do not support.",
+  "acceptance_criteria": [
+    "Prepared as a commit in a scratch clone, nothing pushed",
+    "The site builds",
+    "No claim about cost that the records contradict",
+    "Links to the repository and to the public page work"
+  ],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-26T10:59:30Z",
+      "agent": "door-web",
+      "note": "Plan: new clone of the author's personal web page in scratch, branch harness-front-door, edit showcase item, bullet, case study, build, shots, commit locally."
+    },
+    {
+      "ts": "2026-12-26T11:03:07Z",
+      "agent": "door-web",
+      "note": "HANDOFF -> verifier: Prepared in a scratch clone of the author's personal web page (outside this repository), branch harness-front-door, one local commit 4b0cc27 on top of d99e2dc. Nothing pushed. Replay: git show 4b0cc27 --stat in the scratch clone, then npm ci and npm run build in its site/ folder (both pass).\nChanged (2 files):\n1. Showcase item 02: was \"Cost-Efficient AI Agent Infrastructure\" with the line \"Shifted the vast majority of AI query costs to cheaper model tiers\". Now: name Serenissima Harness, tagline, one sentence of what it is, the number 41 of 258 handoffs sent back (about 1 in 6) with its limit (local log, one person's repository, mostly the harness working on itself, snapshot of 26 December 2026), links to the public page, the GitHub repository and the case study. Nothing put in place of the cost claim. Provenance line now \"Open source\" (was \"Internal tooling\").\n2. Bullet that names the harness: \"coordination harness\" links to the public page; its provenance line also changed to \"Open source\".\n3. Case study: one Update block at the top, 86 words, 26 December 2026: new name, the two links, 9 to 34 command-line tools, the 1 in 6 count with its limit, and a line that the cost routing in the July text is design intent (frontier models used about half of the raw tokens, token_share.py: 51.1%). July text unchanged. No July sentence edited: the lede and section 01 describe the design and hedge the savings themselves, so I did not judge them false. The case-study catalogue summary in studies.ts also describes design and was left alone.\nPicture: refusal.svg left out. No showcase item on the site has a picture, and a dark 463 by 471 terminal would break the page's paper-and-ink design.\nSeen: built site served with astro preview on a free port, shots at 1280 and 390 px (the site has no dark mode), no horizontal overflow; both external links and the case study route answered 200; the preview server was stopped by its pid.\nNot touched, for the verifier: the same bullet still says the governance layer lets an enterprise trust AI \"unsupervised\", which the limits of the harness (not a sandbox, the checker is also a model) do not support; the site wording was out of scope.\n"
+    },
+    {
+      "ts": "2026-12-26T11:12:35Z",
+      "agent": "main",
+      "note": "SENT BACK by the coordinator, joining two readers.\nOne change: the link text \"Public page\" reads like a draft; call it \"See it work\". The rest was checked: the build passes, the links answer, the removed claim is gone from the item.\n"
+    },
+    {
+      "ts": "2026-12-26T11:13:38Z",
+      "agent": "door-web",
+      "note": "Rename link text Public page to See it work, amend, rebuild, look at 1280 and 390"
+    },
+    {
+      "ts": "2026-12-26T11:14:29Z",
+      "agent": "door-web",
+      "note": "HANDOFF -> verifier: Returned for one word, done. In the scratch clone of the author's personal web page (outside this repository), the showcase item 02 link text \"Public page\" is now \"See it work\"; the arrow and the link target are unchanged. The prepared commit was amended (now f18ff05, was 4b0cc27), same message and trailer, nothing pushed.\nReplay: in the clone, git diff 4b0cc27 HEAD shows exactly one changed line in site/src/components/site/Overview.astro, and git show --stat HEAD still lists the same 2 files (Overview.astro, agent-harness.mdx). In site/, npm run build passes (17 pages).\nSeen: built site served with astro preview, item 02 at 1280 px and at 390 px: the link reads \"See it work\", sits between the case study link and the GitHub link, no horizontal overflow at either width. Preview stopped.\n"
+    },
+    {
+      "ts": "2026-12-26T12:28:42Z",
+      "agent": "check-facts",
+      "note": "check-facts pass 3: read the two commits, check the new Applied ML sentence against the harness, the study body count, the build and the bullet at 1280 and 390."
+    },
+    {
+      "ts": "2026-12-26T12:29:56Z",
+      "agent": "check-facts",
+      "note": "VERDICT (check-facts, pass 3): approved. Nothing false, broken, leaked or lost.\nExpected: the new Applied ML sentence is true of this harness; the study body says twenty-six; the site builds; the bullet reads well at 1280 and 390.\nSeen:\n- Two commits on top of d99e2dc (f18ff05 and 355d782). Second one changes two lines: the Applied ML bullet in Overview.astro and 25 to 26 in studies.ts.\n- New sentence: \"Every handoff, refusal and override leaves a record, so a person can check the work before trusting it.\" True of this harness. In a migrated scratch project: a handoff by one agent, then the same agent trying to mark it done (refused), then the override with a note. events.jsonl holds task_handoff, producer_check_refused (with the refusal text) and producer_check_overridden (with the note), and the task file keeps the handoff and notes. The sentence claims a record a person can check, not that the record cannot be forged; the harness limits (agent names are labels) are stated on the public page and the removed \"trust unsupervised\" claim is gone from the built page.\n- The study body says twenty-six accepted evolutions (line 279) and twenty-six mutations (line 604); the dek now says 26. No \"25 accepted\" is left in site/src or in the built output.\n- Build in a copy of the clone (npx astro build, node_modules linked): exit 0, 17 pages. The built home page carries the new sentence once and has no \"trust unsupervised\".\n- Screenshots of the built site served under its /Portfolio base, reveal animations forced visible with the JS argument: at 1280 the Applied ML bullet sits in the middle column, the new sentence ends the paragraph, no overflow; at 390 the bullet reads in one column, no overflow.\n- The other cost sentences of the July text stay by decision of the author; not returned for them.\nMinor, for the operator: both web commits end with \"Co-Authored-By: Claude Code <noreply@anthropic.com>\". Use the attribution line the session requires when the commit is made final.\n"
+    }
+  ]
+}
