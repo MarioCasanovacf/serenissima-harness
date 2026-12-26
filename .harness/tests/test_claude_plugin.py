@@ -220,12 +220,20 @@ class PluginWords(unittest.TestCase):
         self.assertNotIn("a block in `CLAUDE.md`", self.skill)
 
     def test_the_hook_examples_are_refused_by_the_guard(self):
+        """The guard logs each refusal in the project it is told about. Tell it about a
+        temporary one: these are not real refusals, and this repository's log is evidence."""
         tool = ROOT / ".harness" / "bin" / "prevent_data_loss.py"
-        for command in ("rm -rf build", "git reset --hard HEAD~1", "git push --force origin main"):
-            r = subprocess.run([sys.executable, str(tool)], capture_output=True, text=True,
-                               input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command},
-                                                 "cwd": str(ROOT)}))
-            self.assertEqual(r.returncode, 2, command)
+        examples = ("rm -rf build", "git reset --hard HEAD~1", "git push --force origin main")
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {k: v for k, v in os.environ.items()
+                   if k not in ("CLAUDE_PROJECT_DIR", "CODEX_WORKSPACE_ROOT", "CODEX_PROJECT_DIR")}
+            for command in examples:
+                r = subprocess.run([sys.executable, str(tool)], capture_output=True, text=True, env=env,
+                                   input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command},
+                                                     "cwd": tmp}))
+                self.assertEqual(r.returncode, 2, command)
+            log = Path(tmp) / ".harness" / "logs" / "events.jsonl"
+            self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()), len(examples))
 
     def test_the_install_prints_what_it_added_and_how_to_undo_and_the_failure_link(self):
         self.assertIn("the install prints exactly what it added and how to undo it", self.flat)
