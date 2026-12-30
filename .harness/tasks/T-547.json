@@ -1,0 +1,24 @@
+{
+  "id": "T-547",
+  "title": "First use 2: agents of three companies on one board, one real run",
+  "description": "One throwaway project, one board: one agent builds, an agent of another company checks. Record what the board refused and what the checker found. Nothing invented.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T09:21:30Z",
+      "agent": "main",
+      "note": "Plan: publish the recorded run (projects/three-companies), a section for whoever answers for the code (README and public page) that quotes the real notes of T-002, checked by the builder and by a test; mark a forced approval in the committed task file (FORCED APPROVAL). Expected: six test files green, no private paths, the page rebuilds without --refresh."
+    },
+    {
+      "ts": "2026-12-30T09:22:07Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Changed: projects/three-companies/ (new: the recorded run of 30 December 2026, the picture, the project as the agents left it); README.md and the public page have the section 'If you have to answer for the code', which quotes four notes of T-002 word for word (the page builder refuses a quote that is not in board.json, and test_the_record_in_the_front_door_is_the_real_one checks README and page); the limits say that the hooks do not stop a normal push and where the suite runs; blackboard.py saves the note of --override-producer-check with the mark FORCED APPROVAL, because the task file is committed and events.jsonl is not. Replay: fast_tests.py test_migrate_next_steps.py test_claude_plugin.py test_lifecycle_invariants.py test_advance_start.py test_claim_locks.py test_blackboard_confirmation_gate.py (expect 233 passed); in projects/three-companies/splitbill: python3 -m unittest discover -s tests (24 OK). Hand-made breaks on a copy (no mark, mark always, README misquote, page misquote, builder misquote) were all caught."
+    },
+    {
+      "ts": "2026-12-30T09:23:39Z",
+      "agent": "check-three-companies",
+      "note": "VERIFIED: facts of section and run README match board.json and events.jsonl (2 min 15 s from first claim to last done; lock_busy on README.md; T-002 rejected, repaired, approved by the other agent; 30000 random groups note; three first-time approvals by another company). Installed in a temp git project: task files and blackboard.json not ignored; forced approval refused without --note, with it the task file carries FORCED APPROVAL; AGENTS.md and harness-rules.md head both say push or publish only when asked; hooks match only force pushes; NIST page says authorizing a paycheck should not also prepare it. fast_tests 233 passed; splitbill 24 OK. Page at 1280 and 390: no cut, overlap or sideways scroll. No private data in projects/three-companies or the svg. Remarks: the sentence 'started Codex a second time' is not visible in events.jsonl; the label 'waits: Codex holds README.md' in the picture sits beside the settle-up bar, though the wait was Claude Code on the CSV reader."
+    }
+  ]
+}

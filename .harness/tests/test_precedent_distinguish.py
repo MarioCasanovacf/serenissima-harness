@@ -331,14 +331,19 @@ class TheEventTypeQuestion(unittest.TestCase):
         """The decisive evidence: if clause 3 governed log kinds, this harness would already
         be in violation, and it is not."""
         log = ROOT / ".harness" / "logs" / "events.jsonl"
-        if not log.is_file():
-            self.skipTest("no live event log in this checkout")
-        kinds = set()
-        for line in log.read_text(encoding="utf-8").splitlines():
+        events = []
+        for line in log.read_text(encoding="utf-8").splitlines() if log.is_file() else []:
             try:
-                kinds.add(json.loads(line).get("event"))
+                events.append(json.loads(line))
             except json.JSONDecodeError:
                 continue
+        # The log is git-ignored: a clone has none, or a young one that starts with its first
+        # command. Only a log that was already running when PR-022 was published can testify.
+        published = "2026-08-12T20:47:23Z"
+        if not events or events[0].get("ts", "") > published:
+            self.skipTest("events.jsonl is git-ignored and this clone's log does not reach back "
+                          "to " + published + " (PR-022)")
+        kinds = {event.get("event") for event in events}
         self.assertGreater(len(kinds), 6,
                            "if the log carried six or fewer kinds this argument would need "
                            "different evidence")

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 452" width="400" height="452" role="img" aria-labelledby="t d">
+<title id="t">refused: the agent that did the work cannot approve it</title>
+<desc id="d">A terminal. First, an agent called builder runs blackboard.py update T-001 with status done, to close its own task, and the board refuses: the agent that did the work cannot approve it, a different agent must. Then an agent called checker finds that the login page accepts an empty password and sends the task back. builder fixes it and hands it over again, and checker approves it: the board accepts done from checker.</desc>
+<style>text{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace;font-size:13px;white-space:pre}
+@media (prefers-reduced-motion:no-preference){
+.c,.k,.o{animation:in .5s ease-out backwards}
+.m1 .c{animation-delay:0.00s}
+.m1 .k{animation-delay:0.55s}
+.m1 .o{animation-delay:1.25s}
+.m2 .c{animation-delay:2.10s}
+.m2 .k{animation-delay:2.65s}
+.m2 .o{animation-delay:3.35s}
+.m3 .c{animation-delay:4.20s}
+.m3 .k{animation-delay:4.75s}
+.m3 .o{animation-delay:5.45s}
+@keyframes in{from{opacity:0}to{opacity:1}}
+}</style>
+<rect x="0.5" y="0.5" width="399" height="451" fill="#1A1814" stroke="#3C3833"/>
+<g class="m1">
+<text class="c" x="20" y="37.0" xml:space="preserve"><tspan fill="#A39C90"># builder says T-001 (a login page) is done</tspan></text>
+<text class="k" x="20" y="56.0" xml:space="preserve"><tspan fill="#D9A05B">$</tspan><tspan fill="#F4EFE6"> blackboard.py update T-001 --status done \</tspan></text>
+<text class="k" x="20" y="75.0" xml:space="preserve"><tspan fill="#F4EFE6">    --agent builder</tspan></text>
+<text class="o" x="20" y="94.0" xml:space="preserve"><tspan fill="#F08A7E">refused: T-001 was handed off by 'builder'.</tspan></text>
+<text class="o" x="20" y="113.0" xml:space="preserve"><tspan fill="#F08A7E">The agent that did the work cannot approve it.</tspan></text>
+<text class="o" x="20" y="132.0" xml:space="preserve"><tspan fill="#F08A7E">A different agent must mark it done, or pass</tspan></text>
+<text class="o" x="20" y="151.0" xml:space="preserve"><tspan fill="#F08A7E">--override-producer-check with a --note that</tspan></text>
+<text class="o" x="20" y="170.0" xml:space="preserve"><tspan fill="#F08A7E">says why.</tspan></text>
+</g>
+<g class="m2">
+<text class="c" x="20" y="202.0" xml:space="preserve"><tspan fill="#A39C90"># checker finds a hole and sends it back</tspan></text>
+<text class="k" x="20" y="221.0" xml:space="preserve"><tspan fill="#D9A05B">$</tspan><tspan fill="#F4EFE6"> blackboard.py update T-001 --status open \</tspan></text>
+<text class="k" x="20" y="240.0" xml:space="preserve"><tspan fill="#F4EFE6">    --agent checker \</tspan></text>
+<text class="k" x="20" y="259.0" xml:space="preserve"><tspan fill="#F4EFE6">    --note "sent back: empty password gets in"</tspan></text>
+<text class="o" x="20" y="278.0" xml:space="preserve"><tspan fill="#D9A05B">updated T-001: status=open; note appended to</tspan></text>
+<text class="o" x="20" y="297.0" xml:space="preserve"><tspan fill="#D9A05B">~/my-app/.harness/tasks/T-001.json</tspan></text>
+</g>
+<g class="m3">
+<text class="c" x="20" y="329.0" xml:space="preserve"><tspan fill="#A39C90"># fixed, handed over again; checker approves</tspan></text>
+<text class="k" x="20" y="348.0" xml:space="preserve"><tspan fill="#D9A05B">$</tspan><tspan fill="#F4EFE6"> blackboard.py update T-001 --status done \</tspan></text>
+<text class="k" x="20" y="367.0" xml:space="preserve"><tspan fill="#F4EFE6">    --agent checker \</tspan></text>
+<text class="k" x="20" y="386.0" xml:space="preserve"><tspan fill="#F4EFE6">    --note "an empty password is refused now"</tspan></text>
+<text class="o" x="20" y="405.0" xml:space="preserve"><tspan fill="#86C5A0">updated T-001: status=done; note appended to</tspan></text>
+<text class="o" x="20" y="424.0" xml:space="preserve"><tspan fill="#86C5A0">~/my-app/.harness/tasks/T-001.json</tspan></text>
+</g>
+</svg>

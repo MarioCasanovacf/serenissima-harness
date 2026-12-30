@@ -513,6 +513,48 @@ class TestSessionGroups(Fixture):
         self.assertTrue(pid_dead(pid, 0), "the driver survived stop")
 
 
+class TestDriverIsRecognised(unittest.TestCase):
+    """stop() signals only a process it recognises as its own driver. A cut command line, or a
+    machine without ps, must not hide it: the run would be marked stopped and its agents live on."""
+
+    LINE = "/usr/bin/python3 " + "/a/long/path" * 12 + "/flow_runner.py --root demo-root _drive demo-1"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.base = pathlib.Path(self._tmp.name)
+        self.bin = self.base / "bin"
+        self.bin.mkdir()
+        for patcher in (mock.patch.object(fr, "PROC_DIR", str(self.base / "proc")),
+                        mock.patch.dict(os.environ, {"PATH": str(self.bin)})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def fake_proc(self, argv):
+        d = self.base / "proc" / str(os.getpid())
+        d.mkdir(parents=True)
+        (d / "cmdline").write_bytes(b"".join(a + b"\0" for a in argv))
+
+    @unittest.skipIf(os.name == "nt", "the fake ps is a shell script")
+    def test_a_ps_that_cuts_at_80_columns_does_not_hide_the_driver(self):
+        ps = self.bin / "ps"
+        ps.write_text('#!/bin/sh\nline="{}"\ncase " $* " in\n*" -ww "*) printf "%s\\n" "$line" ;;\n'
+                      '*) printf "%.80s\\n" "$line" ;;\nesac\n'.format(self.LINE))
+        ps.chmod(0o755)
+        self.assertEqual(fr._command_line(os.getpid()).strip(), self.LINE)
+        self.assertTrue(fr._is_our_driver(os.getpid()))
+
+    def test_proc_is_enough_on_a_machine_without_ps(self):
+        self.fake_proc(self.LINE.encode().split() + [b"\xff not UTF-8"])
+        self.assertTrue(fr._is_our_driver(os.getpid()))
+
+    def test_another_program_and_a_line_that_cannot_be_read_are_not_ours(self):
+        self.assertFalse(fr._is_our_driver(os.getpid()))  # no /proc entry and no ps
+        self.fake_proc([b"/usr/bin/python3", b"server.py"])
+        self.assertFalse(fr._is_our_driver(os.getpid()))
+        self.assertFalse(fr._is_our_driver(None))
+
+
 class TestGateAndStop(Fixture):
     def test_the_gate_names_the_tests_that_failed(self):
         (self.root / ".harness" / "bin" / "fast_tests.py").write_text(

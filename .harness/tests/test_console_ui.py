@@ -37,6 +37,16 @@ class TestLanguages(unittest.TestCase):
         self.assertEqual(sorted(keys - set(self.es)), [])
         self.assertEqual(sorted(keys - set(self.en)), [])
 
+    def test_first_visit_follows_the_browser_language_and_a_choice_is_kept(self):
+        """A stranger whose browser is English must not meet a Spanish page first."""
+        js = (UI / "app.js").read_text(encoding="utf-8")
+        start = js.index('var lang = ')
+        block = js[start:js.index("S.lang = lang", start)]
+        self.assertIn("navigator.language", block)
+        self.assertRegex(block, r'/\^es/i\.test\(navigator\.language[^)]*\) \? "es" : "en"')
+        self.assertIn('localStorage.getItem("harness-console-lang") || lang', block)
+        self.assertNotIn('|| "es"', block)
+
     def test_placeholders_match_between_languages(self):
         for k in self.es:
             self.assertEqual(sorted(re.findall(r"\{(\w+)\}", self.es[k])),

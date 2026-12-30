@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 456 726" width="456" height="726" role="img" aria-labelledby="t d">
+<title id="t">Three companies, one board: an agent of one company sent back the work of another</title>
+<desc id="d">Time runs down, in three columns: Codex, Antigravity and Claude Code. Codex builds the CSV reader; Claude Code checks it and sends it back because it blames line 1 when the error is on line 3; Claude Code repairs it; and Codex, not the agent that repaired it, approves it. Claude Code waits at 0:12 because Codex holds README.md. All four tasks are approved by an agent other than the one that built them.</desc>
+<style>text{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace;font-size:14.7px;white-space:pre}</style>
+<rect x="0.5" y="0.5" width="455" height="725" rx="6" fill="#1A1814" stroke="#3C3833"/>
+<text x="7.0" y="30.0" fill="#F4EFE6" font-size="17.5" font-weight="bold">Three companies, one board</text>
+<text x="7.0" y="54.0" fill="#F08A7E" font-weight="bold" textLength="309.73" lengthAdjust="spacingAndGlyphs">Claude Code sent back Codex's work.</text>
+<text x="7.0" y="71.9" fill="#86C5A0" textLength="353.98" lengthAdjust="spacingAndGlyphs">All 4 tasks approved by another company.</text>
+<line x1="42.4" y1="128.0" x2="451.0" y2="128.0" stroke="#2E2A25" stroke-width="1"/>
+<text x="40.4" y="133.1" fill="#A39C90" text-anchor="end" textLength="35.40" lengthAdjust="spacingAndGlyphs">0:00</text>
+<line x1="42.4" y1="245.0" x2="451.0" y2="245.0" stroke="#2E2A25" stroke-width="1"/>
+<text x="40.4" y="250.1" fill="#A39C90" text-anchor="end" textLength="35.40" lengthAdjust="spacingAndGlyphs">0:30</text>
+<line x1="42.4" y1="362.0" x2="451.0" y2="362.0" stroke="#2E2A25" stroke-width="1"/>
+<text x="40.4" y="367.1" fill="#A39C90" text-anchor="end" textLength="35.40" lengthAdjust="spacingAndGlyphs">1:00</text>
+<line x1="42.4" y1="479.0" x2="451.0" y2="479.0" stroke="#2E2A25" stroke-width="1"/>
+<text x="40.4" y="484.1" fill="#A39C90" text-anchor="end" textLength="35.40" lengthAdjust="spacingAndGlyphs">1:30</text>
+<line x1="42.4" y1="596.0" x2="451.0" y2="596.0" stroke="#2E2A25" stroke-width="1"/>
+<text x="40.4" y="601.1" fill="#A39C90" text-anchor="end" textLength="35.40" lengthAdjust="spacingAndGlyphs">2:00</text>
+<text x="44.4" y="100.0" fill="#F4EFE6" font-weight="bold" textLength="44.25" lengthAdjust="spacingAndGlyphs">Codex</text>
+<text x="156.9" y="100.0" fill="#F4EFE6" font-weight="bold" textLength="97.34" lengthAdjust="spacingAndGlyphs">Antigravity</text>
+<text x="266.2" y="100.0" fill="#F4EFE6" font-weight="bold" textLength="97.34" lengthAdjust="spacingAndGlyphs">Claude Code</text>
+<line x1="5.0" y1="107.0" x2="451.0" y2="107.0" stroke="#8A8378" stroke-width="1"/>
+<path d="M53.4 252.8 V264.8 H266.7 V328.7 M266.7 362.0 V385.4 M258.2 404.8 H52.9 V434.0" fill="none" stroke="#1A1814" stroke-width="6" stroke-linejoin="round"/>
+<rect x="44.4" y="128.0" width="108.5" height="62.4" rx="3" fill="#46413A"/>
+<text x="46.9" y="143.4" fill="#F4EFE6" textLength="61.95" lengthAdjust="spacingAndGlyphs">amounts</text>
+<rect x="156.9" y="159.2" width="84.6" height="237.9" rx="3" fill="#46413A"/>
+<text x="159.4" y="174.6" fill="#F4EFE6" textLength="79.64" lengthAdjust="spacingAndGlyphs">settle up</text>
+<rect x="369.7" y="335.7" width="80.0" height="25.3" rx="3" fill="#1A1814" stroke="#8A8378" stroke-width="1.5"/>
+<path d="M372.2 348.8 l3 3.2 l6 -7.4" fill="none" stroke="#86C5A0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="382.2" y="353.5" fill="#F4EFE6" textLength="61.95" lengthAdjust="spacingAndGlyphs">amounts</text>
+<rect x="259.2" y="417.6" width="106.5" height="33.1" rx="3" fill="#1A1814" stroke="#8A8378" stroke-width="1.5"/>
+<path d="M261.7 434.6 l3 3.2 l6 -7.4" fill="none" stroke="#86C5A0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="271.7" y="439.3" fill="#F4EFE6" textLength="79.64" lengthAdjust="spacingAndGlyphs">settle up</text>
+<rect x="44.4" y="471.2" width="108.5" height="93.6" rx="3" fill="#46413A"/>
+<text x="46.9" y="486.6" fill="#F4EFE6" textLength="61.95" lengthAdjust="spacingAndGlyphs">command</text>
+<rect x="259.2" y="608.7" width="106.5" height="44.8" rx="3" fill="#1A1814" stroke="#8A8378" stroke-width="1.5"/>
+<path d="M261.7 631.6 l3 3.2 l6 -7.4" fill="none" stroke="#86C5A0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="271.7" y="636.2" fill="#F4EFE6" textLength="61.95" lengthAdjust="spacingAndGlyphs">command</text>
+<rect x="44.4" y="190.4" width="108.5" height="62.4" rx="3" fill="#F08A7E"/>
+<text x="46.9" y="205.8" fill="#1A1814" textLength="88.49" lengthAdjust="spacingAndGlyphs">CSV reader</text>
+<rect x="259.2" y="335.7" width="106.5" height="25.3" rx="3" fill="#1A1814" stroke="#F08A7E" stroke-width="2.2"/>
+<path d="M261.7 344.8 l7 7 m0 -7 l-7 7" fill="none" stroke="#F08A7E" stroke-width="2.2" stroke-linecap="round"/>
+<text x="271.7" y="353.5" fill="#F4EFE6" textLength="88.49" lengthAdjust="spacingAndGlyphs">CSV reader</text>
+<rect x="258.2" y="385.4" width="108.5" height="23.4" rx="3" fill="#F08A7E"/>
+<text x="260.7" y="402.2" fill="#1A1814" textLength="88.49" lengthAdjust="spacingAndGlyphs">CSV reader</text>
+<rect x="45.4" y="441.0" width="106.5" height="19.3" rx="3" fill="#1A1814" stroke="#86C5A0" stroke-width="2.2"/>
+<path d="M47.9 451.2 l3 3.2 l6 -7.4" fill="none" stroke="#86C5A0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="57.9" y="455.8" fill="#F4EFE6" textLength="88.49" lengthAdjust="spacingAndGlyphs">CSV reader</text>
+<path d="M53.4 252.8 V264.8 H266.7 V328.7 M266.7 362.0 V385.4 M258.2 404.8 H52.9 V434.0" fill="none" stroke="#F08A7E" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M266.7 334.7 l-5 -7 h10 z" fill="#F08A7E"/>
+<path d="M52.9 440.0 l-5 -7 h10 z" fill="#86C5A0"/>
+<text x="46.4" y="284.5" fill="#F08A7E" font-weight="bold" textLength="88.49" lengthAdjust="spacingAndGlyphs">sent back:</text>
+<text x="46.4" y="302.4" fill="#F08A7E" font-weight="bold" textLength="97.34" lengthAdjust="spacingAndGlyphs">blames line</text>
+<text x="46.4" y="320.4" fill="#F08A7E" font-weight="bold" textLength="106.19" lengthAdjust="spacingAndGlyphs">1, the error</text>
+<text x="46.4" y="338.3" fill="#F08A7E" font-weight="bold" textLength="106.19" lengthAdjust="spacingAndGlyphs">is on line 3</text>
+<path d="M159.9 451.3 l3 3.2 l6 -7.4" fill="none" stroke="#86C5A0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="171.9" y="455.8" fill="#86C5A0" font-weight="bold" textLength="70.80" lengthAdjust="spacingAndGlyphs">approved</text>
+<text x="158.9" y="473.7" fill="#86C5A0" textLength="79.64" lengthAdjust="spacingAndGlyphs">by Codex,</text>
+<text x="158.9" y="491.7" fill="#86C5A0" textLength="88.49" lengthAdjust="spacingAndGlyphs">not by the</text>
+<text x="158.9" y="509.6" fill="#86C5A0" textLength="88.49" lengthAdjust="spacingAndGlyphs">agent that</text>
+<text x="158.9" y="527.5" fill="#86C5A0" textLength="70.80" lengthAdjust="spacingAndGlyphs">fixed it</text>
+<circle cx="265.2" cy="174.8" r="6" fill="none" stroke="#D9A05B" stroke-width="2"/>
+<path d="M263.2 171.8 v6 m4 -6 v6" fill="none" stroke="#D9A05B" stroke-width="2" stroke-linecap="round"/>
+<text x="277.2" y="171.0" fill="#D9A05B" textLength="106.19" lengthAdjust="spacingAndGlyphs">waits: Codex</text>
+<text x="277.2" y="188.9" fill="#D9A05B" textLength="132.74" lengthAdjust="spacingAndGlyphs">holds README.md</text>
+<rect x="7.0" y="675.5" width="14" height="10" rx="2" fill="#46413A"/>
+<text x="26.0" y="684.5" fill="#A39C90" textLength="53.10" lengthAdjust="spacingAndGlyphs">builds</text>
+<rect x="95.8" y="676.2" width="14" height="10" rx="2" fill="none" stroke="#8A8378" stroke-width="1.5"/>
+<text x="114.1" y="684.5" fill="#A39C90" textLength="53.10" lengthAdjust="spacingAndGlyphs">checks</text>
+<path d="M184.2 681.0 l3 3.2 l6 -7.4" fill="none" stroke="#86C5A0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="199.2" y="684.5" fill="#A39C90" textLength="70.80" lengthAdjust="spacingAndGlyphs">approved</text>
+<path d="M287.0 675.5 l7 7 m0 -7 l-7 7" fill="none" stroke="#F08A7E" stroke-width="2.2" stroke-linecap="round"/>
+<text x="302.0" y="684.5" fill="#A39C90" textLength="79.64" lengthAdjust="spacingAndGlyphs">sent back</text>
+<text x="7.0" y="708.5" fill="#A39C90" textLength="424.77" lengthAdjust="spacingAndGlyphs">Real run, 30 December 2026. 4 tasks, 2 min 15 s.</text>
+</svg>

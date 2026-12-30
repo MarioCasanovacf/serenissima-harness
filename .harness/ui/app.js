@@ -1277,8 +1277,10 @@
     $("asst-new").addEventListener("click", function () { hush(); S.asst = { session: null, log: [], busy: false }; renderAssistant(); });
     $("asst-send").addEventListener("click", function () { askAssistant($("asst-q").value); });
     $("asst-q").addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); askAssistant($("asst-q").value); } });
-    var lang = "es", tab = "live";
-    try { lang = localStorage.getItem("harness-console-lang") || "es"; tab = localStorage.getItem("harness-console-tab") || "live"; } catch (e) { /* storage may be off */ }
+    // First visit: the language of the browser (Spanish for Spanish, English for everybody else).
+    // A language chosen with the ES / EN buttons is kept and wins.
+    var lang = /^es/i.test(navigator.language || "") ? "es" : "en", tab = "live";
+    try { lang = localStorage.getItem("harness-console-lang") || lang; tab = localStorage.getItem("harness-console-tab") || "live"; } catch (e) { /* storage may be off */ }
     var q = /[?&]tab=(\w+)/.exec(location.search), l = /[?&]lang=(\w+)/.exec(location.search);
     if (q) tab = q[1];
     if (l) lang = l[1];

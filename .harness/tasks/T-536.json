@@ -1,0 +1,33 @@
+{
+  "id": "T-536",
+  "title": "Front door 6: the test suite runs on GitHub for Linux and macOS",
+  "description": "A small read-only workflow so a stranger sees a real result, and so the Linux path is tested for the first time. It can only prove itself after the operator approves the push.",
+  "acceptance_criteria": [
+    "Valid workflow with read-only permissions",
+    "Each run step was executed by hand in a fresh clone on this machine with the same result",
+    "Nothing in it needs a secret"
+  ],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-26T10:46:24Z",
+      "agent": "door-readme",
+      "note": "plan: write .github/workflows/tests.yml (PR + push main, ubuntu/macos, py3.9 + 3.13, perms contents read, timeout, node for the sample that needs it, pytest, fast_tests full suite, then sample project tests); run each step by hand once in a fresh clone of the working tree."
+    },
+    {
+      "ts": "2026-12-26T10:57:19Z",
+      "agent": "door-readme",
+      "note": "HANDOFF -> verifier: Expected: a valid read-only workflow; each run step executed by hand in a fresh clone with the same result; nothing needs a secret.\nFile: .github/workflows/tests.yml. Triggers: pull_request and push to main. permissions: contents read. Matrix: ubuntu-latest and macos-latest, Python 3.9 and 3.13, timeout 30 minutes, fail-fast off, concurrency cancels older runs of the same ref. Actions at the current major, looked up with gh api repos/<action>/releases/latest on 2026-12-26: actions/checkout v7 (v7.0.1), actions/setup-python v7 (v7.1.0), actions/setup-node v7 (v7.2.0); the v7 tag exists for each. Node 24 (cronsplain needs 18 or newer, and three console UI tests use node). fetch-depth 0 because test_precedent_migration reads commit e8b76e2 with git show and skips on a shallow clone. No secrets, no write permission, no token use beyond the default read.\nSteps, by hand, in a fresh clone of the working tree (git clone of the repo, then the working tree files copied over and committed there, so that HEAD equals what a pull request would hold), with an empty git config (GIT_CONFIG_GLOBAL=/dev/null, no identity, as on a runner), system Python 3.9.6, node 24.15, ssh-keygen present:\n  1. python -m pip install pytest: ok\n  2. python .harness/bin/fast_tests.py (the one full run): 3 failed, 1640 passed, 6 skipped in 109 s. The 3 failures were mine: I had put HOME inside the temp folder, and test_console redacts temp paths before home paths. With HOME as on a runner, python .harness/bin/fast_tests.py test_console.py: 29 passed. I did not repeat the full run (rule: once).\n  3. python -m unittest discover -s projects/mdtoc/tests -t projects/mdtoc: Ran 74 tests, OK\n  4. cd projects/cronsplain && npm test: tests 99, pass 99, fail 0\n  The YAML parses (Ruby YAML; no actionlint on this machine).\nNeeds no git identity: the tests that commit set their own. Skips on 3.9: the tomllib tests (Python 3.11 or newer); they run on 3.13.\nCannot prove here: the Linux path, Python 3.13, macOS arm64 runners, and the speed on a 2 to 4 core runner (full suite took 109 s on a ten-core machine; 30 minutes is a generous bound). Only a push shows it. The README badge says only that the workflow exists and shows its latest result.\n"
+    },
+    {
+      "ts": "2026-12-26T12:51:08Z",
+      "agent": "main",
+      "note": "Before the first run on GitHub, checked from here (main). (1) ubuntu-latest points to Ubuntu 26.04 today, and the actions/python-versions manifest has no Python 3.9 for 26.04, so the job ubuntu-latest with 3.9 would have stopped at setup-python. Pinned to ubuntu-24.04, which has both 3.9.25 and 3.13.18 (commit 6b78be3). macos-latest is macOS 26 on arm64 and has both. (2) The suite in a fresh clone with an empty environment like the runner's, no git identity allowed to be guessed, and a HOME that does not exist: Python 3.9 passes; Python 3.13.13 gives 1689 passed, 2 skipped, 0 failed. (3) Both sample projects pass their own tests. Still open: Linux itself has never run it. This task closes with the first green run on the pull request.\n"
+    },
+    {
+      "ts": "2026-12-30T09:00:01Z",
+      "agent": "check-record",
+      "note": "Workflow parses, permissions contents read, no secret or token use, push to main runs Linux only. Run 52709575647 (head 9a3f4d4): both Linux jobs pass (3.9, 3.13); both macOS jobs cancelled with 0 steps ('job was not acquired by Runner'), so the PR run shows failure. macOS proven: 3.13 passed on e7221b7 and 432f511. NOT proven: macOS 3.9 never started in any run; macOS not run at head. A cancelled macOS job exists only in pull_request runs, so it cannot turn the main badge red (badge is branch=main; branch not protected, no required check). Run steps are the commands the producer ran by hand; Linux CI ran them green at head. Caveat: README Limits line 'runs on Linux and macOS' is true of the workflow, but macOS 3.9 has no result on record; consider adding 'macOS is not always available on GitHub'."
+    }
+  ]
+}

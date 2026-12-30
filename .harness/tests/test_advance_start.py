@@ -617,7 +617,8 @@ class EarlyReturnAndCase(unittest.TestCase):
         self.assertEqual(board(root)["tasks"]["T-b"]["first_verdict"]["outcome"], "returned")
 
     def test_claude_and_gemini_spec_files_are_not_discardable_at_any_depth_and_case(self):
-        for f in ("claude.md", "CLAUDE.md", "gemini.md", "sub/dir/Gemini.MD", "./x/../a/Claude.md"):
+        for f in ("claude.md", "CLAUDE.md", "gemini.md", "sub/dir/Gemini.MD", "./x/../a/Claude.md",
+                  ".harness/harness-rules.md", ".Harness/Harness-Rules.MD"):
             with self.subTest(f=f):
                 root = world(self, b_files=(f,))
                 self.assertIn("advance start: not allowed", out(advance(root)))

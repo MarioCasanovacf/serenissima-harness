@@ -1,0 +1,12 @@
+{
+  "name": "serenissima-harness",
+  "version": "6.0.0",
+  "description": "Run several coding agents on one repository. A shared task board splits the work, file locks keep the agents off each other's files, and the command refuses to let an agent approve its own work. The version follows the harness generation.",
+  "author": {
+    "name": "Mario Casanova"
+  },
+  "homepage": "https://github.com/MarioCasanovacf/serenissima-harness",
+  "repository": "https://github.com/MarioCasanovacf/serenissima-harness",
+  "license": "MIT",
+  "keywords": ["agents", "multi-agent", "task-board", "file-locks", "review", "harness"]
+}

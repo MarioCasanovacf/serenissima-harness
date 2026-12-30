@@ -1,0 +1,19 @@
+{
+  "id": "T-539",
+  "title": "Front door 9: the tests run on Linux, so every surface says so",
+  "description": "Operator ruling 2026-12-30, card E. Expected: once the four GitHub jobs of the pull request are green, the fifth limit on README, public page and plugin README says Linux and macOS, with the same words everywhere, and README shows the live badge of the run. Windows stays named as never run. The test that pins the sentence is updated with it. Do not touch the sentence before the first green run.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T07:33:31Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: T-539 handoff (producer: main). Commits 8bbddbe and 432f511.\nExpected before acting: the sentence about the systems changes only after a green Linux run, and it is the same on every surface.\nActual: the run on ad6fb36 + 8bbddbe is green on Linux: Python 3.9 gives 1688 passed, 6 skipped; Python 3.13 gives 1692 passed, 2 skipped; both sample projects pass there too. Then README, public page and plugin README say \"The test suite runs on Linux and macOS. The code has paths for Windows, with no test run on record yet.\" README has the live badge of the workflow for main.\nAdded to this task: the undo text. The automatic review of pull request 9 was right that it told people to delete files that could have been theirs. README and page now say to delete only what the install added and to keep a file that was already yours.\nAlso here: one more case in the driver test of T-542, bytes that are not UTF-8, the gap its verifier named. It fails without \"replace\".\nTouched tests: 121 passed. index.html is rebuilt with build_page.py."
+    },
+    {
+      "ts": "2026-12-30T07:34:36Z",
+      "agent": "check-door",
+      "note": "Verified. Real install into a scratch git project that had its own ORCHESTRATION.md, live-lane SKILL.md, CLAUDE.md, .gitignore: live-lane skill skipped as documented; following README 'To undo it' leaves git status clean and diff empty (byte for byte). Linux jobs of run on 8bbddbe green for Python 3.9 and 3.13 (macOS still running when checked; run on 432f511 pending). Same Linux/macOS sentence on README, plugin README, build_page.py, index.html; no other surface says Linux is untried. Badge URL and link return 200, README top reads well. build_page.py from a clean archive of HEAD gives identical index.html. test_claude_plugin + test_flow_runner: 100 passed. Wording risk (not blocking): page list says 'the three guide files' and 'the two skills (harness-status and live-lane)' unconditionally, so a hurried reader could delete their own ORCHESTRATION.md or live-lane skill; 432f511 itself not yet run on Linux."
+    }
+  ]
+}

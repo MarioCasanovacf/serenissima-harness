@@ -1,0 +1,29 @@
+{
+  "id": "T-532",
+  "title": "Front door 2: a picture of the refusal, drawn from a real run of the board",
+  "description": "One light animated SVG of a terminal: the producer tries to close its own task and is refused, a second agent sends it back, then approves. The text is the real output of a run in a throwaway project.",
+  "acceptance_criteria": [
+    "The text of the picture is the real output of a run in a throwaway project; the script reproduces it byte for byte",
+    "Readable at 360 px wide (nothing under 9 px on screen) and at 1280",
+    "With animation off or reduced motion the whole final state shows",
+    "No home path, no temp path"
+  ],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-26T10:41:43Z",
+      "agent": "door-picture",
+      "note": "plan: build_refusal.py runs the real board in a temp project, captures three outputs, draws refusal.svg; look at it at 1280 and 360"
+    },
+    {
+      "ts": "2026-12-26T10:45:30Z",
+      "agent": "door-picture",
+      "note": "HANDOFF -> verifier: Expected: three real outputs of the board in a throwaway project, drawn as one dark terminal card; determinism; 360 px readable; final state visible without motion.\nReplay:\n  python3 hf-space/build_refusal.py --out /some/scratch/a.svg ; run it twice and cmp the two files (identical)\n  python3 hf-space/build_refusal.py   (writes hf-space/refusal.svg; same bytes)\nSaw: the real refusal printed whole (wrapped at spaces, 6 lines), the send-back and the approval, temp folder shown as ~/my-app, no time or date in any drawn line. Contrast on the card computed in the script: paper 15.5, muted 6.5, ochre 7.7, red 7.3, green 8.9 (all >= 4.5). Card 463x471, longest line 53 chars, 10.1 px text at 360 px wide (script asserts >= 9.5). Leak gate (operator_desk.scan_text + path prefixes + email) clean. Rendered through <img> at 1280 and 360 at 0.1 s, 3 s, 7.5 s and with reduced motion (Chrome flag --force-prefers-reduced-motion): the reduced-motion shot shows the full final state. No script, link, or font file in the SVG.\nShots: .../door-picture/final-1280-mid.png, final-360-end.png, s-360-100.png, s-360-3000.png, s-360-7500.png, s-360-rm.png, s-1280-*.png\nNot done: no unit test for build_refusal.py (not asked). Reduced-motion cannot be emulated for <img> by CDP emulation alone; used the Chrome flag.\n"
+    },
+    {
+      "ts": "2026-12-26T10:47:26Z",
+      "agent": "check-picture",
+      "note": "VERDICT: approved. Evidence (check-picture, not the producer):\na. Determinism: build_refusal.py --out run twice into scratch: a.svg and b.svg identical (cmp), and identical to hf-space/refusal.svg. Independent replay: migrate_project.py + blackboard.py in a new temp project (add-task, claim, in_progress, handoff by builder; update done by builder -> exit 1; claim checker, update open; builder claim+handoff again; checker claim, update done). All three outputs captured; after replacing the temp folder with ~/my-app and rejoining wrapped lines, the words of every output line of the picture equal the real output (python compare: True, True, True). Commands match the real ones except the shortened blackboard.py and the backslash wraps.\nb. Comment lines and docstring checked against the code: migrate_project.py is run without --dry-run; the two agents, the undrawn claims/handoffs/fix really run; only two differences (folder as ~/my-app, shortened and wrapped commands); no time/date asserted by TIME_RX; leak gate uses operator_desk.scan_text as build_page.py does (grep confirmed); reduced-motion/no-animation shows final picture (animation only inside the no-preference media query, fill backwards); ~6 s animation, last item starts 5.45 s + 0.5 s. All true.\nc. Rendered through <img>: 360 px wide (viewport meta, img width 100%), 1280 px (card at natural 463 px), at 0.1 s, 7.5 s and with Chrome --force-prefers-reduced-motion. 0.1 s shows only the first comment; 7.5 s and reduced motion show the whole final state, identical. No clipped text, no horizontal overflow (scrollWidth 360). Text is 10.1 px at 360 px full width (9.2 px if the page keeps 16 px margins, still over 9). Contrast on the card recomputed independently: paper 15.5, muted 6.5, ochre 7.7, red 7.3, green 8.9 (all over 4.5).\nd. SVG is valid XML (minidom parse). grep: no /Users, /private, /tmp, account name, @, script, href, font-face, url(; the only http text is the xmlns attribute.\nShots: s360-end.png, s360-0.png, s360-rm.png, s1280-end.png, s1280-rm.png in the check-picture scratch folder.\nMinor, not blocking: the refusal line is the board's real text and says \"producer != approver\" and \"verdict\" (brief says keep that jargon off first screens). It is the acceptance rule (real output, byte for byte), so left as is; the page text around the picture should explain it in plain words (a different agent has to approve).\n"
+    }
+  ]
+}

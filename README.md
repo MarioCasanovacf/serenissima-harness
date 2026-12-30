@@ -1,6 +1,181 @@
-# Universal Agent Harness Workspace
+# Serenissima Harness
 
-This workspace contains the foundational specifications, research digests, reference implementations, and research papers to build the **Universal Agent Harness**, coordinated by the strongest Claude model available in the main session (tested with Fable 5; runs identically on Opus or Sonnet).
+**Your agent says it's done. A different agent has to agree.**
+
+Run several coding agents on one repository. A shared task board splits the work, file locks keep the agents off each other's files, and the command refuses to let an agent approve its own work.
+
+Made for Claude Code. One message sets it up and starts on your goal, in Claude Code, Codex and Antigravity (tested on macOS, 30 December 2026). The automatic guards (hooks) are for Claude Code; in any agent, the board command itself refuses. Plain files and Python's standard library: no hosted service, no extra API keys.
+
+[![Tests](https://github.com/MarioCasanovacf/serenissima-harness/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/MarioCasanovacf/serenissima-harness/actions/workflows/tests.yml?query=branch%3Amain)
+
+## Start: say this to your agent, inside your project
+
+```
+Bring the harness from
+https://github.com/MarioCasanovacf/serenissima-harness
+into this project, then: <your goal>
+```
+
+The agent adds a `.harness/` folder, three documents, some agents and skills, three lines at the end of `CLAUDE.md`, a short block of work rules at the end of `AGENTS.md` and about ten lines at the end of `.gitignore`. That same message is enough: no second chat, and nothing to reopen. Nothing of yours is overwritten. [Here is how to undo it](#to-undo-it).
+
+<p align="center">
+  <img src="hf-space/refusal.svg" width="400" alt="A terminal card. An agent called builder tries to mark its own task done, and the board answers: refused, the agent that did the work cannot approve it. Then a different agent, checker, finds that the login page accepts an empty password and sends the task back. builder fixes it, and checker approves it.">
+</p>
+
+## Other ways to start
+
+As a Claude Code plugin:
+
+```
+/plugin marketplace add MarioCasanovacf/serenissima-harness
+/plugin install serenissima-harness@serenissima-harness
+/serenissima-harness:start <your goal>
+```
+
+<details>
+<summary>By hand</summary>
+
+```
+git clone --depth 1 https://github.com/MarioCasanovacf/serenissima-harness
+python3 serenissima-harness/.harness/bin/migrate_project.py <your-project> --dry-run
+python3 serenissima-harness/.harness/bin/migrate_project.py <your-project>
+```
+
+The first `migrate_project.py` line only previews: it prints what it would do and writes nothing.
+
+</details>
+
+The same message, by agent:
+
+| Agent | One message is enough | Reads the rules in later sessions | Automatic guards |
+| --- | --- | --- | --- |
+| Claude Code | yes | yes | yes, from the same session in version 2.1.257 or newer |
+| Codex | yes, it asks you before it downloads, because its sandbox has no network | yes | no |
+| Antigravity | yes | yes | no |
+| Gemini CLI | not tested with an account | `GEMINI.md` loads the rules when the project uses it | no |
+
+You need Python 3.9 or newer, git, and Claude Code or another agent that can run commands.
+
+Did it fail on your machine? [Open an issue](https://github.com/MarioCasanovacf/serenissima-harness/issues/new?title=First%20run%3A%20&body=What%20I%20ran%3A%0A%0AWhat%20it%20printed%3A%0A%0AMy%20system%20and%20Python%20version%3A%0A) with what you ran and what it printed. That helps more than a star.
+
+### What it adds to your project
+
+- A `.harness/` folder: the task board, the file locks, the tools, the console's web page (`.harness/ui/`) and an empty `.harness/flows/` folder for recipes you save from the console.
+- Three documents at the top of the project: `ORCHESTRATION.md`, `SOCIETY.md` and `USAGE.md`.
+- Six agents in `.claude/agents/` and two skills in `.claude/skills/` (`harness-status` and `live-lane`).
+- Hooks in `.claude/settings.json`, only if the project has no such file. They keep agents off each other's files, keep a local log of what your agents run, and refuse commands that destroy work, such as `rm -rf`, `git reset --hard` or a force push. If the project has its own settings file, yours stays as it is and the hooks stay off until you add them by hand.
+- Three lines at the end of `CLAUDE.md`, between two markers, that load `.harness/harness-rules.md`. Claude Code reads that file when a session starts. The four work rules (size the job first, the board, no destructive commands and no push without your yes, where the full rules are) are at the top of it. `CLAUDE.md` stays short because it is yours. The file is created if it is missing.
+- A block with the same four work rules at the end of `AGENTS.md`, between the same two markers. Codex and Antigravity read that file when a session starts. If `CLAUDE.md` and `AGENTS.md` are one file, it gets one block, with the line that loads the rules file. The file is created if it is missing.
+- Three lines at the end of `GEMINI.md` that load `AGENTS.md`, only if the project already has a `GEMINI.md` or a `.gemini/` folder, or you run Gemini CLI.
+- About ten lines at the end of `.gitignore` (git projects only) that keep the harness's local state out of git.
+
+Nothing of yours is overwritten. When a file with the same name is already there, the install skips it and says so. The log is in `.harness/logs/`. It never leaves your machine, and `.gitignore` keeps it out of git.
+
+### To undo it
+
+Take out only what the install added. There is no uninstall command, because the install only adds. If you already had a file with one of these names, the install left yours alone and said so. That file is yours: keep it.
+
+In a git project, commit your work before you install. Then `git status` lists every new file, and `git diff` shows the only files it edits, all by appending: `CLAUDE.md`, `AGENTS.md`, `.gitignore`, and `GEMINI.md` when it applies. Delete `.harness/`, the new documents, the new files under `.claude/`, the harness block in each of those files between the two markers (and the empty line before it) and the harness lines in `.gitignore`. Do the deleting yourself, in a terminal: once the hooks are on, they refuse `rm` when an agent runs it. The plugin's own summary at the end of the install lists what is new and what it left alone.
+
+## What the second agent caught
+
+Three real cases from this repository's own board. Each link opens the task's notes, with the commands the second agent ran.
+
+- **[T-044](.harness/tasks/T-044.json).** A new `npm test` passed. It had run zero tests. Its maker had noted the doubt and handed the work over anyway. The checker ran it, saw "tests 0", and sent it back.
+- **[T-310](.harness/tasks/T-310.json).** A guard against deletion let the deletion of the very folder it protected go through. The checker ran that exact command. The fix came back and was approved the same day.
+- **[T-392](.harness/tasks/T-392.json).** A report asked for approval and said the tests were green. One was failing.
+
+Across the board's history, an agent handed work over for a check 258 times, and the second agent sent it back 41 times: about 1 in 6. Read that number with its limits. It is a snapshot of 26 December 2026 (`hf-space/data/state.json`, `counts`), taken from a local log that is not in this repository. It comes from one person's repository, and most of that work was the harness working on itself.
+
+## If you have to answer for the code
+
+Whoever prepares a paycheck should not also authorize it. That rule for people is old and has a name, [separation of duty](https://csrc.nist.gov/glossary/term/separation_of_duty). This applies it to coding agents, and leaves the record in your repository.
+
+This is the record of one real task, word for word. `[...]` marks a cut.
+
+```text
+codex-1   HANDOFF -> verifier: [...] test_ledger.py passed.
+claude-1  REJECTED: wrong line number. [...] raises 'line 1: utf-8 codec ...'; bad row is line 3
+claude-1  HANDOFF -> verifier: [...] ledger.py now decodes the whole file and names the bad line.
+codex-1   Verified claude-1's replacement handoff after rejection. All four ledger tests pass [...]
+```
+
+- **You can ask who approved it.** Each task keeps who built it, who checked it and what the checker wrote, in files that you commit with the code.
+- **The checker can come from another company.** On 30 December 2026 Codex called a CSV reader finished, with its own tests passing. Claude Code ran them again, tried a file they did not cover, and sent it back: for an error on line 3, the reader blamed line 1. Claude Code repaired it. No agent approves its own repair, so Codex checked that one. [The run, second by second](projects/three-companies/).
+- **A forced approval shows.** It needs a written reason, and the task file marks it as forced.
+- **You decide what goes out.** Every agent is told to push or publish only when you asked for it or said yes.
+
+<p align="center">
+  <img src="projects/three-companies/run.svg" width="440" alt="A timeline of 2 minutes and 15 seconds with three columns: Codex, Antigravity and Claude Code. Codex builds a CSV reader. Claude Code sends it back, because it blames line 1 for an error on line 3, and repairs it. Then Codex, not the agent that repaired it, checks the repair and approves it.">
+</p>
+
+It is a control, not a certificate: names are labels, and the rule about pushing is text, not a lock. Read the [limits](#limits).
+
+## When not to use it
+
+For a small job, do not open the board. Here is one small API, built with the same model, checked by the same 20 hidden checks, every run complete:
+
+- One agent alone: 1 to 2.5 minutes.
+- One agent, plus one closing check by a different agent: 3.5 to 6 minutes.
+- The full board: 6 to 11 minutes.
+
+These are a few runs of one small job, so read them as a direction, not a constant. [ORCHESTRATION.md](ORCHESTRATION.md), section 9, has the numbers and the rule for choosing the size.
+
+## Limits
+
+- Agent names are labels. An agent that lies about its name can approve itself. The rule stops accidents, not cheating.
+- The second agent is also a model. It can miss things.
+- Two agents cost more tokens than one.
+- It is not a sandbox. Your agents keep the permissions you gave them.
+- The automatic guards (hooks) exist only in Claude Code, and they do not stop a normal push. In other agents the rules are text that the agent reads, and only the board command refuses.
+- Every pull request runs the test suite on Linux, and on macOS when GitHub has a free machine. The code has paths for Windows, with no test run on record yet.
+
+## Watch it work
+
+The harness has a local web console. It shows the agents at work, the task board, the events as they happen, and how long each wave took. A wave is a group of agents that work at the same time. The console listens on your machine only. From your project's root folder:
+
+```
+python3 .harness/bin/console.py --open
+```
+
+<picture>
+  <source media="(max-width: 600px)" srcset="hf-space/console-phone.png">
+  <img src="hf-space/console.png" width="720" alt="The Live tab of the harness console: counts of active agents and tasks, the agents working now, minutes per wave as a bar chart, and the latest events.">
+</picture>
+
+## If you are an agent
+
+You were told to bring the harness into a project. Do these steps in order, from the project's root folder. Do not merge or copy this repository into the project: the command in step 4 adds only what it needs.
+
+1. Stop if `.harness/bin/blackboard.py` already exists here. The harness is already in this project: go to step 6.
+2. Clone it, shallow, over HTTPS, into a temporary folder:
+   ```
+   HARNESS="$(mktemp -d)/serenissima-harness"
+   git clone --depth 1 https://github.com/MarioCasanovacf/serenissima-harness "$HARNESS"
+   ```
+   If your sandbox has no network, ask the user to let you run the clone outside it. Leave the temporary clone where it is: the system clears it (once the hooks are on, they refuse commands that destroy work, such as `rm -rf`).
+3. Preview. This writes nothing:
+   ```
+   python3 "$HARNESS/.harness/bin/migrate_project.py" . --dry-run
+   ```
+   Tell the user in two lines what will be added (see "What it adds to your project" above), and that nothing of theirs is overwritten.
+4. Run it:
+   ```
+   python3 "$HARNESS/.harness/bin/migrate_project.py" .
+   ```
+   If it prints an error, show it to the user in plain words and stop.
+5. Tell the user in one line what the hooks do (they keep agents off each other's files and refuse commands that destroy work, such as `rm -rf`, `git reset --hard` or a force push) and whether they are on now, as the install's "Next steps" say: Claude Code 2.1.257 or newer has them on already, an older one from the next time it opens here, and other agents have no hooks. If the install kept their own `.claude/settings.json`, say that the hooks are off. Never ask the user to reopen anything.
+6. Read `ORCHESTRATION.md`, section 9 ("Size first"), before you create any task.
+7. If the user gave no goal, ask for it in one sentence and go on in this same conversation. Then do the goal in the smallest shape that fits. A small job: do it directly, with no board and no plan. Build first the part a person can see, run it, then finish the rest. End with one closing check by a different agent, who runs it and reads the code once against the goal. A larger job: read `USAGE.md` and split it onto the board with `python3 .harness/bin/blackboard.py`. The agent that did the work never approves it.
+8. Close with three lines: what works, what is missing, how to start it.
+
+---
+
+The name comes from how its author pictured it: the whole city of Venice in the Renaissance working toward your goal, a society of agents coordinated by institutions instead of a single brain.
+
+The rest of this page is for people who work on the harness itself. The documents below call this project the Universal Agent Harness, the name it had before Serenissima Harness. It is the same project.
+
+This workspace holds the specifications, research digests, reference implementations and research papers behind the harness, coordinated by the strongest Claude model available in the main session (tested with Fable 5; runs identically on Opus or Sonnet).
 
 ## The Console
 
@@ -24,22 +199,11 @@ Every write needs the token the server puts in the page, and a GET writes nothin
 
 ### 2. Research & Literature
 *   **[harness_research_digest.md](harness_research_digest.md)**: Synthesized findings from core papers on CAR framework, NLAHs, parallel orchestration, Humanity-Level intelligence, local observability, and ZCode tools.
-*   **[papers/](papers/)**: Downloaded PDF copies of core research papers:
-    *   `code_as_agent_harness.pdf` (arXiv:2605.18747)
-    *   `recontext.pdf` (arXiv:2607.02509)
-    *   `natural_language_agent_harnesses.pdf` (arXiv:2603.25723)
-    *   `trinity.pdf` (arXiv:2512.04695)
-    *   `conductor.pdf` (arXiv:2512.04388)
-    *   `agentic_harness_engineering.pdf` (arXiv:2604.25850)
-    *   `sakana_fugu_tech_report.pdf` (arXiv:2606.21228)
-    *   `coffee_bench.pdf` (arXiv:2606.16613)
-    *   `distributional_agi_safety.pdf` (arXiv:2512.16856)
-    *   `intelligent_ai_delegation.pdf` (arXiv:2602.11865)
-    *   `virtual_agent_economies.pdf` (arXiv:2509.10147)
+*   **[papers/](papers/)**: The eleven papers the harness cites, each with its arXiv link. The PDF files themselves are not in the repository.
 *   `fetched_docs/` (operator-local, not tracked): synthesized web content and podcast summaries that ground the research-librarian agent.
 
 ### 3. Reference Repositories (operator-local, not tracked in the public tree)
-These reference source repositories are cloned into the operator's local workspace and are **not** part of the public tree — a fresh clone will not contain them (the underlying papers live in `papers/`):
+These reference source repositories are cloned into the operator's local workspace and are **not** part of the public tree — a fresh clone will not contain them (the papers behind them are listed in `papers/`):
 *   `harness-optimization-reference/`: Joel Niklaus's *"Don't Train the Model, Evolve the Harness"* framework and the Legal-Agent Benchmark (LAB) codebase.
 *   `coffee-bench-reference/`: Sakana AI's CoffeeBench B2B economic simulation environment.
 *   `agentic-harness-engineering-reference/`: The Agentic Harness Engineering (AHE) framework, including `evolve.py` and the paper PDF.

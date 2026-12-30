@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "serenissima-harness",
-  "description": "A self-evolving, natural-language harness that runs a digital society of agents — no single agent decides alone.",
+  "description": "Your agent says it's done. A different agent has to agree.",
   "owner": {
     "name": "Mario Casanova",
     "url": "https://github.com/MarioCasanovacf"
@@ -9,14 +9,11 @@
   "plugins": [
     {
       "name": "serenissima-harness",
-      "source": {
-        "source": "github",
-        "repo": "MarioCasanovacf/serenissima-harness"
-      },
-      "description": "Blackboard task DAG, TTL write-locks, producer-vs-approver enforcement, bounded goal-mode loops, and a human-gated evolution loop — coordination rules as refusals, not promises.",
+      "source": "./plugins/serenissima-harness",
+      "description": "Run several coding agents on one repository. A shared task board splits the work, file locks keep the agents off each other's files, and the command refuses to let an agent approve its own work.",
       "homepage": "https://github.com/MarioCasanovacf/serenissima-harness",
       "license": "MIT",
-      "keywords": ["agents", "orchestration", "blackboard", "multi-agent", "harness"]
+      "keywords": ["agents", "multi-agent", "task-board", "file-locks", "review", "harness"]
     }
   ]
 }

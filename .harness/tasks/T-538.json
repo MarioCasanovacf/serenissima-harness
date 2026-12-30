@@ -1,0 +1,24 @@
+{
+  "id": "T-538",
+  "title": "Front door 8: the suite passes twice in a row on a fresh clone",
+  "description": "The coordinator's last edits of the wave, checked by someone else. Two tests and three numbers.\n(1) test_claude_plugin.py::test_the_hook_examples_are_refused_by_the_guard now runs the guard with a temporary folder as the workspace, so the repository's own event log gains nothing.\n(2) test_precedent_distinguish.py::test_the_live_log_already_carries_more_than_six_kinds now skips unless the log reaches back to the publication of PR-022.\n(3) hf-space/build_page.py and index.html say 1,685 tests pass and 6 are skipped on a fresh clone.\n(4) README.md: the requirements line starts with You need.\nAcceptance: the full suite passes twice in a row in a new clone with 1,685 and 6; both tests still fail when what they check is broken; a plain rebuild of the page changes nothing; no other surface states a different count.",
+  "acceptance_criteria": [
+    "In a new clone of the branch, the full suite passes twice in a row: 1685 passed, 6 skipped, 0 failed, both times.",
+    "Running test_claude_plugin.py adds no data_loss_action_blocked line to the repository's own events.jsonl, and the test still fails if the guard stops refusing one of the examples.",
+    "test_the_live_log_already_carries_more_than_six_kinds skips with a reason on a missing or young log, runs on the full log, and fails on an old log with six kinds or fewer.",
+    "A plain run of hf-space/build_page.py changes no byte, and no public surface states a different test count."
+  ],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-26T12:41:38Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: T-538 handoff (producer: main). Commits a2b3f2e and a9fc785, plus the You need edit inside 16c1e50.\nExpected before acting: a fresh clone passes the full suite with 0 failures.\nActual, first try at 8df0c92: 1 failed, 1685 passed, 5 skipped. Cause: the hook test of T-531 ran the guard with the repository as the workspace and left three refusals that never happened in the clone's own log. After a2b3f2e: 1685 passed, 6 skipped. A second run in the same clone would then have failed again, because the first run writes its own tests_run line; found by running the one test by hand. After a9fc785: 1685 passed, 6 skipped, twice.\nWorking tree: 1687 passed, 4 skipped.\nBreakage tried: an old log with five kinds makes the second test fail, as it should.\nSide effect to know: before the fix, runs of the hook test on this machine left at least 16 sets of three data_loss_action_blocked events dated 2026-12-26 with agent codex in the live event log. They are test probes, not refusals. The log is append-only evidence, so they stay, and this note says what they are.\n"
+    },
+    {
+      "ts": "2026-12-26T12:51:07Z",
+      "agent": "check-stranger",
+      "note": "VERDICT T-538 (verifier check-stranger): all four criteria hold.\n1. New clone (git clone file://...) at a9fc785, python3 .harness/bin/fast_tests.py twice: run 1 \"1685 passed, 6 skipped in 91.70s\"; run 2 \"1685 passed, 6 skipped in 69.10s\". 0 failed both. Clone git status clean after both. Skips: 4 TOML (Python 3.9) and 2 log-dependent, matches the page text.\n2. Hook test: guard patched to accept the git force-push example -> test fails (AssertionError at the returncode check). cwd pointed back at the clone -> test fails (FileNotFoundError on the temp log) AND the clone's log grew 2 -> 5 data_loss_action_blocked lines, so the temp-dir isolation is what keeps the log clean. Repo: events.jsonl data_loss_action_blocked count 242 before, 242 after pytest -q test_claude_plugin.py (42 passed); total lines 16009 before and after.\n3. Log test (test_the_live_log_already_carries_more_than_six_kinds) on the clone: 6 kinds old = FAIL (right); 7 kinds old = pass (right); 7 kinds old with broken first line = pass (bad line skipped, right); empty file = skip with reason (right); missing file = skip (right); 7 kinds but young log (Dec) = skip (right); 6 kinds repeated 5x = FAIL (right); copy of the real log = pass.\n4. python3 hf-space/build_page.py in the clone: git status clean, git diff empty (no --refresh). Search of README.md, hf-space, plugins, .github: only 1,685 / 6 skipped; no other test count.\n5. Other tests: plain serial pytest of .harness/tests in the clone added no events to its log. Tests that read the live log (test_currency digest, test_reputation line counts, test_precedent_seed log_covers) are read-only and skip or handle a young log.\nNon-blocking: (a) the new guard in the log test crashes (AttributeError) if the first valid JSON line is not an object, e.g. a bare number; test_precedent_seed.log_covers already handles this. (b) a first line with no ts is treated as old and the test runs. Both only matter for a corrupt log.\n"
+    }
+  ]
+}

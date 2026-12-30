@@ -144,8 +144,11 @@ without bypassing approvals or mutating the blackboard lifecycle.
 
 ## Multi-engine note
 
-Claude Code reads `.claude/` natively, and the repo ships plugin packaging
-(`.claude-plugin/`) so it can be installed as a Claude Code plugin straight from GitHub.
+Claude Code reads `.claude/` natively. To add the harness to another project from Claude Code, run
+`/plugin marketplace add MarioCasanovacf/serenissima-harness`, then
+`/plugin install serenissima-harness@serenissima-harness`, then `/serenissima-harness:start <your goal>`.
+The plugin is the light folder `plugins/serenissima-harness/` (one skill, one script, no hooks);
+`.claude-plugin/marketplace.json` only lists it.
 Gemini joins through the native CLI agents and commands, the Antigravity workflow pack, or the
 headless JSONL runner described above. The numbered operator-local prompt bridge remains a
 fallback when the installed Gemini surface does not expose native subagents or workflows.

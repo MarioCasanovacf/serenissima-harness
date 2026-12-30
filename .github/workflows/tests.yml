@@ -1,0 +1,65 @@
+name: tests
+
+# Runs the harness test suite and the two sample projects' own tests.
+# Read-only: no secret, no write to the repository, no deploy.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu is pinned: ubuntu-latest is 26.04, and setup-python has no 3.9 for it.
+        # A merge to main runs Linux only. Its pull request ran both, and when GitHub has no
+        # macOS machine to give it cancels the job, which would turn the README's badge red.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-latest"]') }}
+        python: ['3.9', '3.13']
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Full history: a few tests read old commits with `git show`, and skip
+      # themselves when the commit is missing (a shallow clone).
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Node is for the sample project cronsplain, and for the console UI tests.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Tools the tests need
+        run: |
+          python --version
+          node --version
+          git --version
+          command -v ssh-keygen
+          python -m pip install pytest
+
+      - name: Harness test suite
+        run: python .harness/bin/fast_tests.py
+
+      - name: Sample project mdtoc
+        run: python -m unittest discover -s projects/mdtoc/tests -t projects/mdtoc -v
+
+      - name: Sample project cronsplain
+        working-directory: projects/cronsplain
+        run: npm test

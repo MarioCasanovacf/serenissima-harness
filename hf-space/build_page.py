@@ -49,11 +49,11 @@ GREY = "#B1AA9E"
 RULE = "rgba(26,24,20,0.16)"
 
 # ----------------------------------------------------------------------------- constants
-# Full suite of the harness, run on a fresh clone of main: 1,617 passed, 6 skipped, 0 failed,
-# 2026-12-26, task T-527. Of the 6 skips, 2 need the author's local (git-ignored) event log and
+# Full suite of the harness, run twice on a fresh clone: 1,685 passed, 6 skipped, 0 failed,
+# 2026-12-26, task T-537. Of the 6 skips, 2 need the author's local (git-ignored) event log and
 # 4 need Python 3.11 or newer to read TOML. A fresh clone cannot give the harness count at
 # build time, so it stays a constant until someone repeats the run.
-HARNESS_TESTS, HARNESS_SKIPPED, SKIPPED_LOG, SKIPPED_TOML = 1617, 6, 2, 4
+HARNESS_TESTS, HARNESS_SKIPPED, SKIPPED_LOG, SKIPPED_TOML = 1685, 6, 2, 4
 # Fallbacks for the two shipped projects: last confirmed all-green counts (2026-12-26).
 MDTOC_FALLBACK, CRONSPLAIN_FALLBACK = 74, 99
 
@@ -93,6 +93,58 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
 
 TASK_FIELDS = ("title", "status", "role", "epic", "depends_on", "created_at",
                "completed_at", "completed_by")
+
+# The words of the front door: the same on every surface (README, plugin, card, thumbnail).
+REPO_URL = "https://github.com/MarioCasanovacf/serenissima-harness"
+TAGLINE = "Your agent says it\u2019s done. A different agent has to agree."
+WHAT_IT_IS = ("Run several coding agents on one repository. A shared task board splits the work, file locks keep "
+              "the agents off each other\u2019s files, and the command refuses to let an agent approve its own work.")
+START_SAY = "Bring the harness from " + REPO_URL + " into this project, then: <your goal>"
+START_PLUGIN = ("/plugin marketplace add MarioCasanovacf/serenissima-harness\n"
+                "/plugin install serenissima-harness@serenissima-harness\n"
+                "/serenissima-harness:start <your goal>")
+START_HAND = ("git clone --depth 1 " + REPO_URL + "\n"
+              "python3 serenissima-harness/.harness/bin/migrate_project.py <your-project> --dry-run\n"
+              "python3 serenissima-harness/.harness/bin/migrate_project.py <your-project>")
+CASE_URL = REPO_URL + "/blob/main/.harness/tasks/{}.json"
+ISSUE_URL = (REPO_URL + "/issues/new?title=First%20run%3A%20&body=What%20I%20ran%3A%0A%0AWhat%20it%20printed%3A%0A%0A"
+             "My%20system%20and%20Python%20version%3A%0A")
+SPACE_URL = "https://huggingface.co/spaces/MarioCasanovaCF/serenissima-harness"
+THUMB_URL = SPACE_URL + "/resolve/main/thumbnail.png"
+LINKEDIN_URL, X_URL = "https://www.linkedin.com/in/mario-casanova/", "https://x.com/MarCasanov_"
+META_DESCRIPTION = WHAT_IT_IS
+THUMB_ALT = ("Serenissima Harness. Your agent says it\u2019s done. A different agent has to agree. "
+             "For Claude Code. The board refuses: the agent that did the work cannot approve it.")
+REFUSAL_SVG = HERE / "refusal.svg"
+# The recorded run of three companies. One source: main() copies the picture next to the page.
+RUN_FOLDER = REPO / "projects" / "three-companies"
+RUN_SOURCE = RUN_FOLDER / "run.svg"
+RUN_SVG = HERE / "three-companies.svg"
+RUN_ALT = ("A timeline of 2 minutes and 15 seconds with three columns: Codex, Antigravity and Claude "
+           "Code. Codex builds a CSV reader. Claude Code sends it back, because it blames line 1 for an "
+           "error on line 3, and repairs it. Then Codex, not the agent that repaired it, checks the "
+           "repair and approves it.")
+# The notes of its task T-002, word for word; [...] marks a cut. record_lines() refuses a line
+# that is not in the board of that run, so the page cannot misquote it.
+RECORD = [("codex-1", "HANDOFF -> verifier: [...] test_ledger.py passed."),
+          ("claude-1", "REJECTED: wrong line number. [...] raises 'line 1: utf-8 codec ...'; bad row is line 3"),
+          ("claude-1", "HANDOFF -> verifier: [...] ledger.py now decodes the whole file and names the bad line."),
+          ("codex-1", "Verified claude-1's replacement handoff after rejection. All four ledger tests pass [...]")]
+REFUSAL_ALT = ("A terminal. An agent called builder tries to mark its own task done, and the board refuses: the "
+               "agent that did the work cannot approve it. Then an agent called checker finds that the login page "
+               "accepts an empty password and sends the task back. builder fixes it, and checker approves it.")
+
+
+def svg_size(path):
+    """Width and height of an SVG, read from its own <svg> tag (the picture is redrawn by build_refusal.py;
+    the page follows the file). Exits with one line if the file is missing or has no size."""
+    try:
+        head = Path(str(path)).read_text(encoding="utf-8")[:2000]
+        tag = re.search(r"<svg\b[^>]*>", head).group(0)
+        return int(float(re.search(r'\swidth="([0-9.]+)"', tag).group(1))), int(float(re.search(r'\sheight="([0-9.]+)"', tag).group(1)))
+    except (OSError, AttributeError):
+        sys.exit("hero picture: {} is missing or has no width and height in its <svg> tag".format(path))
+
 
 PATH_FRAGMENTS = ("/Users/", "/home/", "/private/", "/var/folders")
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
@@ -584,9 +636,9 @@ def size_chart(narrow):
                             extra=' stroke="{}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"'.format(PAPER))
         for i, t in enumerate(parts):
             body += txt(x0, lys[-1] + 44 + 15 * i, t, size=11, fill=OXBLOOD, anchor="start")
-    label = ("Minutes to finish the same small job, on a scale from 0 to 12: one agent alone took 1:15 and 2:25 "
-             "with no check, and made its first sound only near the end; one agent building the audible part first took 2:21 to 4:02, and 3:34 to 5:58 with a "
-             "closing check by a different agent; the full harness took 6:09 and 10:41.")
+    label = ("Minutes to finish the same small job, on a scale from 0 to 12: one agent alone took 1 to 2.5, with "
+             "no check; one agent plus one closing check by a different agent took 3.5 to 6; the full board took "
+             "6 to 11. A few runs of one small job.")
     return svg(W, axis_y + 48, body, u, label)
 
 
@@ -844,7 +896,7 @@ CSS = """
 :root {
   --paper:#F4EFE6; --paper-deep:#EBE4D6; --paper-hi:#FAF6EE;
   --ink:#1A1814; --ink-2:#3C3833; --ink-3:#6B655C; --ink-4:#948D82;
-  --oxblood:#6E1F1F; --oxblood-2:#8A2B2B; --oxblood-tint:rgba(110,31,31,0.08);
+  --forest:#2E4A3F; --oxblood:#6E1F1F; --oxblood-2:#8A2B2B; --oxblood-tint:rgba(110,31,31,0.08);
   --ochre:#A87333; --grey:#B1AA9E; --rule-soft:rgba(26,24,20,0.16);
   --font-display:'GFS Didot','Didot',Georgia,serif;
   --font-serif:'EB Garamond','Garamond',Georgia,serif;
@@ -863,20 +915,74 @@ body { overflow-x:hidden; }
 .col--full { max-width:var(--full); }
 .eyebrow { font-family:var(--font-sans); font-size:11px; font-weight:600;
   letter-spacing:.18em; text-transform:uppercase; color:var(--ink-3); }
-.hero { padding:112px 24px 72px; border-bottom:1px solid var(--rule-soft); }
-.hero-inner { max-width:var(--wide); margin:0 auto; }
-.hero .eyebrow { margin-bottom:32px; }
-.hero h1 { font-family:var(--font-display); font-weight:400; font-size:72px;
-  line-height:.99; letter-spacing:-.02em; margin:0; color:var(--ink); max-width:16ch; }
-.hero h1 em { font-style:italic; }
-.hero .lede { font-family:var(--font-serif); font-size:21px; line-height:1.55;
-  color:var(--ink-2); max-width:38rem; margin:40px 0 0; text-align:left; hyphens:none; -webkit-hyphens:none; }
-.hero .state-line { font-family:var(--font-sans); font-size:13px; line-height:20px; color:var(--ink-3);
-  max-width:38rem; margin:24px 0 0; text-align:left; }
-.hero .hero-links { font-family:var(--font-sans); font-size:14px; line-height:24px; margin:16px 0 0;
-  max-width:38rem; text-align:left; display:flex; flex-wrap:wrap; gap:4px 24px; }
-@media (max-width:760px) { .hero { padding:64px 24px 48px; } .hero h1 { font-size:44px; line-height:1.05; }
-  .hero .lede { font-size:19px; } }
+.hero { padding:36px 24px 64px; border-bottom:1px solid var(--rule-soft); }
+.hero-inner { max-width:1008px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr) 400px;
+  column-gap:44px; align-items:start; }
+.hero p { max-width:none; text-align:left; hyphens:none; -webkit-hyphens:none; }
+.hero h1.name { font-family:var(--font-display); font-weight:400; font-size:28px; line-height:1.1;
+  letter-spacing:-.01em; margin:0 0 20px; color:var(--ink); }
+.hero h1.name em { font-style:italic; }
+.hero .tagline { font-family:var(--font-display); font-size:44px; line-height:1.08; letter-spacing:-.015em;
+  margin:0; color:var(--ink); max-width:11em; }
+.hero .what { font-family:var(--font-serif); font-size:20px; line-height:1.5; color:var(--ink-2); margin:24px 0 0;
+  max-width:34rem; }
+.hero .needs { font-family:var(--font-serif); font-size:17px; line-height:24px; color:var(--ink-2); margin:12px 0 0;
+  max-width:34rem; }
+.hero .needs b { color:var(--ink); }
+.start { margin:24px 0 0; background:var(--paper-deep); border-top:1px solid var(--oxblood); padding:16px 20px 14px; }
+.start .label { font-family:var(--font-sans); font-size:11px; line-height:16px; font-weight:600; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--oxblood); margin:0 0 10px; }
+.say-row { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start; }
+pre.say { flex:1 1 240px; min-width:0; margin:0; background:var(--paper-hi); border:1px solid var(--rule-soft);
+  padding:10px 12px; font-family:var(--font-mono); font-size:13px; line-height:20px; color:var(--ink);
+  white-space:pre-wrap; overflow-wrap:anywhere; border-radius:2px; }
+button.copy { display:none; align-items:center; justify-content:center; min-height:44px; min-width:76px; padding:0 16px;
+  font-family:var(--font-sans); font-size:14px; font-weight:600; color:var(--paper-hi); background:var(--oxblood);
+  border:1px solid var(--oxblood); border-radius:2px; cursor:pointer; }
+.js button.copy { display:inline-flex; }
+button.copy:hover { background:var(--oxblood-2); border-color:var(--oxblood-2); }
+button.copy:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.start .note { font-family:var(--font-sans); font-size:13px; line-height:20px; color:var(--ink-2); margin:10px 0 0; }
+.start .note code { font-size:12px; }
+.copy-msg { color:var(--forest); font-weight:500; }
+.copy-msg.warn { color:var(--oxblood); }
+details.alt { margin:12px 0 0; padding-top:10px; border-top:1px solid var(--rule-soft); }
+details.alt summary { cursor:pointer; font-family:var(--font-sans); font-size:13px; font-weight:500; line-height:24px;
+  color:var(--oxblood); }
+details.alt[open] summary { margin-bottom:10px; }
+.hero .adds { font-family:var(--font-sans); font-size:13px; line-height:20px; color:var(--ink-2); margin:10px 0 0; }
+.hero .adds code { font-size:12px; }
+.hero .adds a, code.nw { white-space:nowrap; }
+.hero .hero-links { font-family:var(--font-sans); font-size:14px; line-height:24px; margin:20px 0 0;
+  display:flex; flex-wrap:wrap; gap:4px 24px; }
+.hero-pic { margin:0; padding-top:4px; }
+.hero-pic img { display:block; width:100%; height:auto; }
+@media (max-width:860px) { .hero-inner { display:block; } .hero-pic { margin-top:32px; } }
+@media (max-width:760px) { .hero { padding:28px 20px 40px; } .hero h1.name { font-size:22px; margin-bottom:14px; }
+  .hero .tagline { font-size:32px; line-height:1.1; } .hero .what { font-size:17px; margin-top:16px; }
+  .hero .needs { font-size:15px; line-height:22px; margin-top:8px; }
+  .start { margin-top:18px; padding:14px 14px 12px; } .hero .hero-links { margin-top:16px; } }
+.cases { list-style:none; margin:24px 0; padding:0; border-top:1px solid var(--ink); }
+.cases li { display:grid; grid-template-columns:64px minmax(0,1fr); gap:0 16px; padding:16px 0; border-bottom:1px solid var(--rule-soft); }
+.cases .case-id { font-family:var(--font-mono); font-size:13px; line-height:24px; color:var(--ink-3); }
+.cases p { margin:0 0 6px; max-width:none; text-align:left; hyphens:none; -webkit-hyphens:none; }
+.cases a { font-family:var(--font-sans); font-size:13px; line-height:20px; overflow-wrap:anywhere; }
+#caught p, #limits p, #start p { text-align:left; hyphens:none; -webkit-hyphens:none; }
+.answer { max-width:980px; margin:24px auto; padding:0 24px; display:grid; grid-template-columns:minmax(0,420px) minmax(0,1fr); gap:32px 48px; align-items:start; }
+.answer .run-pic { margin:0; }
+.answer .run-pic img { display:block; width:100%; height:auto; }
+.answer ul { margin:20px 0 0; }
+.record { list-style:none; margin:0 0 8px; padding:12px 16px; background:var(--paper-hi); border:1px solid var(--rule-soft); font-family:var(--font-mono); font-size:12.5px; line-height:1.55; }
+.record li { display:grid; grid-template-columns:72px minmax(0,1fr); gap:0 10px; padding:5px 0; overflow-wrap:anywhere; }
+.record li + li { border-top:1px solid var(--rule-soft); }
+.record b { font-weight:500; color:var(--ink-3); }
+@media (max-width:820px) { .answer { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:480px) { .cases li { grid-template-columns:52px minmax(0,1fr); gap:0 12px; } }
+ul.limits { margin:0 0 16px; padding-left:20px; max-width:var(--measure); }
+ul.limits li { font-family:var(--font-serif); font-size:16px; line-height:24px; margin-bottom:12px; text-align:left; }
+.col p.small { font-family:var(--font-sans); font-size:13px; line-height:20px; color:var(--ink-2); text-align:left; }
+h3.sub { font-family:var(--font-sans); font-size:11px; line-height:16px; font-weight:600; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--ink-3); margin:32px 0 8px; }
 .sec-head { margin:80px auto 16px; max-width:var(--measure); padding:0 24px; }
 .sec-head h2 { font-family:var(--font-sans); font-weight:500; font-size:22px;
   line-height:32px; color:var(--ink); margin:0; }
@@ -902,6 +1008,7 @@ table.rules { table-layout:fixed; }
 .callout .body { font-family:var(--font-serif); font-size:14px; line-height:21px; color:var(--ink-2); }
 .callout .body p { text-align:justify; margin-bottom:0; font-size:14px; line-height:21px; }
 @media (max-width:600px) { .callout { margin-left:24px; margin-right:24px; } }
+pre.code.snug { font-size:11.5px; }
 pre.code { margin:24px 0; background:var(--paper-deep); padding:16px 20px; border-radius:2px; overflow-x:auto;
   font-family:var(--font-mono); font-size:12.5px; line-height:20px; color:var(--ink); }
 .col > .hint { margin:-16px 0 24px; }
@@ -952,7 +1059,6 @@ a.full { display:block; width:fit-content; max-width:100%; margin:0 auto; }
 .unit-svg { display:block; width:100%; height:auto; }
 .months { position:absolute; left:0; right:0; bottom:0; height:30px; font-family:var(--font-sans); font-size:12px; color:var(--ink-3); }
 .months span { position:absolute; top:6px; white-space:nowrap; }
-@media (max-width:760px) { .unit { width:1250px; } }
 .hint { display:none; font-family:var(--font-sans); font-size:12px; line-height:18px; color:var(--ink-3); margin:8px 0 0;
   text-align:left; max-width:none; }
 @media (max-width:760px) { .hint.ph { display:block; } }
@@ -998,6 +1104,46 @@ footer.col p { font-family:var(--font-sans); font-size:13px; line-height:20px; c
 SCRIPT = """
 (function () {
   document.documentElement.className += ' js';
+  function selectText(n) {
+    var r = document.createRange(); r.selectNodeContents(n);
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+  function wireCopy(b) {
+    var src = document.getElementById(b.getAttribute('data-copy'));
+    var msg = document.getElementById(b.getAttribute('data-msg'));
+    var timer = null;
+    if (!src) { return; }
+    function say(text, warn) {
+      if (msg) { msg.textContent = text; msg.className = 'copy-msg' + (warn ? ' warn' : ''); }
+    }
+    function done(ok) {
+      clearTimeout(timer);
+      if (ok) {
+        b.textContent = 'Copied';
+        say(b.getAttribute('data-ok') || 'Copied.', false);
+        timer = setTimeout(function () { b.textContent = 'Copy'; say('', false); }, 3000);
+      } else {
+        selectText(src);
+        say('Your browser did not allow the copy. The text is selected: press Ctrl+C, or Cmd+C on a Mac.', true);
+      }
+    }
+    function fallback() {
+      selectText(src);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      done(ok);
+    }
+    b.addEventListener('click', function () {
+      var text = src.textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+      } else {
+        fallback();
+      }
+    });
+  }
+  var copyBtns = document.querySelectorAll('button.copy');
+  for (var c = 0; c < copyBtns.length; c++) { wireCopy(copyBtns[c]); }
   var el = document.getElementById('task-data');
   if (!el) { return; }
   var D = JSON.parse(el.textContent), T = D.tasks, S = D.states;
@@ -1128,13 +1274,18 @@ def render(bb, st):
             "SOCIETY.md             names and signed acts, and what each one does not prove"
             ).format(clis=clis, prec=prec)
 
-    lede1 = ("A file-based coordination substrate that lets several AI agents work on one real codebase in "
-             "parallel, without stepping on each other and without approving their own work.")
+    # Section numbers follow the page; the anchors (caught, size, limits, start) stay put when the order changes.
+    order = ["caught", "answer", "layer", "why", "size", "layers", "rules", "console", "evolution", "board", "proof",
+             "limits", "start"]
+    N = dict((k, "{:02d}".format(i)) for i, k in enumerate(order, 1))
+
+    def sec_head(key, title):
+        return '<div class="sec-head"><h2><span class="sec-num">{}</span>{}</h2></div>'.format(N[key], title)
 
     # ---- sections, in order, so the figure counter follows the page
     s01 = f"""
 <section>
-  <div class="sec-head"><h2><span class="sec-num">01</span>The load-bearing layer</h2></div>
+  {sec_head('layer', 'The load-bearing layer')}
   <div class="col">
     <p>There is no database, no hosted service and no framework to buy into. There are plain files, {clis}
     Python command-line tools that use only the standard library, and a set of rules written as programs.
@@ -1152,7 +1303,7 @@ def render(bb, st):
                          "pool of workers, and verifiers, all coordinating through one shared board on disk.")
     s02 = f"""
 <section>
-  <div class="sec-head"><h2><span class="sec-num">02</span>Why it exists, and who does the work</h2></div>
+  {sec_head('why', 'Why it exists, and who does the work')}
   <div class="col">
     <p>Two failures show up the moment you run more than one coding agent at once. The first is
     <b>unmanaged parallelism</b>: with no shared index and no ownership, agents duplicate work and overwrite
@@ -1176,16 +1327,16 @@ def render(bb, st):
                      "small job, so read them as a direction.")
     s03 = f"""
 <section>
-  <div class="sec-head"><h2><span class="sec-num">03</span>Size first: when not to open the board</h2></div>
+  <div class="sec-head" id="size"><h2><span class="sec-num">{N['size']}</span>When not to use it: size first</h2></div>
   <div class="col">
-    <p>A board costs time, so the first rule is to ask whether you need one. If one agent can finish the job
-    in one sitting, it works alone, builds first the part a person can see, and a different agent makes one
+    <p>For a small job, do not open the board. A board costs time, so the first rule is to ask whether you
+    need one. If one agent can finish the job in one sitting, it works alone, builds first the part a person can see, and a different agent makes one
     closing check. The board opens when at least two parts touch different files and each is more than a
     sitting of work, or when the job outlives the session.</p>
     <p>We timed it on one small API that reads text aloud: same model, same 20 hidden checks, and every run
-    came out complete. One agent alone took 1:15 and 2:25 minutes, with nobody checking its work. One agent
-    that built the audible part first, plus a closing check by a different agent, took between 3:34 and
-    5:58. The full harness, with a plan, a board and a reviewer per task, took 6:09 and 10:41.</p>
+    came out complete. One agent alone took 1 to 2.5 minutes. One agent plus one closing check by a different
+    agent took 3.5 to 6. The full board, with a plan and a reviewer per task, took 6 to 11. These
+    are a few runs of one small job: a direction, not a constant.</p>
   </div>
   <div class="figure figure--wide">
     <div class="canvas">{pair(size_chart(False), size_chart(True))}</div>
@@ -1197,7 +1348,7 @@ def render(bb, st):
                      "verdict. Stalled or rejected work returns to the pool automatically.")
     s04 = f"""
 <section>
-  <div class="sec-head"><h2><span class="sec-num">04</span>Three layers on plain files</h2></div>
+  {sec_head('layers', 'Three layers on plain files')}
   <div class="col">
     <p>The design has three layers. <b>Control</b> is the rules and personas, written as documents an agent
     reads. <b>Agency</b> is the command-line tools that enforce those rules. <b>Runtime</b> is the files that
@@ -1208,7 +1359,7 @@ def render(bb, st):
 </section>
 
 <section>
-  <div class="sec-head"><h2><span class="sec-num">05</span>The rules, and what enforces them</h2></div>
+  {sec_head('rules', 'The rules, and what enforces them')}
   <div class="col">
     <p>An agent claims a task, does the work and hands it off; a different agent reads the evidence and gives
     the verdict. Where a rule can be a refusal, it is one. The rule that matters most, that nobody approves
@@ -1238,13 +1389,6 @@ def render(bb, st):
         is the undo button.</td></tr>
     </table>
   </div>
-  <aside class="callout callout--limits">
-    <div class="head">Limits</div>
-    <div class="body"><p>Names are not authenticated, so one agent under two names could approve its own work. A
-    message sent or a file pushed from a shell is outside what the board can see. These rules stop accidents
-    and leave a trail; a determined cheat still needs a human looking. Signed names and signed acts exist in
-    the repository, and SOCIETY.md says what each one does not prove.</p></div>
-  </aside>
   <div class="figure figure--wide">
     <div class="canvas">{pair(lifecycle(False), lifecycle(True))}</div>
     {f_life}
@@ -1268,10 +1412,10 @@ def render(bb, st):
                        .format(pic, f_console))
     s06 = f"""
 <section>
-  <div class="sec-head"><h2><span class="sec-num">06</span>What you see while it runs</h2></div>
+  {sec_head('console', 'What you see while it runs')}
   <div class="col">
-    <p><code class="cmd">python3 .harness/bin/console.py --open</code> serves a page on your own machine and nowhere
-    else. It shows which agents are working and on what, the events as they happen, and how long each wave of
+    <p><code class="cmd">python3 .harness/bin/console.py --open</code>, run from your project&rsquo;s root, serves a
+    page on your own machine and nowhere else. It shows which agents are working and on what, the events as they happen, and how long each wave of
     work took. Everything that waits on a person is in one place: decisions, reviews, and commit and push
     behind a scan for leaked names and paths.</p>
     <p>It can also launch a wave, a group of agents working at the same time, from a saved recipe. Those
@@ -1286,7 +1430,7 @@ def render(bb, st):
                     "change is gated by a human and reversible through git.")
     s07 = f"""
 <section>
-  <div class="sec-head"><h2><span class="sec-num">07</span>The evolution ledger</h2></div>
+  {sec_head('evolution', 'The evolution ledger')}
   <div class="col">
     <p>The harness rewrites its own rules through an audit loop: logs, then proposals that cite their
     evidence, a review that tries to break them, a person&rsquo;s approval, and a new generation. There are
@@ -1301,8 +1445,8 @@ def render(bb, st):
     <div class="canvas">{pair(evolution(False), evolution(True))}</div>
     {f_evo}
   </div>
-  <aside class="callout callout--limits">
-    <div class="head">Limits</div>
+  <aside class="callout">
+    <div class="head">Declined</div>
     <div class="body"><p>Two ideas from outside were declined: automatic git checkpoints inside the
     test-and-fix loop, and a loop that turns each fixed failure into a permanent test. The failures they solve
     had not happened here, so each one was written down with the condition that would reopen it.</p></div>
@@ -1324,7 +1468,7 @@ def render(bb, st):
                       "this group.")
     s08 = f"""
 <section>
-  <div class="sec-head"><h2><span class="sec-num">08</span>The board, six months of it</h2></div>
+  {sec_head('board', 'The board, six months of it')}
   <div class="col">
     <p>Every unit of work is a task on a shared board. Each square below is one task, in the week it closed.
     {cross} of the {done} finished tasks were closed by a different agent than the one that did the work. Of
@@ -1359,10 +1503,9 @@ def render(bb, st):
                       .format(HARNESS_SKIPPED, SKIPPED_LOG, SKIPPED_TOML))
     s09 = f"""
 <section>
-  <div class="sec-head"><h2><span class="sec-num">09</span>Proof, and what it doesn&rsquo;t prove</h2></div>
+  {sec_head('proof', 'Proof, and what it doesn&rsquo;t prove')}
   <div class="stats">
     <div class="stat"><b>{cross}</b><span>tasks closed by a different agent</span></div>
-    <div class="stat"><b>1 in {one_in}</b><span>handoffs sent back by the reviewer (from a local log)</span></div>
     <div class="stat"><b>{HARNESS_TESTS:,}</b><span>tests pass on a fresh clone</span></div>
     <div class="stat"><b>2</b><span>small projects shipped</span></div>
     <div class="stat"><b>{gen}</b><span>generations of its own rules</span></div>
@@ -1379,30 +1522,202 @@ def render(bb, st):
     <div class="canvas">{pair(tests_chart(False, tests_counts), tests_chart(True, tests_counts))}</div>
     {f_tests}
   </div>
-  <aside class="callout callout--limits">
-    <div class="head">Limits</div>
-    <div class="body"><p>These numbers come from one person&rsquo;s repository, and most of the work was the
-    harness working on itself. You can replay the tests and read the tasks, notes and verdicts in the
-    repository. The event log stays local, so the count of handoffs sent back can&rsquo;t be recounted from
-    the repository. The run times in section 03 are a few measured runs, written down in ORCHESTRATION.md and
-    not a log you can recount either.</p></div>
+  <aside class="callout">
+    <div class="head">How to check this</div>
+    <div class="body"><p>You can replay the tests and read the tasks, notes and verdicts in the repository. The
+    run times in section {N['size']} are a few measured runs, written down in ORCHESTRATION.md, and not a log you
+    can recount.</p></div>
   </aside>
 </section>"""
 
-    s10 = f"""
-<section id="start">
-  <div class="sec-head"><h2><span class="sec-num">10</span>Start</h2></div>
-  <div class="col">
-    <p>You need Python 3.9 or newer, git and a coding agent. There is nothing to install.</p>
+    def copy_box(src_id, msg_id, text, label, ok):
+        return ('<div class="say-row"><pre class="say" id="{}" tabindex="0">{}</pre>'
+                '<button type="button" class="copy" data-copy="{}" data-msg="{}" data-ok="{}" aria-label="{}">Copy'
+                '</button></div>'.format(src_id, esc(text), src_id, msg_id, esc(ok), esc(label)))
+
+    say_label, say_ok = "Copy the sentence to say to your agent", "Copied. Paste it into your agent."
+    plug_label = "Copy the three plugin commands"
+    plug_ok = "Copied. Paste the lines into Claude Code one at a time."
+
+    svg_w, svg_h = svg_size(REFUSAL_SVG)
+    hero = f"""
+<header class="hero"><div class="hero-inner">
+  <div class="hero-text">
+    <h1 class="name">Serenissima <em>Harness</em></h1>
+    <p class="tagline">{esc(TAGLINE)}</p>
+    <p class="what">{esc(WHAT_IT_IS)}</p>
+    <p class="needs"><b>Made for Claude Code.</b> One message sets it up and starts on your goal, in Claude Code,
+    Codex and Antigravity (tested on macOS, 30 December 2026). The automatic guards (hooks) are for Claude Code; in
+    any agent, the board command itself refuses. Plain files and Python&rsquo;s standard library: no hosted
+    service, no extra API keys.</p>
+    <div class="start" id="start-box">
+      <p class="label">Start: say this to your agent</p>
+      {copy_box('say-hero', 'msg-hero', START_SAY, say_label, say_ok)}
+      <p class="note">Say it inside your project. Replace <code>&lt;your goal&gt;</code> with what you want done.
+      <span class="copy-msg" id="msg-hero"
+      role="status" aria-live="polite"></span></p>
+      <details class="alt"><summary>Or install it as a Claude Code plugin</summary>
+        {copy_box('plug-hero', 'msg-plug-hero', START_PLUGIN, plug_label, plug_ok)}
+        <p class="note"><span class="copy-msg" id="msg-plug-hero" role="status" aria-live="polite"></span></p>
+      </details>
+    </div>
+    <p class="adds">It adds a <code>.harness</code> folder, a few files, three lines in your <code>CLAUDE.md</code> and a short
+    block of work rules in your <code>AGENTS.md</code>. The same message is enough: no second chat and nothing to reopen.
+    Nothing of yours is overwritten.
+    <a href="#undo">How to undo it</a></p>
+    <p class="hero-links"><a href="{REPO_URL}" target="_blank" rel="noopener">Source on GitHub</a><a
+    href="#size">When not to use it</a></p>
   </div>
-  <div class="col col--wide"><pre class="code" tabindex="0" role="region" aria-label="Commands to install the harness into a project">git clone https://github.com/MarioCasanovacf/serenissima-harness
-cd serenissima-harness
-python3 .harness/bin/migrate_project.py ~/path/to/your-project --dry-run
-python3 .harness/bin/migrate_project.py ~/path/to/your-project</pre>{hint()}</div>
+  <figure class="hero-pic"><img src="{REFUSAL_SVG.name}" width="{svg_w}" height="{svg_h}" style="max-width:{svg_w}px" alt="{esc(REFUSAL_ALT)}"></figure>
+</div></header>"""
+
+    def case(tid, text):
+        return ('<li><span class="case-id">{tid}</span><div><p>{text}</p><a href="{url}" target="_blank" '
+                'rel="noopener">.harness/tasks/{tid}.json</a></div></li>'.format(tid=tid, text=text,
+                                                                               url=CASE_URL.format(tid)))
+
+    s_caught = f"""
+<section id="caught">
+  {sec_head('caught', 'What the second agent caught')}
   <div class="col">
-    <p>The installer copies the tools, the rules and an empty board, and merges with your CLAUDE.md instead
-    of replacing it. Then open your agent in that folder and tell it what you want. The rules tell it to keep
-    a small job with one agent and to open the board for a large one.</p>
+    <p>Three real cases, taken from the notes kept on each task. In each one, a different agent ran the work
+    again before it was approved, and found a problem.</p>
+  </div>
+  <div class="col">
+    <ol class="cases">
+      {case('T-044', 'A new <code>npm test</code> passed. It had run zero tests. Its maker had noted the doubt and handed the work over anyway. The checker ran it, saw &ldquo;tests 0&rdquo;, and sent it back.')}
+      {case('T-310', 'A guard against deletion let the deletion of the very folder it protected go through. The checker ran that exact command. The fix came back and was approved the same day.')}
+      {case('T-392', 'A report asked for approval and said the tests were green. One was failing.')}
+    </ol>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>{C['handoffs']}</b><span>handoffs to a checker</span></div>
+    <div class="stat"><b>{C['sent_back']}</b><span>sent back</span></div>
+    <div class="stat"><b>1 in {one_in}</b><span>about one handoff in {one_in} came back</span></div>
+  </div>
+  <div class="col">
+    <p class="small">Snapshot of {long_date(snap)}, from a local log that is not in the repository, so you cannot
+    recount it. It is one person&rsquo;s repository, and most of that work was the harness working on itself.</p>
+  </div>
+</section>"""
+
+    run_w, run_h = svg_size(RUN_SOURCE)
+    record = "".join("<li><b>{}</b><span>{}</span></li>".format(esc(a), esc(t)) for a, t in record_lines())
+    s_answer = f"""
+<section id="answer">
+  {sec_head('answer', 'If you have to answer for the code')}
+  <div class="col">
+    <p>Whoever prepares a paycheck should not also authorize it. That rule for people is old and has a name,
+    <a href="https://csrc.nist.gov/glossary/term/separation_of_duty" target="_blank" rel="noopener">separation of duty</a>. This applies it to coding
+    agents, and leaves the record in your repository.</p>
+  </div>
+  <div class="answer">
+    <figure class="run-pic"><img src="{RUN_SVG.name}" width="{run_w}" height="{run_h}" style="max-width:min({run_w}px,100%)" alt="{esc(RUN_ALT)}"></figure>
+    <div>
+      <ol class="record" aria-label="The notes of one real task, in order">{record}</ol>
+      <p class="small">The record of one real task, word for word. <code>[...]</code> marks a cut.</p>
+      <ul class="limits">
+        <li><b>You can ask who approved it.</b> Each task keeps who built it, who checked it and what the checker
+        wrote, in files that you commit with the code.</li>
+        <li><b>The checker can come from another company.</b> On 30 December 2026 Codex called a CSV reader finished,
+        with its own tests passing. Claude Code ran them again, tried a file they did not cover, and sent it back:
+        for an error on line 3, the reader blamed line 1. Claude Code repaired it. No agent approves its own repair,
+        so Codex checked that one.
+        <a href="{REPO_URL}/tree/main/projects/three-companies" target="_blank" rel="noopener">The run, second by second</a></li>
+        <li><b>A forced approval shows.</b> It needs a written reason, and the task file marks it as forced.</li>
+        <li><b>You decide what goes out.</b> Every agent is told to push or publish only when you asked for it or
+        said yes.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col">
+    <p class="small">It is a control, not a certificate: names are labels, and the rule about pushing is text, not a
+    lock. Read the <a href="#limits">limits</a>.</p>
+  </div>
+</section>"""
+
+    s_limits = f"""
+<section id="limits">
+  {sec_head('limits', 'Limits')}
+  <div class="col">
+    <p>Said in plain words, once.</p>
+    <ul class="limits">
+      <li>Agent names are labels. An agent that lies about its name can approve itself. The rule stops
+      accidents, not cheating.</li>
+      <li>The second agent is also a model. It can miss things.</li>
+      <li>Two agents cost more tokens than one.</li>
+      <li>It is not a sandbox. Your agents keep the permissions you gave them.</li>
+      <li>The automatic guards (hooks) exist only in Claude Code, and they do not stop a normal push. In other
+      agents the rules are text that the agent reads, and only the board command refuses.</li>
+      <li>Every pull request runs the test suite on Linux, and on macOS when GitHub has a free machine. The code has
+      paths for Windows, with no test run on record yet.</li>
+    </ul>
+  </div>
+</section>"""
+
+    s_start = f"""
+<section id="start">
+  {sec_head('start', 'Start')}
+  <div class="col">
+    <p><b>What it needs:</b> Python 3.9 or newer, git, and Claude Code or another agent that can run commands.
+    There is nothing to install. Pick one of three ways.</p>
+    <h3 class="sub">Say it to your agent</h3>
+    <p class="small">Inside your project, say this. Replace <code>&lt;your goal&gt;</code> with what you want done.</p>
+    {copy_box('say-end', 'msg-end', START_SAY, say_label, say_ok)}
+    <p class="small"><span class="copy-msg" id="msg-end" role="status" aria-live="polite"></span></p>
+    <h3 class="sub">As a Claude Code plugin</h3>
+    {copy_box('plug-end', 'msg-plug-end', START_PLUGIN, plug_label, plug_ok)}
+    <p class="small"><span class="copy-msg" id="msg-plug-end" role="status" aria-live="polite"></span></p>
+  </div>
+  <div class="col">
+    <h3 class="sub">By hand</h3>
+  </div>
+  <div class="col col--wide"><pre class="code snug" tabindex="0" role="region" aria-label="Commands to install the harness into a project by hand">{esc(START_HAND)}</pre>{hint()}</div>
+  <div class="col">
+    <h3 class="sub">What it adds to your project</h3>
+    <p>The installer is <code>migrate_project.py</code>; the plugin and the by-hand way both run it. Its preview,
+    <code>--dry-run</code>, writes nothing. These are the changes it makes:</p>
+    <ul class="limits">
+      <li>a <code>.harness/</code> folder: the tools, the task board and the file locks with an empty board and no
+      task history, the pages of the console, and an empty folder for saved recipes;</li>
+      <li>in <code>.claude/</code>: the agents and two skills;</li>
+      <li>hooks in <code>.claude/settings.json</code>, only if the project has no such file. They keep agents off
+      each other&rsquo;s files, keep a local log of what your agents run, and refuse commands that destroy work, such
+      as <code class="nw">rm -rf</code>, <code class="nw">git reset --hard</code> or a force push. If the project has its own settings
+      file, yours stays as it is and the hooks stay off until you add them by hand;</li>
+      <li><code>ORCHESTRATION.md</code>, <code>SOCIETY.md</code> and <code>USAGE.md</code> at the root;</li>
+      <li>three lines at the end of <code>CLAUDE.md</code>, between two markers, that load
+      <code>.harness/harness-rules.md</code>. Claude Code reads that file, and the four work rules are at the top of it.
+      The file is created if it is missing;</li>
+      <li>a block with the same four work rules at the end of <code>AGENTS.md</code>, between the same two markers. Codex and
+      Antigravity read that file when a session starts. If <code>CLAUDE.md</code> and <code>AGENTS.md</code> are
+      one file, it gets one block, with the line that loads the rules file;</li>
+      <li>three lines at the end of <code>GEMINI.md</code> that load <code>AGENTS.md</code>, only if the project
+      already has a <code>GEMINI.md</code> or a <code>.gemini/</code> folder, or you run Gemini CLI;</li>
+      <li>if the project is a git repository, about ten lines in <code>.gitignore</code> for the board&rsquo;s
+      runtime files.</li>
+    </ul>
+    <p>A file with the same name that you already have is left as it is, and the installer says so. Fetching
+    the harness the first time needs git and a network connection.</p>
+    <h3 class="sub" id="undo">How to undo it</h3>
+    <p>There is no uninstall command. Undo it by hand, and delete only what the install added. If you already
+    had a file with one of these names, the installer left yours alone and said so: keep it. This is all that it
+    can add:</p>
+    <ul class="limits">
+      <li>the <code>.harness/</code> folder, which holds <code>harness-rules.md</code>;</li>
+      <li>the new guide files at the root, and in <code>.claude/</code> the new agents, the new skills
+      (<code>harness-status</code> and <code>live-lane</code>) and the new <code>settings.json</code>;</li>
+      <li>in <code>CLAUDE.md</code> and <code>AGENTS.md</code>, and in <code>GEMINI.md</code> if it applies, the block from
+      <code>BEGIN UNIVERSAL-HARNESS</code> to <code>END UNIVERSAL-HARNESS</code>, and the blank line before it;</li>
+      <li>in <code>.gitignore</code>, the lines under the comment <code>Universal Agent Harness</code>.</li>
+    </ul>
+    <p>In a git repository, commit your work before you install. Then <code>git status</code> lists every file it
+    added.</p>
+    <h3 class="sub">Watch it work</h3>
+    <p>From your project&rsquo;s root, run <code class="cmd">python3 .harness/bin/console.py --open</code>. It serves the
+    console on your own machine and nowhere else.</p>
+    <p>Did it fail on your machine? <a href="{esc(ISSUE_URL)}" target="_blank" rel="noopener">Open an issue</a>
+    with what you ran and what it printed. That helps more than a star.</p>
   </div>
 </section>"""
 
@@ -1411,26 +1726,34 @@ python3 .harness/bin/migrate_project.py ~/path/to/your-project</pre>{hint()}</di
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="{esc(lede1)}">
-<title>Serenissima Harness</title>
+<title>Serenissima Harness: your agent says it&rsquo;s done, a different agent has to agree</title>
+<meta name="description" content="{esc(META_DESCRIPTION)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Serenissima Harness">
+<meta property="og:title" content="Serenissima Harness">
+<meta property="og:description" content="{esc(TAGLINE)} {esc(WHAT_IT_IS)}">
+<meta property="og:url" content="{SPACE_URL}">
+<meta property="og:image" content="{THUMB_URL}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{esc(THUMB_ALT)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Serenissima Harness">
+<meta name="twitter:description" content="{esc(TAGLINE)} Made for Claude Code.">
+<meta name="twitter:image" content="{THUMB_URL}">
+<meta name="twitter:image:alt" content="{esc(THUMB_ALT)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{esc(FONTS_URL)}">
 <style>{CSS}</style>
 </head>
 <body>
-
-<div class="hero"><div class="hero-inner">
-  <p class="eyebrow">A society of agents</p>
-  <h1>Serenissima<br><em>Harness</em></h1>
-  <p class="lede">{lede1} Every decision leaves a trail you can audit.</p>
-  <p class="state-line">{n_tasks} tasks so far, {cross} of them closed by a different agent than the one that
-  did the work. State of the repository on {long_date(snap)}.</p>
-  <p class="hero-links"><a href="https://github.com/MarioCasanovacf/serenissima-harness" target="_blank"
-  rel="noopener">Source on GitHub</a><a href="#start">How to start</a></p>
-</div></div>
+{hero}
 
 <main>
+{s_caught}
+{s_answer}
 {s01}
 {s02}
 {s03}
@@ -1439,14 +1762,16 @@ python3 .harness/bin/migrate_project.py ~/path/to/your-project</pre>{hint()}</di
 {s07}
 {s08}
 {s09}
-{s10}
+{s_limits}
+{s_start}
 </main>
 
 <footer class="col">
   <p>Source, full spec and evidence trail on
-  <a href="https://github.com/MarioCasanovacf/serenissima-harness" target="_blank" rel="noopener">GitHub</a>. MIT
+  <a href="{REPO_URL}" target="_blank" rel="noopener">GitHub</a>. MIT
   license, built to be forked: drop it into your own repository and let it evolve under your goals. Reach me
-  on LinkedIn, X or Substack (Moneda 391).</p>
+  on <a href="{LINKEDIN_URL}" target="_blank" rel="noopener">LinkedIn</a> or
+  <a href="{X_URL}" target="_blank" rel="noopener">X</a>.</p>
 </footer>
 <div class="tip" id="tip" hidden></div>
 <script type="application/json" id="task-data">{tooltip_json}</script>
@@ -1460,6 +1785,17 @@ python3 .harness/bin/migrate_project.py ~/path/to/your-project</pre>{hint()}</di
 
 
 # ============================================================================ main
+def record_lines():
+    """RECORD, checked against the notes of T-002 in the recorded run's board."""
+    board = json.loads((RUN_FOLDER / "board.json").read_text(encoding="utf-8"))
+    notes = next(t for t in board["tasks"] if t["id"] == "T-002")["notes"]
+    for agent, quote in RECORD:
+        parts = [part.strip() for part in quote.split("[...]") if part.strip()]
+        if not any(n["agent"] == agent and all(part in n["note"] for part in parts) for n in notes):
+            sys.exit("RECORD: not in the notes of T-002: {}: {}".format(agent, quote))
+    return RECORD
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Build hf-space/index.html from the reduced snapshots.")
     ap.add_argument("--refresh", action="store_true",
@@ -1482,6 +1818,7 @@ def main(argv=None):
             fh.write(st_text)
     with open(str(INDEX_FILE), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(page)
+    RUN_SVG.write_bytes(RUN_SOURCE.read_bytes())
     print("wrote index.html, {} bytes; {}".format(len(page.encode("utf-8")), json.dumps(nums, sort_keys=True)))
 
 

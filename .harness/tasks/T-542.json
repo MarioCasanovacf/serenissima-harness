@@ -1,0 +1,24 @@
+{
+  "id": "T-542",
+  "title": "Front door 12: stopping a run ends its agents on Linux too",
+  "description": "First Linux run of the suite, pull request 9: 1 failure of 1,691, the same on Python 3.9 and 3.13. Cause, seen in a temporary branch that printed what Linux shows: ps cuts the command line at COLUMNS (pytest loads readline, which sets it to 80 for child processes), so _is_our_driver does not find its own driver, stop marks the run stopped and leaves the agents alive. A user meets it when COLUMNS is exported or when ps is not installed. Expected: the driver is recognised from /proc/<pid>/cmdline, and where there is no /proc from ps -ww; two tests that fail without the change on any system; the four GitHub jobs are green.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T07:28:35Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: T-542 handoff (producer: main).\nExpected before acting: the first Linux run of the suite shows failures that a Mac cannot show.\nActual: one failure of 1,691, the same on Python 3.9 and 3.13: test_stop_ends_an_in_flight_session_and_its_child, \"signalled\" False.\nCause, seen and not guessed: a temporary branch printed what Linux shows. Run by plain python, ps gave the whole line and the test passed. Run by pytest, ps cut the line at 80 columns: '/opt/hostedtoolcache/Python/3.9.25/x64/bin/python <runner home>/work/serenissima-'. COLUMNS is not in os.environ in either case; pytest loads readline, which sets it in the process environment that children inherit. So _is_our_driver did not find \"flow_runner.py\", stop marked the run stopped and left the driver and its agents alive.\nWho meets it: a person on Linux who exports COLUMNS, or whose machine has no ps (small containers).\nFix: _command_line reads /proc/<pid>/cmdline; where there is no /proc it asks ps with -ww.\nTests: three, on any system, with a fake ps and a fake /proc. Breakage tried in a scratch copy: without -ww the first fails; without /proc the second fails.\nTouched tests: 58 passed on macOS. Linux evidence: the next run of pull request 9."
+    },
+    {
+      "ts": "2026-12-30T07:29:25Z",
+      "agent": "check-linux",
+      "note": "Ran fast_tests on test_flow_runner: 58 passed. Mutations in a scratch copy: always True, cut line[:80], swallow-all exception, no ps fallback, ps without -ww are each caught by a test; NOT caught: only flow_runner.py, only _drive (both conditions untested separately), strict utf-8 decode, no NUL replace, removing os.kill(pid,0) liveness check. Safety: match is the same substring pair as before; /proc gives the full line so it can only match what ps matched or more of it; no new class of false positive (editor with both strings in argv matched before too). Zombie: empty cmdline falls to ps, which shows defunct, so False. Unreadable /proc entry or other user: OSError falls to ps, then to empty, False; os.kill EPERM gives False. Windows: no killpg, guarded. py3.9 syntax ok, stdlib only, no user paths in diff. No other ps or COLUMNS use in .harness/bin. Linux CI run is pending evidence."
+    },
+    {
+      "ts": "2026-12-30T09:26:27Z",
+      "agent": "main",
+      "note": "REDACTED: 2 occurrence(s) of a withheld literal in this task's records replaced with '<runner home>/work/'. Why: The leak scan before the push stops any home path. This one was the public home folder of the GitHub runner, quoted from its log; nothing private, taken out so that the scan keeps no exception."
+    }
+  ]
+}

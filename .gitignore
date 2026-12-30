@@ -65,3 +65,7 @@ universal_harness_architecture.jpg
 
 # Per-machine test timings written by fast_tests.py (only orders its queue).
 .harness/logs/test_durations.json
+
+# The papers the harness cites: papers/README.md lists them with links and is tracked.
+# PDF copies stay on the machine that has them.
+papers/*.pdf

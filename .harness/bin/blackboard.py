@@ -19,7 +19,8 @@ This tool mechanically encodes the delegation topology (see ORCHESTRATION.md):
     not current status (P-011) -- a verifier who claimed/in_progress'd the
     review task may verdict done with no extra friction; only the original
     producer of record is blocked. Escape hatch: --override-producer-check
-    (requires --note); every refusal and override is logged to events.jsonl
+    (requires --note, saved in the task file with the mark FORCED APPROVAL);
+    every refusal and override is logged to events.jsonl
     with the acting agent recorded explicitly. EXCEPTION (P-022): a
     role=='verifier' task (the task itself IS the review/execution step --
     tournament verdicts, epic joins) may go straight to done with NO handoff
@@ -56,7 +57,8 @@ This tool mechanically encodes the delegation topology (see ORCHESTRATION.md):
     `update --status claimed|in_progress` on an open, blocked or review one is refused for
     everybody, the holder of the live advance included (the way back is claim); `handoff` on
     an open or blocked one is refused unless the agent holds the live advance (which outlives
-    its lease). claude.md and gemini.md, at any depth and case, are not discardable.
+    its lease). claude.md, gemini.md and harness-rules.md (the rules the install
+    writes into a project), at any depth and case, are not discardable.
     `update` writes `first_verdict` once (approved, or returned), only when the acting agent
     is not the producer in handoff.from, and never on an override close; it settles
     live advances in the base's own guarded block: base done -> held (when all its bases
@@ -113,6 +115,9 @@ import lock as lockmod
 
 VALID_STATUS = ["open", "claimed", "in_progress", "blocked", "review", "done", "failed"]
 VALID_ROLES = ["thinker", "worker", "verifier"]
+# How the note of an --override-producer-check starts in the task file. That file is committed
+# with the code; events.jsonl, where the override is also logged, stays on the machine.
+FORCED_NOTE = "FORCED APPROVAL (no check by a different agent on record): "
 VALID_ENGINES = ["claude", "gemini", "codex", "any"]
 
 # T-426 / PR-062 (YIELD-AT-NEXT, docket C-002): `next`'s yield exit code.
@@ -367,7 +372,7 @@ def discardable_refusal(files):
     for f in files:
         norm = os.path.normpath(str(f))
         parts = [p.lower() for p in Path(norm).parts]
-        if parts and parts[-1] in ("claude.md", "gemini.md"):
+        if parts and parts[-1] in ("claude.md", "gemini.md", "harness-rules.md"):
             return ("'{}' is a spec file whose edits are a human gate; early work must be "
                     "discardable".format(f))
         if Path(norm).is_absolute() or (parts and parts[0] == ".."):
@@ -750,6 +755,14 @@ def _phase_b_advisory_text(order, reason):
     return "phase-b claim order not applied: {}".format(reason)
 
 
+def has_constitution():
+    """True when this harness root has a `constitutional/` folder. A project
+    that never had one (a newcomer's fresh copy) has no phase-b gate to
+    report on, so `status` and `next` print no phase-b line at all there
+    instead of 'dispatch exited 1'. Where the folder exists, nothing changes."""
+    return (hc.HARNESS / "constitutional").is_dir()
+
+
 def phase_b_advisory_line(bb, agent):
     """The ONE advisory line `cmd_status` prints (T-422 spec item 4):
     'phase-b claim order: a, b, c (VERIFIED, activation on)' when
@@ -758,7 +771,10 @@ def phase_b_advisory_line(bb, agent):
     subprocess call -- never mutates `bb`. `cmd_next`'s success path builds
     the identical text itself from its own single dispatch read instead of
     calling this (see `_phase_b_advisory_text`) so T-426's yield check never
-    triggers a second `dispatch` subprocess."""
+    triggers a second `dispatch` subprocess. Returns None (print nothing)
+    when the root has no constitutional folder (see `has_constitution`)."""
+    if not has_constitution():
+        return None
     order, reason = phase_b_claim_order(live_candidates(bb, agent))
     return _phase_b_advisory_text(order, reason)
 
@@ -864,7 +880,9 @@ def cmd_status(args):
         print("may start early: {} on {}".format(tid, ", ".join(unmet)))
     for ann in bb.get("announcements", [])[-2:]:
         print("announcement [{}]: {}".format(ann.get("ts", "?"), ann.get("message", "")))
-    print(phase_b_advisory_line(bb, args.agent))
+    advisory = phase_b_advisory_line(bb, args.agent)
+    if advisory:
+        print(advisory)
     return 0
 
 
@@ -895,7 +913,9 @@ def cmd_next(args):
     if not cands:
         print("no claimable task for role={} engine={}. Run `blackboard.py status` "
               "to see cascade gates.".format(args.role or "any", args.engine or "any"))
-        print(phase_b_advisory_line(bb, args.agent))
+        advisory = phase_b_advisory_line(bb, args.agent)
+        if advisory:
+            print(advisory)
         return 1
     cands.sort(key=lambda c: (c[0], c[1]))
     prio, tid, t = cands[0]
@@ -908,9 +928,12 @@ def cmd_next(args):
     # T-426 / PR-062 (YIELD-AT-NEXT): ONE dispatch read serves both the
     # advisory line (unchanged text/placement) and the yield check below --
     # never two `dispatch` subprocess calls for one `next` invocation.
-    plan, reason = _phase_b_dispatch_plan(live_candidates(bb, args.agent))
-    order = plan.get("recommended_claim_order") if plan else None
-    print(_phase_b_advisory_text(order, reason))
+    if has_constitution():
+        plan, reason = _phase_b_dispatch_plan(live_candidates(bb, args.agent))
+        order = plan.get("recommended_claim_order") if plan else None
+        print(_phase_b_advisory_text(order, reason))
+    else:
+        plan = None  # no constitution here: no phase-b line, no yield check
 
     outranked_by = phase_b_yield_check(plan, args.agent)
     if outranked_by:
@@ -1164,12 +1187,13 @@ def cmd_update(args):
                         "--override-producer-check together with --note to force it."
                     ).format(tid=args.task_id, prev=previous_status)
             elif args.agent == handoff_producer:
+                # Plain words, the same sentence whatever the task's status is (it is the
+                # sentence the front door shows; tests and the public page quote it).
                 refusal = (
-                    "refused: {tid} was handed off by '{producer}' -- the producer cannot "
-                    "verdict their own work (producer != approver), regardless of current status "
-                    "('{prev}'). A different agent must mark it done, or pass "
-                    "--override-producer-check together with --note explaining why."
-                ).format(tid=args.task_id, producer=handoff_producer, prev=previous_status)
+                    "refused: {tid} was handed off by '{producer}'. The agent that did the work "
+                    "cannot approve it. A different agent must mark it done, or pass "
+                    "--override-producer-check with a --note that says why."
+                ).format(tid=args.task_id, producer=handoff_producer)
             if refusal:
                 if args.override_producer_check:
                     override_used = True
@@ -1277,7 +1301,8 @@ def cmd_update(args):
                     arts.append(art)
         save_bb(bb, args.agent)
         if note:
-            append_note(args.task_id, args.agent, note)
+            append_note(args.task_id, args.agent,
+                        FORCED_NOTE + note if override_used else note)
     report_expirations(released)
     # F7: log the acting agent explicitly on every status change, not just the
     # ambient CLAUDE_HARNESS_AGENT_ID default -- makes producer != approver
@@ -1901,7 +1926,8 @@ def main(argv):
     p_upd.add_argument("--override-producer-check", dest="override_producer_check", action="store_true",
                        default=False,
                        help="escape hatch for the mechanical producer!=approver guardrail on "
-                            "--status done; requires --note/--note-file/--note-stdin (logged to events.jsonl)")
+                            "--status done; requires --note/--note-file/--note-stdin (logged to events.jsonl, "
+                            "and saved in the task file with the mark FORCED APPROVAL)")
     p_upd.add_argument("--allow-unconfirmed", dest="allow_unconfirmed", action="store_true",
                        default=False,
                        help="close the task even though it issued active precedent records that "
