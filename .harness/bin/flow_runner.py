@@ -1225,18 +1225,36 @@ def readback(root, run_id, task, decision, brief=None, note="", via="cli"):
                                        by=od.OPERATOR, via=via)
 
 
+PROC_DIR = "/proc"  # Linux; missing on macOS and Windows
+
+
+def _command_line(pid):
+    """The whole command line of a process, or "" when it cannot be read.
+
+    Linux keeps it in /proc, which needs no ps. Elsewhere it is asked of ps, with -ww:
+    without it, ps may cut the line at COLUMNS, and a cut line hides our own driver."""
+    try:
+        with open(os.path.join(PROC_DIR, str(pid), "cmdline"), "rb") as fh:
+            raw = fh.read()
+        if raw:
+            return raw.replace(b"\0", b" ").decode("utf-8", "replace")
+    except OSError:
+        pass
+    try:
+        return subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)],
+                              universal_newlines=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL).stdout
+    except OSError:
+        return ""
+
+
 def _is_our_driver(pid):
     try:
         os.kill(pid, 0)
     except (OSError, TypeError):
         return False
-    try:
-        cp = subprocess.run(["ps", "-o", "command=", "-p", str(pid)],
-                            universal_newlines=True, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL)
-        return "flow_runner.py" in cp.stdout and "_drive" in cp.stdout
-    except OSError:
-        return False
+    line = _command_line(pid)
+    return "flow_runner.py" in line and "_drive" in line
 
 
 def stop(root, run_id):
