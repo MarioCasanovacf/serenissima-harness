@@ -67,7 +67,7 @@ python3 serenissima-harness/.harness/bin/migrate_project.py <your-project>
 - The second agent is also a model. It can miss things.
 - Two agents cost more tokens than one.
 - It is not a sandbox. Your agents keep the permissions you gave them.
-- The test suite runs on macOS. The code has paths for Linux and Windows, with no test run on record yet.
+- The test suite runs on Linux and macOS. The code has paths for Windows, with no test run on record yet.
 
 Did it fail on your machine? [Open an issue](https://github.com/MarioCasanovacf/serenissima-harness/issues/new?title=First%20run%3A%20&body=What%20I%20ran%3A%0A%0AWhat%20it%20printed%3A%0A%0AMy%20system%20and%20Python%20version%3A%0A) with what you ran and what it printed. That helps more than a star.
 

@@ -189,7 +189,7 @@ class PluginWords(unittest.TestCase):
         mine = section_bullets(self.readme, "Limits")
         self.assertEqual(len(mine), 5, mine)
         for needle in ("Agent names are labels", "also a model", "cost more tokens", "not a sandbox",
-                       "runs on macOS"):
+                       "runs on Linux and macOS"):
             self.assertEqual(sum(needle in b for b in mine), 1, needle)
         self.assertEqual(mine, section_bullets((ROOT / "README.md").read_text(encoding="utf-8"), "Limits"))
 

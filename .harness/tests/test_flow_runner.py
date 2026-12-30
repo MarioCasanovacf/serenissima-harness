@@ -533,7 +533,7 @@ class TestDriverIsRecognised(unittest.TestCase):
     def fake_proc(self, argv):
         d = self.base / "proc" / str(os.getpid())
         d.mkdir(parents=True)
-        (d / "cmdline").write_bytes(b"".join(a.encode() + b"\0" for a in argv))
+        (d / "cmdline").write_bytes(b"".join(a + b"\0" for a in argv))
 
     @unittest.skipIf(os.name == "nt", "the fake ps is a shell script")
     def test_a_ps_that_cuts_at_80_columns_does_not_hide_the_driver(self):
@@ -545,12 +545,12 @@ class TestDriverIsRecognised(unittest.TestCase):
         self.assertTrue(fr._is_our_driver(os.getpid()))
 
     def test_proc_is_enough_on_a_machine_without_ps(self):
-        self.fake_proc(self.LINE.split())
+        self.fake_proc(self.LINE.encode().split() + [b"\xff not UTF-8"])
         self.assertTrue(fr._is_our_driver(os.getpid()))
 
     def test_another_program_and_a_line_that_cannot_be_read_are_not_ours(self):
         self.assertFalse(fr._is_our_driver(os.getpid()))  # no /proc entry and no ps
-        self.fake_proc(["/usr/bin/python3", "server.py"])
+        self.fake_proc([b"/usr/bin/python3", b"server.py"])
         self.assertFalse(fr._is_our_driver(os.getpid()))
         self.assertFalse(fr._is_our_driver(None))
 

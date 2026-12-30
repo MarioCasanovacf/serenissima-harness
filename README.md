@@ -6,6 +6,8 @@ Run several coding agents on one repository. A shared task board splits the work
 
 Made for Claude Code. Any agent that can run a command line, such as Codex or Gemini CLI, can use the same board. Plain files and Python's standard library: no hosted service, no extra API keys.
 
+[![Tests on Linux and macOS](https://github.com/MarioCasanovacf/serenissima-harness/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/MarioCasanovacf/serenissima-harness/actions/workflows/tests.yml?query=branch%3Amain)
+
 ## Start: say this to your agent, inside your project
 
 ```
@@ -90,7 +92,7 @@ These are a few runs of one small job, so read them as a direction, not a consta
 - The second agent is also a model. It can miss things.
 - Two agents cost more tokens than one.
 - It is not a sandbox. Your agents keep the permissions you gave them.
-- The test suite runs on macOS. The code has paths for Linux and Windows, with no test run on record yet.
+- The test suite runs on Linux and macOS. The code has paths for Windows, with no test run on record yet.
 
 ## Watch it work
 
