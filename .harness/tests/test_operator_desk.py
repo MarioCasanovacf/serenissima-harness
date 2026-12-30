@@ -200,6 +200,63 @@ class LeakScanPins(unittest.TestCase):
         self.assertEqual([(h["where"], h["rule"]) for h in hits], [("b.txt", "home-path-macos")])
 
 
+class AddedLines(unittest.TestCase):
+    """The scan reads every added line, and each one to its end (T-543)."""
+
+    def scan(self, *lines):
+        return [(h["where"], h["rule"]) for h in od._scan_added("\n".join(lines) + "\n")]
+
+    def in_two_files(self, *hunk):
+        """`hunk` in a.txt, then one leak in b.txt: a hunk read short or long loses one of them."""
+        return self.scan("--- a/a.txt", "+++ b/a.txt", *(hunk + (
+            "diff --git a/b.txt b/b.txt", "--- a/b.txt", "+++ b/b.txt", "@@ -0,0 +1 @@",
+            "+" + HOME_LEAK)))
+
+    CLEAN = [("b.txt", "home-path-macos")]
+    LEAK = [("a.txt", "home-path-macos")] + CLEAN
+
+    def test_only_a_newline_ends_a_line(self):
+        # str.splitlines cuts at all of these; git does not
+        for name, char in (("carriage return", "\r"), ("vertical tab", "\x0b"),
+                           ("form feed", "\x0c"), ("file separator", "\x1c"),
+                           ("next line", "\x85"), ("line separator", "\u2028"),
+                           ("paragraph separator", "\u2029")):
+            self.assertEqual(self.in_two_files("@@ -0,0 +1 @@", "+clean" + char + HOME_LEAK),
+                             self.LEAK, name)
+
+    def test_an_added_line_that_looks_like_a_header_is_scanned(self):
+        # what a patch file kept in the repository looks like
+        for text in ("++" + HOME_LEAK, "++ " + HOME_LEAK, "++ b" + HOME_LEAK,
+                     "@@ -1 +1 @@ " + HOME_LEAK, "\\ " + HOME_LEAK):
+            self.assertEqual(self.in_two_files("@@ -0,0 +1 @@", "+" + text), self.LEAK, text)
+        # and what follows still belongs to the file it is in
+        self.assertEqual(self.in_two_files("@@ -0,0 +1,2 @@", "+++ b/other.txt", "+" + HOME_LEAK),
+                         self.LEAK)
+
+    def test_a_hunk_is_read_to_its_last_line_and_no_further(self):
+        looks_like_a_header = "+++ " + HOME_LEAK
+        for name, hunk in (
+                ("after a deleted line", ("@@ -1 +1 @@", "-old")),
+                ("after two hunks", ("@@ -1 +1 @@", "-old", "+new", "@@ -7,2 +7 @@", "-a", "-b")),
+                ("after a hunk that only deletes", ("@@ -1 +0,0 @@", "-old", "@@ -7,0 +7 @@ f()")),
+                ("after a line that stays", ("@@ -1 +1,2 @@", " same")),
+                ("after a file with no newline at its end",
+                 ("@@ -1 +1 @@", "-old", "\\ No newline at end of file")),
+                # a merge has one more @ and one more column of marks per parent
+                ("in a merge", ("@@@ -1 -1 +1,2 @@@", "- ours", " -theirs", "++both")),
+                ("in a merge of three", ("@@@@ -1 -1 -1 +1 @@@@", "-  a", " - b", "  -c"))):
+            self.assertEqual(self.in_two_files(*(hunk + (looks_like_a_header,))), self.LEAK, name)
+
+    def test_a_line_that_is_not_added_is_not_scanned(self):
+        for name, hunk in (
+                ("deleted", ("@@ -1 +1 @@", "-" + HOME_LEAK, "+clean")),
+                ("deleted, like a header", ("@@ -1,2 +1 @@", "-@@ -0,0 +1,9 @@", "-++ b/c.txt",
+                                            "+clean")),
+                ("kept", ("@@ -1 +1,2 @@", " " + HOME_LEAK, "+clean")),
+                ("kept by a merge", ("@@@ -1 -1 +1,2 @@@", "  " + HOME_LEAK, "++clean"))):
+            self.assertEqual(self.in_two_files(*hunk), self.CLEAN, name)
+
+
 # ---------------------------------------------------------------- decisions and rulings
 
 class HomeDirectoryRule(unittest.TestCase):
@@ -727,6 +784,24 @@ class CommitCase(Fixture):
         self.assertIn("home-path-macos", why)
         self.assertNotIn("jdoe", why)
 
+    def test_leak_after_bytes_that_are_not_utf8_or_a_lone_carriage_return_refuses(self):
+        for before in (b"caf\xe9 ", b"clean\r", b"caf\xe9\r"):
+            (self.root / "README.md").write_bytes(b"base\n" + before + HOME_LEAK.encode() + b"\n")
+            why = self.assertRefusedClean()
+            self.assertIn("README.md", why)
+            self.assertIn("home-path-macos", why)
+
+    def test_a_file_that_is_not_utf8_can_be_committed(self):
+        (self.root / "README.md").write_bytes(b"base\ncaf\xe9\n")
+        (self.root / "new.txt").write_bytes(b"\xe9\n")
+        message = self.base / "message.txt"
+        message.write_bytes("caf\u00e9 \u2014 same bytes in the commit\n".encode("utf-8"))
+        self.assertTrue(od.commit(self.root, message)["committed"])
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        stored = subprocess.run(["git", "cat-file", "commit", "HEAD"], cwd=str(self.root),
+                                stdout=subprocess.PIPE).stdout
+        self.assertEqual(stored.split(b"\n\n", 1)[1], message.read_bytes())
+
     def test_leak_in_a_new_untracked_file_refuses(self):
         self.write("docs/new.md", "key\n" + KEY_LEAK + "\n")
         self.assertIn("private-key-block", self.assertRefusedClean())
@@ -891,6 +966,48 @@ class PushCase(Fixture):
         with self.assertRaises(od.Refused):
             od.push(self.root)
         self.assertEqual(self.remote_branches(), ["main"])
+
+    def test_a_leak_after_odd_bytes_or_a_lone_carriage_return_refuses(self):
+        for n, before in enumerate((b"caf\xe9 ", b"clean\r", b"caf\xe9\r")):
+            self.git("checkout", "-q", "-b", "feature/odd-{}".format(n), "main")
+            (self.root / "odd.txt").write_bytes(before + HOME_LEAK.encode() + b"\n")
+            self.commit_all("odd")
+            with self.assertRaises(od.Refused) as cm:
+                od.push(self.root)
+            self.assertIn("odd.txt", str(cm.exception))
+        self.assertEqual(self.remote_branches(), ["main"])
+
+    def test_a_leak_that_only_the_merge_adds_refuses(self):
+        self.add_commit("README.md", "ours\n", "ours")
+        self.git("checkout", "-q", "-b", "feature/y", "main")
+        self.add_commit("README.md", "theirs\n", "theirs")
+        self.git("merge", "-q", "feature/x", check=False)  # both sides changed the line
+        self.add_commit("README.md", "both\n" + HOME_LEAK + "\n", "merge")
+        self.assertEqual(len(self.git("rev-list", "--parents", "-1", "HEAD").split()), 3)
+        with self.assertRaises(od.Refused) as cm:
+            od.push(self.root)
+        self.assertIn("README.md", str(cm.exception))
+        self.assertEqual(self.remote_branches(), ["main"])
+
+    def test_commits_with_bytes_that_are_not_utf8_can_be_pushed(self):
+        # one adds such a file, one removes it, one has such a byte in a file's name
+        (self.root / "latin.txt").write_bytes(b"caf\xe9\n")
+        self.commit_all("add")
+        blob = self.git("rev-parse", "HEAD:latin.txt").encode()
+        self.git("rm", "-q", "latin.txt")
+        self.git("commit", "-q", "-m", "remove")
+        # macOS cannot hold a file with this name, so it goes straight to the index
+        self.git("config", "core.quotePath", "false")
+        self.git("update-index", "--add", "--cacheinfo", b"100644," + blob + b",caf\xe9.txt")
+        self.git("commit", "-q", "-m", "name")
+        # a terminal that takes UTF-8 and nothing else
+        cp = subprocess.run([sys.executable, str(BIN_DIR / "operator_desk.py"), "--root",
+                             str(self.root), "push"], stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE,
+                            env=dict(os.environ, PYTHONIOENCODING="utf-8:strict"))
+        self.assertEqual(cp.returncode, 0, cp.stderr)
+        self.assertIn(b"latin.txt", cp.stdout)
+        self.assertEqual(self.remote_ref("feature/x"), self.git("rev-parse", "HEAD"))
 
     def test_a_leak_in_a_commit_message_or_author_refuses(self):
         self.add_commit("a.txt", "ok\n", "from " + TMP_LEAK)

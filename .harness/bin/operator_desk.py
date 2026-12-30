@@ -162,13 +162,26 @@ def _read_json(path):
 
 
 def _git(root, *args, **kw):
+    """Run git; its output comes back as text.
+
+    The bytes are decoded here and not by subprocess, for the leak scan's sake: a file that is
+    not UTF-8 must not stop it (odd bytes become surrogates, and a file name keeps its exact
+    bytes), and a carriage return must stay where it is instead of turning into a new line."""
     env = dict(os.environ)
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_OPTIONAL_LOCKS"] = "0"
+    text = kw.get("input")
     cp = subprocess.run(["git", "-C", str(resolve_root(root))] + list(args),
-                        input=kw.get("input"), env=env, universal_newlines=True,
+                        input=None if text is None else text.encode("utf-8"), env=env,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    cp.stdout = cp.stdout.decode("utf-8", "surrogateescape")
+    cp.stderr = cp.stderr.decode("utf-8", "replace")
     return cp
+
+
+def _printable(text):
+    """Text for a person: the surrogates `_git` can return would stop a print or a JSON answer."""
+    return text.encode("utf-8", "replace").decode("utf-8")
 
 
 def _git_ok(root, *args, **kw):
@@ -239,14 +252,33 @@ def scan_path_name(path, extra=()):
     return hits
 
 
+# "@@ -1,2 +3,4 @@", and "@@@ -1 -1 +1,2 @@@" for a merge: one more @ and one more mark
+# column per parent. The last number is how many lines of the new file follow.
+_HUNK = re.compile(r"(@{2,})(?: -\d+(?:,\d+)?)+ \+\d+(?:,(\d+))? @{2,}")
+
+
 def _added_lines(diff_text):
-    """Added lines of a unified diff, with the file each belongs to: [(file, text)]."""
-    cur, out = None, []
-    for ln in diff_text.splitlines():
-        if ln.startswith("+++ "):
+    """Added lines of a unified diff, with the file each belongs to: [(file, text)].
+
+    Only "\\n" ends a line of a diff: a form feed or a lone carriage return belongs to the line,
+    and cutting there would hide the rest of it from the scan. Inside a hunk the hunk's own
+    count says what is content, so an added line that starts with "++" is not a header."""
+    cur, out, left, marks = None, [], 0, 1
+    for ln in diff_text.split("\n"):
+        if left and not ln.startswith("\\"):
+            if "-" not in ln[:marks]:
+                left -= 1
+                if "+" in ln[:marks]:
+                    out.append((cur or "?", ln[marks:]))
+            continue
+        hunk = _HUNK.match(ln)
+        if hunk:
+            marks = len(hunk.group(1)) - 1
+            left = 1 if hunk.group(2) is None else int(hunk.group(2))
+        elif ln.startswith("+++ "):
             cur = ln[4:]
             cur = cur[2:] if cur.startswith("b/") else cur
-        elif ln.startswith("+") and not ln.startswith("+++"):
+        elif ln.startswith("+"):  # not a diff git writes: scan it rather than skip it
             out.append((cur or "?", ln[1:]))
     return out
 
@@ -269,7 +301,7 @@ def _format_hits(hits):
             continue
         seen.add(key)
         parts.append("{} ({})".format(h["where"], h["rule"]))
-    return "; ".join(parts[:12]) + (" ..." if len(parts) > 12 else "")
+    return _printable("; ".join(parts[:12]) + (" ..." if len(parts) > 12 else ""))
 
 
 # ---------------------------------------------------------------- decisions and rulings
@@ -613,7 +645,7 @@ def _stat_text(root, untracked):
         text, _ = _read_scannable(resolve_root(root) / p)
         n = len(text.splitlines()) if text else 0
         lines.append(" {} | {} (new, untracked)".format(p, n))
-    return "\n".join(lines)
+    return _printable("\n".join(lines))
 
 
 def scan_working_tree(root, message="", extra=()):
@@ -702,7 +734,7 @@ def scan_outgoing(root, remote, branch, extra=()):
     stat = ""
     if shas:
         stat = _git_ok(root, "log", "--stat", "--no-color", "--format=%h %s", "--reverse", *rng).rstrip()
-    return hits, stat, shas
+    return hits, _printable(stat), shas
 
 
 def push(root, remote="origin", dry_run=False, extra=(), stat_out=None):
@@ -729,7 +761,7 @@ def push(root, remote="origin", dry_run=False, extra=(), stat_out=None):
     if dry_run:
         return result
     cp = _git(root, *cmd)
-    result["output"] = (cp.stdout + cp.stderr).strip()
+    result["output"] = _printable(cp.stdout + cp.stderr).strip()
     if cp.returncode != 0:
         raise Refused("git refused the push: {}".format(result["output"][-300:]))
     result["pushed"] = True
