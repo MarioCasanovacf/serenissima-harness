@@ -1,6 +1,6 @@
 # Papers the harness cites
 
-This folder used to hold PDF copies of these papers. It now holds only their titles and links, so that trying the harness downloads about 3 MB instead of 42. Notes and documents in this repository still cite them by the old file name, with a page or a section; the version linked here is the one that was read.
+This folder used to hold PDF copies of these papers. It now holds only their titles and links, so a shallow clone (`git clone --depth 1`, the one the README and the plugin use) downloads about 3 MB instead of 42. A full clone still brings the whole history, old copies included. Notes and documents in this repository still cite the papers by the old file name, with a page or a section; the version linked here is the one that was read.
 
 | Cited as | Paper |
 |---|---|
