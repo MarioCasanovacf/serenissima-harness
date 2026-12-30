@@ -1638,9 +1638,8 @@ def render(bb, st):
     can add:</p>
     <ul class="limits">
       <li>the <code>.harness/</code> folder, which holds <code>harness-rules.md</code>;</li>
-      <li>the three guide files, and in <code>.claude/</code> the agents, the two skills
-      (<code>harness-status</code> and <code>live-lane</code>) and the <code>settings.json</code>, if it added
-      one;</li>
+      <li>the new guide files at the root, and in <code>.claude/</code> the new agents, the new skills
+      (<code>harness-status</code> and <code>live-lane</code>) and the new <code>settings.json</code>;</li>
       <li>in <code>CLAUDE.md</code>, the three lines from <code>BEGIN UNIVERSAL-HARNESS</code> to
       <code>END UNIVERSAL-HARNESS</code>, and the blank line before them;</li>
       <li>in <code>.gitignore</code>, the lines under the comment <code>Universal Agent Harness</code>.</li>
