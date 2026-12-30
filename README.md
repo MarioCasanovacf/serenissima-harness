@@ -60,7 +60,9 @@ Nothing of yours is overwritten. When a file with the same name is already there
 
 ### To undo it
 
-Take out what it put in. There is no uninstall command, because the install only adds. In a git project, commit your work first. Then `git status` lists every new file, and `git diff` shows the only two files it edits: `CLAUDE.md` and `.gitignore`, both by appending. Delete `.harness/`, the three documents, the files it added under `.claude/`, the three lines in `CLAUDE.md` (and the empty line before them) and the harness lines in `.gitignore`. Do the deleting yourself, in a terminal: once the hooks are on, they refuse `rm` when an agent runs it. The plugin's own summary at the end of the install lists the same things.
+Take out only what the install added. There is no uninstall command, because the install only adds. If you already had a file with one of these names, the install left yours alone and said so. That file is yours: keep it.
+
+In a git project, commit your work before you install. Then `git status` lists every new file, and `git diff` shows the only two files it edits: `CLAUDE.md` and `.gitignore`, both by appending. Delete `.harness/`, the new documents, the new files under `.claude/`, the three lines in `CLAUDE.md` (and the empty line before them) and the harness lines in `.gitignore`. Do the deleting yourself, in a terminal: once the hooks are on, they refuse `rm` when an agent runs it. The plugin's own summary at the end of the install lists what is new and what it left alone.
 
 ## What the second agent caught
 

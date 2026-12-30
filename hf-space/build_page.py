@@ -1633,7 +1633,9 @@ def render(bb, st):
     <p>A file with the same name that you already have is left as it is, and the installer says so. Fetching
     the harness the first time needs git and a network connection.</p>
     <h3 class="sub" id="undo">How to undo it</h3>
-    <p>There is no uninstall command. Undo it by hand, and delete only what is listed here:</p>
+    <p>There is no uninstall command. Undo it by hand, and delete only what the install added. If you already
+    had a file with one of these names, the installer left yours alone and said so: keep it. This is all that it
+    can add:</p>
     <ul class="limits">
       <li>the <code>.harness/</code> folder, which holds <code>harness-rules.md</code>;</li>
       <li>the three guide files, and in <code>.claude/</code> the agents, the two skills
@@ -1643,7 +1645,8 @@ def render(bb, st):
       <code>END UNIVERSAL-HARNESS</code>, and the blank line before them;</li>
       <li>in <code>.gitignore</code>, the lines under the comment <code>Universal Agent Harness</code>.</li>
     </ul>
-    <p>In a git repository, <code>git status</code> lists every file it added.</p>
+    <p>In a git repository, commit your work before you install. Then <code>git status</code> lists every file it
+    added.</p>
     <h3 class="sub">Watch it work</h3>
     <p>From your project&rsquo;s root, run <code class="cmd">python3 .harness/bin/console.py --open</code>. It serves the
     console on your own machine and nowhere else.</p>
