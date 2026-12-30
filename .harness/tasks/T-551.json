@@ -1,0 +1,19 @@
+{
+  "id": "T-551",
+  "title": "Say where the evidence that the guides cite is kept",
+  "description": "Follow-up of T-550, found by its verifier: an installed USAGE.md names projects/mdtoc/, task files and audits that an install does not copy. One sentence at the top says that this evidence is in the harness repository, with the link.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T10:11:03Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Expected: a newcomer who reads an installed USAGE.md knows that the task numbers, audits and projects/mdtoc/ it cites are in the harness repository, not in their project. Actual: one sentence with the link, in 'Start here', second paragraph. Text only; no other file changed. Tests: test_migrate_next_steps.py 50 passed. Commit 93c8374, local."
+    },
+    {
+      "ts": "2026-12-30T10:11:56Z",
+      "agent": "text-check-1",
+      "note": "Ran: git show HEAD (only USAGE.md Start here para 2 changed, 5+/4-); git ls-tree origin/main has T-020..029, T-091/092, audit_gen1-5.md, projects/mdtoc/ (git check-ignore: none ignored); migrate_project.py copies USAGE.md (line 382); fast_tests test_migrate_next_steps.py 50 passed. Sentence true for repo and installed copy."
+    }
+  ]
+}

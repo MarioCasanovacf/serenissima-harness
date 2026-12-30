@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-30T09:26:27Z",
+  "updated_at": "2026-12-30T10:18:37Z",
   "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
@@ -8726,7 +8726,7 @@
     "T-548": {
       "epic": "console-look",
       "title": "Console look: three working directions on real data, for the operator to choose",
-      "status": "open",
+      "status": "done",
       "role": "thinker",
       "engine": "any",
       "depends_on": [],
@@ -8735,9 +8735,20 @@
       "priority": 2,
       "detail_file": ".harness/tasks/T-548.json",
       "artifacts": [],
-      "handoff": null,
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: three self-contained screens that draw only real tasks, agents, files, checks and refusals of one real morning, for the operator to choose. Nothing enters the console.\nActual: three screens (a map, a circular clock of the day, one line per task) in a private page made for the operator, each with what it gains and what it loses, and three prepared decisions. All draw the same record of 26 December 2026, 10:38 to 12:51 UTC: 9 agents, 8 tasks. No file of the console changed. They replay a saved morning; they do not read the live board, and the page says so.\nTo check: the record that the screens embed against .harness/logs/events.jsonl and the task files of that morning; the three totals the page prints (133.5 minutes, 374 minutes waiting, 148 worked); no invented agent, task, file or refusal.\n",
+        "ts": "2026-12-30T10:04:25Z"
+      },
       "created_at": "2026-12-30T08:38:21Z",
-      "created_by": "main"
+      "created_by": "main",
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T10:13:45Z"
+      },
+      "completed_at": "2026-12-30T10:13:45Z",
+      "completed_by": "look-check-1"
     },
     "T-549": {
       "epic": "front-door",
@@ -8769,6 +8780,78 @@
       },
       "completed_at": "2026-12-30T09:00:01Z",
       "completed_by": "check-record"
+    },
+    "T-550": {
+      "epic": "front-door",
+      "title": "Front door fixes: what the readers of the live pages found confusing",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-550.json",
+      "artifacts": [
+        "README.md",
+        "USAGE.md",
+        "hf-space/index.html"
+      ],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Commit b4d57d1 on the local branch gen-9/front-door-fixes-2026-12-30, on top of main (924b2c9). Nothing is pushed.\nExpected: what fresh readers of the live pages found confusing is corrected, and each correction has a check that fails on the old code.\nActual:\n1. USAGE.md step 0 and its worked example are true in this repository and in a project it was copied into. New test: every relative link of the copied guides exists where the install puts them (test_migrate_next_steps.py).\n2. hf-space: the counts of the board say 26 December 2026, the test count says 30 December 2026 and was measured again: 1,747 passed and 6 skipped on a full clean clone with Python 3.9.\n3. README and page: the quoted record marks every cut. The builder (record_lines) and test_claude_plugin.py refuse an unmarked one.\n4. projects/three-companies/README.md says to enter splitbill/ first; tests.yml runs its 24 tests.\n5. bring_harness.py: the preview gives the same count of lines per file as the real summary (new test with a final newline, without one, and with empty files); the undo names the folders left empty.\n6. task_added names the agent that added the task (new test in test_claim_locks.py). The split between agent and holder/from_agent in the other events is the design of USAGE.md section 6 and did not change.\nThe four new or stronger checks fail on 924b2c9 and pass on b4d57d1.\n",
+        "ts": "2026-12-30T10:06:14Z"
+      },
+      "created_at": "2026-12-30T09:57:26Z",
+      "created_by": "main",
+      "files": [
+        "USAGE.md",
+        "projects/three-companies/README.md",
+        ".github/workflows/tests.yml",
+        "plugins/serenissima-harness/scripts/bring_harness.py",
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_claude_plugin.py",
+        ".harness/tests/test_migrate_next_steps.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T10:08:30Z"
+      },
+      "completed_at": "2026-12-30T10:08:30Z",
+      "completed_by": "door-check-1"
+    },
+    "T-551": {
+      "epic": "front-door-2026-12-26",
+      "title": "Say where the evidence that the guides cite is kept",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-551.json",
+      "artifacts": [
+        "USAGE.md"
+      ],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: a newcomer who reads an installed USAGE.md knows that the task numbers, audits and projects/mdtoc/ it cites are in the harness repository, not in their project. Actual: one sentence with the link, in 'Start here', second paragraph. Text only; no other file changed. Tests: test_migrate_next_steps.py 50 passed. Commit 93c8374, local.",
+        "ts": "2026-12-30T10:11:03Z"
+      },
+      "created_at": "2026-12-30T10:10:41Z",
+      "created_by": "main",
+      "files": [
+        "USAGE.md"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T10:11:56Z"
+      },
+      "completed_at": "2026-12-30T10:11:56Z",
+      "completed_by": "text-check-1"
     }
   }
 }
