@@ -791,6 +791,38 @@ class CommitCase(Fixture):
             self.assertIn("README.md", why)
             self.assertIn("home-path-macos", why)
 
+    BINARY = b"\x89BIN\x00\x01" + "\U0001F600".encode("utf-8") + b"\n"  # bytes that spell an emoji
+
+    def test_leak_in_a_binary_file_refuses(self):
+        (self.root / "new.bin").write_bytes(self.BINARY + HOME_LEAK.encode())
+        self.assertIn("new.bin (home-path-macos)", self.assertRefusedClean())
+        (self.root / "new.bin").write_bytes(self.BINARY)
+        self.assertTrue(od.commit(self.root, self.msgfile("a clean one goes in"))["committed"])
+        self.head0 = self.head()
+        (self.root / "new.bin").write_bytes(self.BINARY + HOME_LEAK.encode())
+        self.assertIn("new.bin (home-path-macos)", self.assertRefusedClean())
+        (self.root / "new.bin").write_bytes(self.BINARY + b"more\n")
+        self.assertTrue(od.commit(self.root, self.msgfile("and a clean change too"))["committed"])
+
+    def test_leak_in_the_target_of_a_link_refuses(self):
+        # git stores the name a link points to, not what is in there
+        target = self.base / "sibling-zz.txt"
+        target.write_text("clean\n")
+        (self.root / "link.txt").symlink_to(target)
+        self.assertIn("link.txt (operator-term)", self.assertRefusedClean(extra=["sibling-zz"]))
+
+    def test_no_attribute_or_setting_hides_a_change(self):
+        self.write("a.dat", "base\n")
+        self.write(".gitattributes", "*.dat -diff\n*.md diff=upper\n")
+        self.git("config", "diff.upper.textconv", "echo converted #")
+        self.git("config", "diff.external", "true")  # a diff tool that prints nothing
+        self.commit_all("attributes")
+        self.head0 = self.head()
+        for name in ("a.dat", "README.md"):
+            self.write(name, "base\n" + HOME_LEAK + "\n")
+            self.assertIn(name + " (home-path-macos)", self.assertRefusedClean())
+            self.write(name, "base\n")
+
     def test_a_file_that_is_not_utf8_can_be_committed(self):
         (self.root / "README.md").write_bytes(b"base\ncaf\xe9\n")
         (self.root / "new.txt").write_bytes(b"\xe9\n")
@@ -988,6 +1020,40 @@ class PushCase(Fixture):
             od.push(self.root)
         self.assertIn("README.md", str(cm.exception))
         self.assertEqual(self.remote_branches(), ["main"])
+
+    def test_no_attribute_or_setting_hides_a_leak(self):
+        settings = (("i18n.logOutputEncoding", "UTF-16"), ("diff.upper.textconv", "echo x #"),
+                    ("diff.noprefix", "true"), ("color.ui", "always"))
+        for n, (name, text, msg) in enumerate((
+                ("a.dat", HOME_LEAK, "clean"), ("a.md", HOME_LEAK, "clean"),
+                ("a.bin", "\0" + HOME_LEAK, "clean"), ("a.txt", "clean", "from " + HOME_LEAK))):
+            self.git("checkout", "-q", "-b", "feature/hidden-{}".format(n), "main")
+            self.write(".gitattributes", "*.dat -diff\n*.md diff=upper\n")
+            self.write(name, text + "\n")
+            self.commit_all(msg)
+            for key, value in settings:
+                self.git("config", key, value)
+            with self.assertRaises(od.Refused) as cm:
+                od.push(self.root)
+            self.assertIn("home-path-macos", str(cm.exception), name)
+            for key, _ in settings:
+                self.git("config", "--unset", key)
+        self.assertEqual(self.remote_branches(), ["main"])
+
+    def test_a_leak_in_the_first_commit_of_a_repository_refuses(self):
+        self.git("checkout", "-q", "--orphan", "feature/first")
+        self.git("config", "log.showRoot", "false")  # git then shows a first commit as empty
+        self.add_commit("a.txt", HOME_LEAK + "\n", "first")
+        with self.assertRaises(od.Refused) as cm:
+            od.push(self.root)
+        self.assertIn("a.txt", str(cm.exception))
+
+    def test_a_branch_name_with_odd_bytes_can_be_shown_and_is_not_pushed(self):
+        with mock.patch.object(od, "_git", return_value=mock.Mock(returncode=0, stdout="x\udcff\n")):
+            name = od._branch(self.root)
+        self.assertEqual(name.encode("utf-8"), b"x?")
+        with self.assertRaises(od.Refused):
+            od.build_push_command("origin", name)
 
     def test_commits_with_bytes_that_are_not_utf8_can_be_pushed(self):
         # one adds such a file, one removes it, one has such a byte in a file's name

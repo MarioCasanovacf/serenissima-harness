@@ -166,12 +166,16 @@ def _git(root, *args, **kw):
 
     The bytes are decoded here and not by subprocess, for the leak scan's sake: a file that is
     not UTF-8 must not stop it (odd bytes become surrogates, and a file name keeps its exact
-    bytes), and a carriage return must stay where it is instead of turning into a new line."""
+    bytes), and a carriage return must stay where it is instead of turning into a new line.
+    For the same reason the encoding of commit messages is set here: under a setting such as
+    i18n.logOutputEncoding=UTF-16 no pattern would match them."""
     env = dict(os.environ)
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_OPTIONAL_LOCKS"] = "0"
     text = kw.get("input")
-    cp = subprocess.run(["git", "-C", str(resolve_root(root))] + list(args),
+    cp = subprocess.run(["git", "-C", str(resolve_root(root)),
+                         "-c", "i18n.logOutputEncoding=UTF-8", "-c", "i18n.commitEncoding=UTF-8"]
+                        + list(args),
                         input=None if text is None else text.encode("utf-8"), env=env,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     cp.stdout = cp.stdout.decode("utf-8", "surrogateescape")
@@ -252,6 +256,16 @@ def scan_path_name(path, extra=()):
     return hits
 
 
+def _scan_content(text, where, extra=()):
+    """scan_text for what a file holds. In a binary file any few bytes can spell an emoji."""
+    hits = scan_text(text, where, extra)
+    return [h for h in hits if h["rule"] != "emoji"] if "\0" in text else hits
+
+
+# The bytes themselves, whatever a .gitattributes file or the user's settings say: --text shows
+# a file git takes for binary, and a textconv or an external tool would show something else.
+_DIFF = ("-U0", "--text", "--no-textconv", "--no-ext-diff", "--no-color")
+
 # "@@ -1,2 +3,4 @@", and "@@@ -1 -1 +1,2 @@@" for a merge: one more @ and one more mark
 # column per parent. The last number is how many lines of the new file follow.
 _HUNK = re.compile(r"(@{2,})(?: -\d+(?:,\d+)?)+ \+\d+(?:,(\d+))? @{2,}")
@@ -289,7 +303,7 @@ def _scan_added(diff_text, extra=()):
     for f, t in _added_lines(diff_text):
         grouped.setdefault(f, []).append(t)
     for f, lines in grouped.items():
-        hits += scan_text("\n".join(lines), f, extra)
+        hits += _scan_content("\n".join(lines), f, extra)
     return hits
 
 
@@ -595,7 +609,7 @@ def record_readback_decision(root, run_id, task, decision, brief=None, note="", 
 
 def _branch(root):
     cp = _git(root, "symbolic-ref", "--short", "-q", "HEAD")
-    return cp.stdout.strip() if cp.returncode == 0 else None
+    return _printable(cp.stdout.strip()) if cp.returncode == 0 else None
 
 
 def _has_head(root):
@@ -625,16 +639,16 @@ def pending_change_set(root):
 
 
 def _read_scannable(path):
+    """(text, why it cannot be read) of a new file, as git will store it: a link is its target's
+    name, not its target's content."""
     try:
-        size = path.stat().st_size
-        if size > MAX_SCAN_BYTES:
+        if path.is_symlink():
+            return os.readlink(str(path)), None
+        if path.stat().st_size > MAX_SCAN_BYTES:
             return None, "too large to scan"
-        data = path.read_bytes()
+        return path.read_bytes().decode("utf-8", "replace"), None
     except OSError:
         return None, "unreadable"
-    if b"\0" in data[:8192]:
-        return "", None  # binary: no text to scan
-    return data.decode("utf-8", "replace"), None
 
 
 def _stat_text(root, untracked):
@@ -643,7 +657,7 @@ def _stat_text(root, untracked):
     lines = [tracked_stat] if tracked_stat else []
     for p in untracked:
         text, _ = _read_scannable(resolve_root(root) / p)
-        n = len(text.splitlines()) if text else 0
+        n = len(text.splitlines()) if text and "\0" not in text else 0
         lines.append(" {} | {} (new, untracked)".format(p, n))
     return _printable("\n".join(lines))
 
@@ -656,13 +670,13 @@ def scan_working_tree(root, message="", extra=()):
     for p in tracked + untracked:
         hits += scan_path_name(p, extra)
     base = "HEAD" if _has_head(root) else _empty_tree(root)
-    hits += _scan_added(_git_ok(root, "diff", base, "-U0", "--no-color", "--no-ext-diff"), extra)
+    hits += _scan_added(_git_ok(root, "diff", base, *_DIFF), extra)
     for p in untracked:
         text, why = _read_scannable(root / p)
         if why:
             hits.append({"where": p, "line": 0, "rule": "cannot-scan: " + why})
-        elif text:
-            hits += scan_text(text, p, extra)
+        else:
+            hits += _scan_content(text, p, extra)
     hits += scan_text(message, "commit message", extra)
     return hits, _stat_text(root, untracked), tracked, untracked
 
@@ -725,7 +739,7 @@ def scan_outgoing(root, remote, branch, extra=()):
     for sha in shas:
         msg = _git_ok(root, "show", "-s", "--format=%an%n%ae%n%cn%n%ce%n%B", sha)
         hits += [dict(h, where="commit " + sha[:8] + " message") for h in scan_text(msg, "m", extra)]
-        diff = _git_ok(root, "show", "--format=", "-U0", "--no-color", "--no-ext-diff", sha)
+        diff = _git_ok(root, "show", "--format=", "--root", *_DIFF, sha)
         hits += [dict(h, where=h["where"] + " @" + sha[:8]) for h in _scan_added(diff, extra)]
         names = _git_ok(root, "show", "--format=", "--name-only", "-z", sha).split("\0")
         for n in names:
