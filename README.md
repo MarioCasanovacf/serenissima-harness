@@ -162,22 +162,11 @@ Every write needs the token the server puts in the page, and a GET writes nothin
 
 ### 2. Research & Literature
 *   **[harness_research_digest.md](harness_research_digest.md)**: Synthesized findings from core papers on CAR framework, NLAHs, parallel orchestration, Humanity-Level intelligence, local observability, and ZCode tools.
-*   **[papers/](papers/)**: Downloaded PDF copies of core research papers:
-    *   `code_as_agent_harness.pdf` (arXiv:2605.18747)
-    *   `recontext.pdf` (arXiv:2607.02509)
-    *   `natural_language_agent_harnesses.pdf` (arXiv:2603.25723)
-    *   `trinity.pdf` (arXiv:2512.04695)
-    *   `conductor.pdf` (arXiv:2512.04388)
-    *   `agentic_harness_engineering.pdf` (arXiv:2604.25850)
-    *   `sakana_fugu_tech_report.pdf` (arXiv:2606.21228)
-    *   `coffee_bench.pdf` (arXiv:2606.16613)
-    *   `distributional_agi_safety.pdf` (arXiv:2512.16856)
-    *   `intelligent_ai_delegation.pdf` (arXiv:2602.11865)
-    *   `virtual_agent_economies.pdf` (arXiv:2509.10147)
+*   **[papers/](papers/)**: The eleven papers the harness cites, each with its arXiv link. The PDF files themselves are not in the repository.
 *   `fetched_docs/` (operator-local, not tracked): synthesized web content and podcast summaries that ground the research-librarian agent.
 
 ### 3. Reference Repositories (operator-local, not tracked in the public tree)
-These reference source repositories are cloned into the operator's local workspace and are **not** part of the public tree — a fresh clone will not contain them (the underlying papers live in `papers/`):
+These reference source repositories are cloned into the operator's local workspace and are **not** part of the public tree — a fresh clone will not contain them (the papers behind them are listed in `papers/`):
 *   `harness-optimization-reference/`: Joel Niklaus's *"Don't Train the Model, Evolve the Harness"* framework and the Legal-Agent Benchmark (LAB) codebase.
 *   `coffee-bench-reference/`: Sakana AI's CoffeeBench B2B economic simulation environment.
 *   `agentic-harness-engineering-reference/`: The Agentic Harness Engineering (AHE) framework, including `evolve.py` and the paper PDF.
