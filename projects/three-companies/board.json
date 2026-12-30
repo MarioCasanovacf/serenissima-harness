@@ -1,0 +1,145 @@
+{
+ "tasks": [
+  {
+   "id": "T-001",
+   "title": "Amounts in cents: parse and print",
+   "description": "amounts.py: parse(text) turns '1,234.5', '1234.50' or ' 12 ' into integer cents and raises ValueError with the text for anything else (negative numbers, three decimals, letters, empty). fmt(cents) gives '1,234.50'. Standard library only, unittest. Add one line about it to README.md.",
+   "files": [
+    "amounts.py",
+    "tests/test_amounts.py",
+    "README.md",
+    "test_amounts.py"
+   ],
+   "depends_on": [],
+   "status": "done",
+   "notes": [
+    {
+     "ts": "2026-12-30T08:51:34Z",
+     "agent": "codex-1",
+     "note": "plan: implement amounts and test edge cases"
+    },
+    {
+     "ts": "2026-12-30T08:51:50Z",
+     "agent": "codex-1",
+     "note": "HANDOFF -> verifier: python3 -B -m unittest discover -s tests -p test_amounts.py passed. "
+    },
+    {
+     "ts": "2026-12-30T08:52:34Z",
+     "agent": "claude-1",
+     "note": "VERIFIED: replayed test_amounts.py, 3 tests OK; 200000 random strings vs a Decimal oracle, 0 mismatches; unicode digits, '1_000', '-0', '.5', '1,2345' rejected with text; fmt(-5)='-0.05'; README line accurate."
+    }
+   ]
+  },
+  {
+   "id": "T-002",
+   "title": "Read the expenses file",
+   "description": "ledger.py: read(path) reads a CSV with the header payer,amount,shared_by (names separated by ;) and returns a list of (payer, cents, [names]). A bad row raises ValueError that names the line number and the reason. An amount is whole cents, and the payer may or may not be in shared_by. Standard library only, unittest. Add one line about it to README.md.",
+   "files": [
+    "ledger.py",
+    "tests/test_ledger.py",
+    "README.md"
+   ],
+   "depends_on": [],
+   "status": "done",
+   "notes": [
+    {
+     "ts": "2026-12-30T08:51:50Z",
+     "agent": "codex-1",
+     "note": "plan: implement ledger and test edge cases"
+    },
+    {
+     "ts": "2026-12-30T08:52:06Z",
+     "agent": "codex-1",
+     "note": "HANDOFF -> verifier: python3 -B -m unittest discover -s tests -p test_ledger.py passed. Uses amounts.parse for decimal currency."
+    },
+    {
+     "ts": "2026-12-30T08:52:34Z",
+     "agent": "claude-1",
+     "note": "REJECTED: wrong line number. File 'payer,amount,shared_by\\nAna,1,Luis\\nJos\\xe9,2,Ana\\n' (bytes, Latin-1) raises 'line 1: utf-8 codec ...'; bad row is line 3 (text decoding reads ahead). Replayed test_ledger.py 3 OK; rest of probes OK. Not blocking, spec silent: duplicate name in shared_by is charged twice; an extra blank line at the end is refused."
+    },
+    {
+     "ts": "2026-12-30T08:52:40Z",
+     "agent": "claude-1",
+     "note": "plan: decode the whole file first and name the line of the bad byte; add a test. expect: test_ledger.py 4 tests OK"
+    },
+    {
+     "ts": "2026-12-30T08:52:46Z",
+     "agent": "claude-1",
+     "note": "HANDOFF -> verifier: DECISION: fixed my own rejection (non-UTF-8 byte reported as line 1). ledger.py now decodes the whole file and names the bad line. Replay: python3 -B -m unittest discover -s tests -p test_ledger.py -v (expect 4 OK). Needs a verifier other than claude-1. OPEN-QUESTION: duplicate name in shared_by is charged twice; extra blank line at end is refused; ledger imports amounts but the DAG has no T-001 edge (T-001 is done now)."
+    },
+    {
+     "ts": "2026-12-30T08:52:59Z",
+     "agent": "codex-1",
+     "note": "Verified claude-1's replacement handoff after rejection. All four ledger tests pass including invalid UTF-8 on line 3 with BOM and LF or CRLF. Original implementation by codex-1 was previously reviewed by claude-1."
+    }
+   ]
+  },
+  {
+   "id": "T-003",
+   "title": "Who owes whom, with few payments",
+   "description": "settle.py: balances(rows) returns {name: cents} from rows (payer, cents, [names]); cents that do not divide evenly are given out one by one in the order of the names, so the sum is always exactly 0. payments(balances) returns a list of (debtor, creditor, cents) with at most n-1 payments that brings every balance to 0. Standard library only, unittest.",
+   "files": [
+    "settle.py",
+    "tests/test_settle.py"
+   ],
+   "depends_on": [],
+   "status": "done",
+   "notes": [
+    {
+     "ts": "2026-12-30T08:52:09Z",
+     "agent": "antigravity-1",
+     "note": "plan: implement settle.py (balances with remainder distributed in names order so sum==0; payments using exact-match + largest-debtor/largest-creditor greedy producing <= n-1 payments) and comprehensive unittest suite in tests/test_settle.py; expect all tests pass"
+    },
+    {
+     "ts": "2026-12-30T08:52:43Z",
+     "agent": "antigravity-1",
+     "note": "actual: implemented settle.py and tests/test_settle.py; python3 -m unittest tests/test_settle.py -v ran 14 tests in 0.004s, all OK"
+    },
+    {
+     "ts": "2026-12-30T08:52:43Z",
+     "agent": "antigravity-1",
+     "note": "HANDOFF -> verifier: Implemented settle.py (balances with remainder distributed in names order so sum==0; payments using exact-match + largest-debtor/creditor greedy yielding <= n-1 payments) and tests/test_settle.py. Replay: python3 -m unittest tests/test_settle.py -v -> Ran 14 tests, OK."
+    },
+    {
+     "ts": "2026-12-30T08:52:57Z",
+     "agent": "claude-1",
+     "note": "VERIFIED: replayed test_settle.py, 14 tests OK; 30000 random groups (duplicate names, 0/1/2 cents, outsiders as payer) vs independent balance oracle: 0 violations in sum, payment direction, n-1 bound, order independence."
+    }
+   ]
+  },
+  {
+   "id": "T-004",
+   "title": "The command: splitbill expenses.csv",
+   "description": "cli.py: 'python3 cli.py example.csv' prints one line per payment, like 'Ana pays Luis 12.50', or 'Nobody owes anything'. A bad file gives one clear line on stderr and exit code 2, no traceback. example.csv has at least four people and five expenses. README.md shows the command and its real output. unittest.",
+   "files": [
+    "cli.py",
+    "tests/test_cli.py",
+    "example.csv",
+    "README.md"
+   ],
+   "depends_on": [
+    "T-001",
+    "T-002",
+    "T-003"
+   ],
+   "status": "done",
+   "notes": [
+    {
+     "ts": "2026-12-30T08:53:02Z",
+     "agent": "codex-1",
+     "note": "plan: compose ledger, settle and amounts in CLI, test via subprocess and compare README to example output."
+    },
+    {
+     "ts": "2026-12-30T08:53:26Z",
+     "agent": "codex-1",
+     "note": "HANDOFF -> verifier: python3 -B -m unittest discover -s tests passes. python3 -B cli.py example.csv matches README. Subprocess tests cover settled and missing or invalid input."
+    },
+    {
+     "ts": "2026-12-30T08:53:49Z",
+     "agent": "claude-1",
+     "note": "VERIFIED: 24 tests OK; cli.py example.csv exit 0, output equals README block and settles an independent cent-level balance to 0; empty, latin1, NUL, oversize field, multiline, binary, directory and missing file all exit 2 with one stderr line, no traceback."
+    }
+   ]
+  }
+ ]
+}

@@ -5,6 +5,7 @@ marketplace source is a path inside the repository, not an SSH clone), the repos
 not itself a plugin (its Codex hooks must never load in Claude Code), and bring_harness.py
 adds the harness to a project, never deletes and never overwrites.
 """
+import html
 import hashlib
 import importlib.util
 import json
@@ -135,6 +136,38 @@ class MarketplaceAndLayout(unittest.TestCase):
         self.assertNotIn("digital society", blob)
         self.assertNotIn("DAG", blob)
 
+    def test_the_readme_has_the_agent_table_and_no_second_chat(self):
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("| Agent | One message is enough | Reads the rules in later sessions | Automatic guards |", text)
+        for row in ("| Claude Code | yes | yes | yes, from the same session in version 2.1.257 or newer |",
+                    "| Codex | yes, it asks you before it downloads, because its sandbox has no network | yes | no |",
+                    "| Antigravity | yes | yes | no |",
+                    "| Gemini CLI | not tested with an account | `GEMINI.md` loads the rules when the project uses it | no |"):
+            self.assertIn(row, text)
+        self.assertIn("(tested on macOS, 30 December 2026)", text)
+        self.assertTrue(text.split("Made for Claude Code.", 1)[0].endswith("\n\n"))
+        flat = " ".join(text.split())
+        self.assertIn("That same message is enough: no second chat, and nothing to reopen.", flat)
+        self.assertIn("Do not merge or copy this repository into the project", flat)
+        self.assertIn("If your sandbox has no network, ask the user to let you run the clone outside it.", flat)
+        self.assertIn("`CLAUDE.md`, `AGENTS.md`, `.gitignore`, and `GEMINI.md` when it applies", flat)
+
+    def test_the_record_in_the_front_door_is_the_real_one(self):
+        """README and the public page quote the notes of a real task: every piece between two
+        cuts must be in a note of that agent, in the board of the recorded run."""
+        run = ROOT / "projects" / "three-companies"
+        notes = next(t for t in load_json(run / "board.json")["tasks"] if t["id"] == "T-002")["notes"]
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        block = text.split("```text\n", 1)[1].split("\n```", 1)[0]
+        page = html.unescape((ROOT / "hf-space" / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(len(block.splitlines()), 4)
+        for line in block.splitlines():
+            agent, quote = line.split(None, 1)
+            pieces = [p.strip() for p in quote.split("[...]") if p.strip()]
+            self.assertTrue(any(n["agent"] == agent and all(p in n["note"] for p in pieces) for n in notes), line)
+            self.assertIn("<b>{}</b><span>{}</span>".format(agent, quote), page)
+        self.assertEqual((ROOT / "hf-space" / "three-companies.svg").read_bytes(), (run / "run.svg").read_bytes())
+
     def test_agents_md_gives_the_install_and_start_commands(self):
         text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         note = text[text.index("## Multi-engine note"):]
@@ -156,7 +189,8 @@ class MarketplaceAndLayout(unittest.TestCase):
         self.assertIn("${CLAUDE_PLUGIN_ROOT}/scripts/bring_harness.py", body)
         self.assertIn("$ARGUMENTS", body)
         self.assertIn("section 9", body)
-        self.assertIn("next time Claude Code opens", body)
+        self.assertIn("2.1.257", body)
+        self.assertNotIn("Reopen", body)
         self.assertIn("--dry-run", body)
 
 
@@ -185,11 +219,11 @@ class PluginWords(unittest.TestCase):
         cls.skill = (PLUGIN / "skills" / "start" / "SKILL.md").read_text(encoding="utf-8")
         cls.flat = " ".join(cls.readme.split())
 
-    def test_the_five_limits_are_there_and_the_same_as_the_repository_readme(self):
+    def test_the_six_limits_are_there_and_the_same_as_the_repository_readme(self):
         mine = section_bullets(self.readme, "Limits")
-        self.assertEqual(len(mine), 5, mine)
+        self.assertEqual(len(mine), 6, mine)
         for needle in ("Agent names are labels", "also a model", "cost more tokens", "not a sandbox",
-                       "runs on Linux and macOS"):
+                       "runs the test suite on Linux", "automatic guards (hooks) exist only in Claude Code"):
             self.assertEqual(sum(needle in b for b in mine), 1, needle)
         self.assertEqual(mine, section_bullets((ROOT / "README.md").read_text(encoding="utf-8"), "Limits"))
 
@@ -279,7 +313,10 @@ class BringHarness(unittest.TestCase):
         self.assertTrue((self.project / ".harness" / "bin" / "blackboard.py").is_file())
         self.assertTrue((self.project / "ORCHESTRATION.md").is_file())
         self.assertTrue((self.project / ".claude" / "settings.json").is_file())
-        self.assertIn("The hooks start working the next time Claude Code opens", r.stdout)
+        self.assertIn("Hooks: on in Claude Code 2.1.257 or newer, from this same session; in an older one, "
+                      "from the next time it opens in this project. Other agents have no hooks: they follow "
+                      "AGENTS.md.", r.stdout)
+        self.assertNotIn("Reopen", r.stdout)
         self.assertIn("To undo", r.stdout)
         self.assertIn("console.py --open", r.stdout)
         self.assertNotIn("Traceback", r.stdout + r.stderr)
@@ -302,7 +339,7 @@ class BringHarness(unittest.TestCase):
         self.assertIn("the hooks are not on", r.stdout)
         self.assertIn("refuse commands that destroy work", r.stdout)
         self.assertIn('"hooks" block', r.stdout)
-        self.assertNotIn("hooks start working", r.stdout)
+        self.assertNotIn("Hooks: on", r.stdout)
         self.assertIn(".claude/settings.json", r.stdout.split("Left alone")[1])
 
     def test_a_project_that_does_not_exist_is_a_clear_error(self):
@@ -391,6 +428,7 @@ class BringHarness(unittest.TestCase):
             if item.startswith(".harness/") or re.match(r"\d+ files in ", item):
                 continue
             # every plain path is a file the migration wrote, not one the project had
+            item = item.partition(" (")[0]
             self.assertTrue((self.project / item).is_file(), item)
             self.assertNotIn(item, self.OWN_FILES)
 
@@ -427,8 +465,9 @@ class BringHarness(unittest.TestCase):
         text = (self.project / "CLAUDE.md").read_bytes()
         self.assertEqual(text, self.OWN_FILES["CLAUDE.md"].encode() + b"\n" + BLOCK)
         self.assertEqual(len(text.splitlines()) - len(self.OWN_FILES["CLAUDE.md"].splitlines()), 4)
-        self.assertEqual((self.project / ".harness" / "harness-rules.md").read_bytes(),
-                         (ROOT / "claude.md").read_bytes())
+        rules = (self.project / ".harness" / "harness-rules.md").read_bytes()
+        self.assertTrue(rules.startswith(b"## Serenissima Harness, for any coding agent\n"))
+        self.assertTrue(rules.endswith(b"\n---\n\n" + (ROOT / "claude.md").read_bytes()))
         self.assertIn("harness-rules.md", line_after(r.stdout, "Added:"))
         self.assertNotIn("no newline", extended)
 
@@ -470,6 +509,115 @@ class BringHarness(unittest.TestCase):
         self.assertIn("already has the harness markers", r.stdout)
         self.assertIn("@.harness/harness-rules.md", r.stdout)
         self.assertNotIn("CLAUDE.md (", r.stdout.split("To undo")[0].replace("CLAUDE.md (new", ""))
+
+    # ---- AGENTS.md and GEMINI.md in the summary and in the undo ----
+
+    def test_a_new_agents_md_is_listed_as_new_and_the_undo_gives_the_bare_project_back(self):
+        original = files_only(snapshot(self.project))
+        r = self.bring()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("AGENTS.md (new: the work rules for any coding agent)", line_after(r.stdout, "Added:"))
+        self.assertNotIn("GEMINI.md", r.stdout)
+        undone = self.base / "undone"
+        shutil.copytree(str(self.project), str(undone))
+        self.follow_the_undo(r.stdout, undone)
+        self.assertEqual(files_only(snapshot(undone)), original)
+
+    def test_an_existing_agents_md_is_counted_and_the_undo_gives_it_back_byte_for_byte(self):
+        for own in (b"# Agents\nmine\n", b"# Agents\nno newline at the end"):
+            with self.subTest(own=own):
+                project = self.base / ("agents-" + str(len(own)))
+                project.mkdir()
+                (project / "AGENTS.md").write_bytes(own)
+                original = files_only(snapshot(project))
+                r = run_bring(project, "--from", ROOT)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                extended = line_after(r.stdout, "Added lines to files you already have:")
+                self.assertIn("AGENTS.md (the last 11 lines of the file", extended)
+                self.assertNotIn("AGENTS.md", line_after(r.stdout, "Added:"))
+                self.assertIn("the block between <!-- BEGIN UNIVERSAL-HARNESS --> and "
+                              "<!-- END UNIVERSAL-HARNESS -->", extended)
+                undone = self.base / ("undone-" + str(len(own)))
+                shutil.copytree(str(project), str(undone))
+                self.follow_the_undo(r.stdout, undone)
+                self.assertEqual(files_only(snapshot(undone)), original)
+
+    def test_a_gemini_md_is_counted_too(self):
+        (self.project / "GEMINI.md").write_bytes(b"# Gemini\n")
+        original = files_only(snapshot(self.project))
+        r = self.bring()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("GEMINI.md (the last 4 lines of the file", line_after(r.stdout, "Added lines to files you already have:"))
+        undone = self.base / "undone"
+        shutil.copytree(str(self.project), str(undone))
+        self.follow_the_undo(r.stdout, undone)
+        self.assertEqual(files_only(snapshot(undone)), original)
+
+    def test_markers_already_in_agents_md_are_said(self):
+        mine = b"<!-- BEGIN UNIVERSAL-HARNESS -->\nold\n<!-- END UNIVERSAL-HARNESS -->\n"
+        (self.project / "AGENTS.md").write_bytes(mine)
+        r = self.bring()
+        self.assertEqual((self.project / "AGENTS.md").read_bytes(), mine)
+        self.assertIn("Your AGENTS.md already has the harness markers, so it was left as it is.", r.stdout)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can write a read-only file")
+    def test_a_file_that_cannot_be_written_is_named_with_its_reason(self):
+        agents = self.project / "AGENTS.md"
+        agents.write_bytes(b"locked\n")
+        os.chmod(str(agents), 0o444)
+        self.addCleanup(os.chmod, str(agents), 0o644)
+        r = self.bring()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(agents.read_bytes(), b"locked\n")
+        self.assertIn("Could not write AGENTS.md: Permission denied. The install went on without it.", r.stdout)
+        self.assertTrue((self.project / ".harness" / "bin" / "blackboard.py").is_file())
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can write a read-only file")
+    def test_a_file_that_cannot_be_written_is_not_listed_as_added_and_not_in_the_undo(self):
+        (self.project / "CLAUDE.md").write_bytes(b"mine\n")
+        (self.project / "AGENTS.md").write_bytes(b"locked\n")
+        os.chmod(str(self.project / "AGENTS.md"), 0o444)
+        self.addCleanup(os.chmod, str(self.project / "AGENTS.md"), 0o644)
+        r = self.bring()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.project / "AGENTS.md").read_bytes(), b"locked\n")
+        self.assertIn("Could not write AGENTS.md: Permission denied.", r.stdout)
+        listed = line_after(r.stdout, "Added lines to files you already have:")
+        self.assertIn("CLAUDE.md", listed)
+        self.assertNotIn("AGENTS.md", listed, "nothing was added there")
+        self.assertNotIn("AGENTS.md", r.stdout.split("To undo")[1].split("Files it could not")[0])
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can write a read-only file")
+    def test_a_read_only_claude_md_is_not_listed_and_the_undo_does_not_ask_to_delete_lines(self):
+        (self.project / "CLAUDE.md").write_bytes(b"mine\n")
+        os.chmod(str(self.project / "CLAUDE.md"), 0o444)
+        self.addCleanup(os.chmod, str(self.project / "CLAUDE.md"), 0o644)
+        r = self.bring()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Could not write CLAUDE.md: Permission denied.", r.stdout)
+        self.assertNotIn("Added lines to files you already have:", r.stdout)
+        self.assertNotIn("delete only the last lines", r.stdout)
+        self.assertNotIn("CLAUDE.md", line_after(r.stdout, "Added:"))
+
+    def test_a_link_that_leaves_the_project_is_named_and_the_file_outside_is_not_touched(self):
+        subprocess.run(["git", "init", "-q", str(self.project)], check=True)
+        names = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", ".gitignore")
+        outside = self.base / "outside"
+        outside.mkdir()
+        for name in names:
+            (outside / name).write_bytes(b"shared by all my projects\n")
+            os.symlink(str(outside / name), str(self.project / name))
+        r = self.bring()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual((outside / name).read_bytes(), b"shared by all my projects\n")
+                said = line_after(r.stdout, "Your {} is a link that leaves the project,".format(name))
+                self.assertIn("so it is left alone.", said)
+                self.assertIn("locks, logs" if name == ".gitignore" else
+                              "tell it to read .harness/harness-rules.md first", said)
+        self.assertNotIn("Added lines to files you already have:", r.stdout)
+        self.assertTrue((self.project / ".harness" / "harness-rules.md").is_file(), "the file the line names")
 
     def test_a_harness_folder_without_the_board_tool_says_to_rename_it(self):
         (self.project / ".harness").mkdir()

@@ -116,6 +116,20 @@ META_DESCRIPTION = WHAT_IT_IS
 THUMB_ALT = ("Serenissima Harness. Your agent says it\u2019s done. A different agent has to agree. "
              "For Claude Code. The board refuses: the agent that did the work cannot approve it.")
 REFUSAL_SVG = HERE / "refusal.svg"
+# The recorded run of three companies. One source: main() copies the picture next to the page.
+RUN_FOLDER = REPO / "projects" / "three-companies"
+RUN_SOURCE = RUN_FOLDER / "run.svg"
+RUN_SVG = HERE / "three-companies.svg"
+RUN_ALT = ("A timeline of 2 minutes and 15 seconds with three columns: Codex, Antigravity and Claude "
+           "Code. Codex builds a CSV reader. Claude Code sends it back, because it blames line 1 for an "
+           "error on line 3, and repairs it. Then Codex, not the agent that repaired it, checks the "
+           "repair and approves it.")
+# The notes of its task T-002, word for word; [...] marks a cut. record_lines() refuses a line
+# that is not in the board of that run, so the page cannot misquote it.
+RECORD = [("codex-1", "HANDOFF -> verifier: [...] test_ledger.py passed."),
+          ("claude-1", "REJECTED: wrong line number. [...] raises 'line 1: utf-8 codec ...'; bad row is line 3"),
+          ("claude-1", "HANDOFF -> verifier: [...] ledger.py now decodes the whole file and names the bad line."),
+          ("codex-1", "Verified claude-1's replacement handoff after rejection. All four ledger tests pass [...]")]
 REFUSAL_ALT = ("A terminal. An agent called builder tries to mark its own task done, and the board refuses: the "
                "agent that did the work cannot approve it. Then an agent called checker finds that the login page "
                "accepts an empty password and sends the task back. builder fixes it, and checker approves it.")
@@ -954,6 +968,15 @@ details.alt[open] summary { margin-bottom:10px; }
 .cases p { margin:0 0 6px; max-width:none; text-align:left; hyphens:none; -webkit-hyphens:none; }
 .cases a { font-family:var(--font-sans); font-size:13px; line-height:20px; overflow-wrap:anywhere; }
 #caught p, #limits p, #start p { text-align:left; hyphens:none; -webkit-hyphens:none; }
+.answer { max-width:980px; margin:24px auto; padding:0 24px; display:grid; grid-template-columns:minmax(0,420px) minmax(0,1fr); gap:32px 48px; align-items:start; }
+.answer .run-pic { margin:0; }
+.answer .run-pic img { display:block; width:100%; height:auto; }
+.answer ul { margin:20px 0 0; }
+.record { list-style:none; margin:0 0 8px; padding:12px 16px; background:var(--paper-hi); border:1px solid var(--rule-soft); font-family:var(--font-mono); font-size:12.5px; line-height:1.55; }
+.record li { display:grid; grid-template-columns:72px minmax(0,1fr); gap:0 10px; padding:5px 0; overflow-wrap:anywhere; }
+.record li + li { border-top:1px solid var(--rule-soft); }
+.record b { font-weight:500; color:var(--ink-3); }
+@media (max-width:820px) { .answer { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:480px) { .cases li { grid-template-columns:52px minmax(0,1fr); gap:0 12px; } }
 ul.limits { margin:0 0 16px; padding-left:20px; max-width:var(--measure); }
 ul.limits li { font-family:var(--font-serif); font-size:16px; line-height:24px; margin-bottom:12px; text-align:left; }
@@ -1252,7 +1275,7 @@ def render(bb, st):
             ).format(clis=clis, prec=prec)
 
     # Section numbers follow the page; the anchors (caught, size, limits, start) stay put when the order changes.
-    order = ["caught", "layer", "why", "size", "layers", "rules", "console", "evolution", "board", "proof",
+    order = ["caught", "answer", "layer", "why", "size", "layers", "rules", "console", "evolution", "board", "proof",
              "limits", "start"]
     N = dict((k, "{:02d}".format(i)) for i, k in enumerate(order, 1))
 
@@ -1523,9 +1546,10 @@ def render(bb, st):
     <h1 class="name">Serenissima <em>Harness</em></h1>
     <p class="tagline">{esc(TAGLINE)}</p>
     <p class="what">{esc(WHAT_IT_IS)}</p>
-    <p class="needs"><b>Made for Claude Code.</b> Any agent that can run a command line, such as Codex or Gemini
-    CLI, can use the same board. Plain files and Python&rsquo;s standard library: no hosted service, no extra API
-    keys.</p>
+    <p class="needs"><b>Made for Claude Code.</b> One message sets it up and starts on your goal, in Claude Code,
+    Codex and Antigravity (tested on macOS, 30 December 2026). The automatic guards (hooks) are for Claude Code; in
+    any agent, the board command itself refuses. Plain files and Python&rsquo;s standard library: no hosted
+    service, no extra API keys.</p>
     <div class="start" id="start-box">
       <p class="label">Start: say this to your agent</p>
       {copy_box('say-hero', 'msg-hero', START_SAY, say_label, say_ok)}
@@ -1537,7 +1561,8 @@ def render(bb, st):
         <p class="note"><span class="copy-msg" id="msg-plug-hero" role="status" aria-live="polite"></span></p>
       </details>
     </div>
-    <p class="adds">It adds a <code>.harness</code> folder, a few files and three lines in your <code>CLAUDE.md</code>.
+    <p class="adds">It adds a <code>.harness</code> folder, a few files, three lines in your <code>CLAUDE.md</code> and a short
+    block of work rules in your <code>AGENTS.md</code>. The same message is enough: no second chat and nothing to reopen.
     Nothing of yours is overwritten.
     <a href="#undo">How to undo it</a></p>
     <p class="hero-links"><a href="{REPO_URL}" target="_blank" rel="noopener">Source on GitHub</a><a
@@ -1576,6 +1601,41 @@ def render(bb, st):
   </div>
 </section>"""
 
+    run_w, run_h = svg_size(RUN_SOURCE)
+    record = "".join("<li><b>{}</b><span>{}</span></li>".format(esc(a), esc(t)) for a, t in record_lines())
+    s_answer = f"""
+<section id="answer">
+  {sec_head('answer', 'If you have to answer for the code')}
+  <div class="col">
+    <p>Whoever prepares a paycheck should not also authorize it. That rule for people is old and has a name,
+    <a href="https://csrc.nist.gov/glossary/term/separation_of_duty" target="_blank" rel="noopener">separation of duty</a>. This applies it to coding
+    agents, and leaves the record in your repository.</p>
+  </div>
+  <div class="answer">
+    <figure class="run-pic"><img src="{RUN_SVG.name}" width="{run_w}" height="{run_h}" style="max-width:min({run_w}px,100%)" alt="{esc(RUN_ALT)}"></figure>
+    <div>
+      <ol class="record" aria-label="The notes of one real task, in order">{record}</ol>
+      <p class="small">The record of one real task, word for word. <code>[...]</code> marks a cut.</p>
+      <ul class="limits">
+        <li><b>You can ask who approved it.</b> Each task keeps who built it, who checked it and what the checker
+        wrote, in files that you commit with the code.</li>
+        <li><b>The checker can come from another company.</b> On 30 December 2026 Codex called a CSV reader finished,
+        with its own tests passing. Claude Code ran them again, tried a file they did not cover, and sent it back:
+        for an error on line 3, the reader blamed line 1. Claude Code repaired it. No agent approves its own repair,
+        so Codex checked that one.
+        <a href="{REPO_URL}/tree/main/projects/three-companies" target="_blank" rel="noopener">The run, second by second</a></li>
+        <li><b>A forced approval shows.</b> It needs a written reason, and the task file marks it as forced.</li>
+        <li><b>You decide what goes out.</b> Every agent is told to push or publish only when you asked for it or
+        said yes.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col">
+    <p class="small">It is a control, not a certificate: names are labels, and the rule about pushing is text, not a
+    lock. Read the <a href="#limits">limits</a>.</p>
+  </div>
+</section>"""
+
     s_limits = f"""
 <section id="limits">
   {sec_head('limits', 'Limits')}
@@ -1587,8 +1647,10 @@ def render(bb, st):
       <li>The second agent is also a model. It can miss things.</li>
       <li>Two agents cost more tokens than one.</li>
       <li>It is not a sandbox. Your agents keep the permissions you gave them.</li>
-      <li>The test suite runs on Linux and macOS. The code has paths for Windows, with no test run on record
-      yet.</li>
+      <li>The automatic guards (hooks) exist only in Claude Code, and they do not stop a normal push. In other
+      agents the rules are text that the agent reads, and only the board command refuses.</li>
+      <li>Every pull request runs the test suite on Linux, and on macOS when GitHub has a free machine. The code has
+      paths for Windows, with no test run on record yet.</li>
     </ul>
   </div>
 </section>"""
@@ -1625,8 +1687,13 @@ def render(bb, st):
       file, yours stays as it is and the hooks stay off until you add them by hand;</li>
       <li><code>ORCHESTRATION.md</code>, <code>SOCIETY.md</code> and <code>USAGE.md</code> at the root;</li>
       <li>three lines at the end of <code>CLAUDE.md</code>, between two markers, that load
-      <code>.harness/harness-rules.md</code>: the rules your agent reads when a session starts. The file is
-      created if it is missing;</li>
+      <code>.harness/harness-rules.md</code>. Claude Code reads that file, and the four work rules are at the top of it.
+      The file is created if it is missing;</li>
+      <li>a block with the same four work rules at the end of <code>AGENTS.md</code>, between the same two markers. Codex and
+      Antigravity read that file when a session starts. If <code>CLAUDE.md</code> and <code>AGENTS.md</code> are
+      one file, it gets one block, with the line that loads the rules file;</li>
+      <li>three lines at the end of <code>GEMINI.md</code> that load <code>AGENTS.md</code>, only if the project
+      already has a <code>GEMINI.md</code> or a <code>.gemini/</code> folder, or you run Gemini CLI;</li>
       <li>if the project is a git repository, about ten lines in <code>.gitignore</code> for the board&rsquo;s
       runtime files.</li>
     </ul>
@@ -1640,8 +1707,8 @@ def render(bb, st):
       <li>the <code>.harness/</code> folder, which holds <code>harness-rules.md</code>;</li>
       <li>the new guide files at the root, and in <code>.claude/</code> the new agents, the new skills
       (<code>harness-status</code> and <code>live-lane</code>) and the new <code>settings.json</code>;</li>
-      <li>in <code>CLAUDE.md</code>, the three lines from <code>BEGIN UNIVERSAL-HARNESS</code> to
-      <code>END UNIVERSAL-HARNESS</code>, and the blank line before them;</li>
+      <li>in <code>CLAUDE.md</code> and <code>AGENTS.md</code>, and in <code>GEMINI.md</code> if it applies, the block from
+      <code>BEGIN UNIVERSAL-HARNESS</code> to <code>END UNIVERSAL-HARNESS</code>, and the blank line before it;</li>
       <li>in <code>.gitignore</code>, the lines under the comment <code>Universal Agent Harness</code>.</li>
     </ul>
     <p>In a git repository, commit your work before you install. Then <code>git status</code> lists every file it
@@ -1686,6 +1753,7 @@ def render(bb, st):
 
 <main>
 {s_caught}
+{s_answer}
 {s01}
 {s02}
 {s03}
@@ -1717,6 +1785,17 @@ def render(bb, st):
 
 
 # ============================================================================ main
+def record_lines():
+    """RECORD, checked against the notes of T-002 in the recorded run's board."""
+    board = json.loads((RUN_FOLDER / "board.json").read_text(encoding="utf-8"))
+    notes = next(t for t in board["tasks"] if t["id"] == "T-002")["notes"]
+    for agent, quote in RECORD:
+        parts = [part.strip() for part in quote.split("[...]") if part.strip()]
+        if not any(n["agent"] == agent and all(part in n["note"] for part in parts) for n in notes):
+            sys.exit("RECORD: not in the notes of T-002: {}: {}".format(agent, quote))
+    return RECORD
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Build hf-space/index.html from the reduced snapshots.")
     ap.add_argument("--refresh", action="store_true",
@@ -1739,6 +1818,7 @@ def main(argv=None):
             fh.write(st_text)
     with open(str(INDEX_FILE), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(page)
+    RUN_SVG.write_bytes(RUN_SOURCE.read_bytes())
     print("wrote index.html, {} bytes; {}".format(len(page.encode("utf-8")), json.dumps(nums, sort_keys=True)))
 
 

@@ -5,8 +5,11 @@ Ports the deterministic control plane of Serenissima Harness from THIS repo
 (the source of truth) into a target project directory: the bin/ CLIs, the
 Claude Code hooks/agents/skill, and the governing docs -- with a freshly reset
 board/state (no task history crosses over). The rules the agents read go to
-.harness/harness-rules.md, and the target's CLAUDE.md only gets three lines that
-load that file (never overwritten). One idempotent, dry-run-able command.
+.harness/harness-rules.md, and the target's CLAUDE.md, AGENTS.md and (when the project uses
+Gemini CLI) GEMINI.md only get a short block at the end (never overwritten): three lines in
+CLAUDE.md that load the rules file, a block of four work rules in AGENTS.md, and three lines in
+GEMINI.md that load AGENTS.md. The same four work rules also head the rules file, so that every
+agent reads them. One idempotent, dry-run-able command.
 
 Usage:
   python3 .harness/bin/migrate_project.py <target-dir> [--dry-run] [--force]
@@ -48,24 +51,56 @@ What it does:
                         + logs/transcript.jsonl; NO session_holders.json (nothing
                         registered yet); template plan.md + task.json.
   3. INTEGRATE      -- write the rules (the bytes of this repository's claude.md) to
-                        <target>/.harness/harness-rules.md, then add to <target>/CLAUDE.md,
-                        after its existing content, one blank line and these three lines
-                        with a final newline:
-                          <!-- BEGIN UNIVERSAL-HARNESS -->
-                          @.harness/harness-rules.md
-                          <!-- END UNIVERSAL-HARNESS -->
-                        Claude Code loads a file named with @ in CLAUDE.md when a session
-                        starts. A target with no CLAUDE.md gets the three lines only. If
-                        the existing file has no final newline, one newline is added after
-                        its last line first (the report says so). A CLAUDE.md that already
-                        has both markers is left untouched, also with --force (the rules
-                        file is still written). Existing content is never changed.
+                        <target>/.harness/harness-rules.md (the four work rules of the AGENTS.md block, one line with
+                        ---, then those bytes; a source that is an installed project whose rules file
+                        already starts with the four work rules is copied as it is, so the text is
+                        never there twice), then add short blocks to the files
+                        that each agent reads when a session starts. Every block sits between
+                        <!-- BEGIN UNIVERSAL-HARNESS --> and <!-- END UNIVERSAL-HARNESS -->, and
+                        ONE rule adds it to every file: after the existing content, one blank
+                        line and the block with a final newline. A target without that file
+                        gets the block only. If the existing file has no final newline, one
+                        newline is added after its last line first (the report says so). A file
+                        that already has both markers is left untouched, also with --force (the
+                        rules file is still written). Existing content is never changed.
+                          CLAUDE.md  three lines: the marker, `@.harness/harness-rules.md`, the
+                                     marker. The file belongs to the user, so the block stays
+                                     short. Claude Code loads a file named with @ in CLAUDE.md
+                                     when a session starts; the four work rules are at the top
+                                     of that file.
+                          AGENTS.md  a short block of work rules for any coding agent (size the
+                                     job first, the board, no destructive commands, where the
+                                     full rules are). Codex and Antigravity read AGENTS.md when
+                                     a session starts. If the report ends with AGENTS.md larger
+                                     than 32,000 bytes, Codex reads only its first 32 KiB.
+                          GEMINI.md  three lines: the marker, `@AGENTS.md`, the marker. Only
+                                     when the target already has a GEMINI.md or a .gemini/
+                                     folder, or the environment variable GEMINI_CLI is set. A
+                                     GEMINI.md that already has a line `@AGENTS.md` or
+                                     `@./AGENTS.md` is left as it is.
+                        If CLAUDE.md and AGENTS.md are one file (one is a link to the other),
+                        ONE block is written: the AGENTS.md block with the line
+                        `@.harness/harness-rules.md` just before the END marker. A name that
+                        resolves outside the target folder is never written through: it is left
+                        alone and the report says so.
+                        A write to CLAUDE.md, AGENTS.md, GEMINI.md or .gitignore that fails
+                        (read-only file, a sandbox that refuses) does not stop the install: the
+                        report has one [FAILED] line with the file and the reason, the install
+                        goes on, and the last lines of the output name the file again. Any other
+                        failure still stops the install with an error.
                         When the SOURCE is itself a project set up by this install (it has
                         .harness/harness-rules.md), the rules are that file and never the
                         source project's own CLAUDE.md, which is that project's private
                         text. Then it appends dedup'd .gitignore entries for the harness's
                         ephemeral runtime state IF the target is a git repo (creates
-                        .gitignore if missing); none of them hides harness-rules.md.
+                        .gitignore if missing); none of them hides harness-rules.md. A
+                        .gitignore that resolves outside the target folder is left alone too.
+  4. NEXT STEPS     -- the report ends with short next steps: go on in the same conversation
+                        (nothing has to be reopened), size the job first, and one line about the
+                        hooks. Claude Code 2.1.257 or newer starts the hooks in the same session;
+                        an older one, the next time it opens in the project; other agents have no
+                        hooks. If the project's own .claude/settings.json was kept, that line
+                        says the hooks are off.
 
 SAFETY:
   - Refuses if <target-dir> does not exist.
@@ -91,6 +126,7 @@ Exit codes: 0 ok, 1 refused (safety gate), 2 bad invocation (argparse).
 """
 import argparse
 import copy
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -148,7 +184,34 @@ RULES_NAME = "harness-rules.md"
 # Where the rules live in a project set up by the install, and the line that loads them.
 RULES_REL = ".harness/" + RULES_NAME
 LOAD_LINE = "@" + RULES_REL
+# What any coding agent reads in AGENTS.md (Codex and Antigravity read it when a session starts).
+AGENTS_BODY = (
+    "## Serenissima Harness, for any coding agent\n"
+    "\n"
+    "This project has a task board, file locks and work rules in `.harness/`. "
+    "Before you change a file here:\n"
+    "\n"
+    "1. Size the job. If one agent can finish it in one sitting, do it directly: no board and no plan. "
+    "When you finish, have a different agent (a subagent or another session, not you) run it and check "
+    "it against the goal. Only then say that it is done.\n"
+    "2. If the job is larger, read `USAGE.md` and use the board: "
+    "`python3 .harness/bin/blackboard.py status`. Claim a task together with the files it will change "
+    "before you edit them. The agent that did the work never approves it: the command refuses.\n"
+    "3. Do not run commands that destroy work, such as `rm -rf`, `git reset --hard` or a force push. "
+    "To take a file out, use `python3 .harness/bin/safe_delete.py quarantine <path>`. "
+    "Push or publish only when the user asked for it or said yes.\n"
+    "4. The full rules: `ORCHESTRATION.md` (section 9, \"Size first\", comes first) and "
+    "`.harness/harness-rules.md`.\n"
+)
+# CLAUDE.md gets only these three lines; the work rules are at the top of the rules file.
 BLOCK = "{}\n{}\n{}\n".format(BEGIN_MARKER, LOAD_LINE, END_MARKER)
+RULES_HEAD = AGENTS_BODY + "\n---\n\n"
+AGENTS_BLOCK = "{}\n{}{}\n".format(BEGIN_MARKER, AGENTS_BODY, END_MARKER)
+# The block of a project where CLAUDE.md and AGENTS.md are one file.
+AGENTS_BLOCK_LINKED = "{}\n{}{}\n{}\n".format(BEGIN_MARKER, AGENTS_BODY, LOAD_LINE, END_MARKER)
+GEMINI_BLOCK = "{}\n@AGENTS.md\n{}\n".format(BEGIN_MARKER, END_MARKER)
+# Codex reads only the first 32 KiB of AGENTS.md.
+CODEX_AGENTS_LIMIT = 32000
 SRC_RULES_FILE = SRC_ROOT / ".harness" / RULES_NAME
 SRC_STATE = SRC_ROOT / ".harness" / "state.json"
 SRC_BLACKBOARD = SRC_ROOT / ".harness" / "blackboard.json"
@@ -426,59 +489,150 @@ def _reset_state(target, note, dry, source_state, source_bb, now):
 # step 3: integrate
 # --------------------------------------------------------------------------
 
-def _integrate(target, note, dry):
-    dst_claude = target / "CLAUDE.md"
+def _resolves_inside(target, path):
+    """True when path, with any link followed, stays inside the target folder."""
+    try:
+        path.resolve().relative_to(target.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def _fail(note, problems, path, error):
+    reason = error.strerror or str(error)
+    note("FAILED", "{} could not be written: {} (the install goes on)".format(path, reason))
+    problems.append((path, reason))
+
+
+def _add_block(target, name, block, what, note, dry, problems):
+    """THE rule that adds a block to CLAUDE.md, AGENTS.md or GEMINI.md: after the existing
+    content, one blank line and the block (a new file gets the block only); one newline first
+    if the file has no final newline, and the report says so; both markers already there:
+    untouched; existing content never changed. A name that resolves outside the target is
+    not written. A failed write is reported and put in `problems`, and the install goes on.
+    Returns the size the file has (or would have) afterwards, or None if it is not known."""
+    path = target / name
+    if not _resolves_inside(target, path):
+        note("SKIP", "{} resolves outside {} -- left alone (never written through a link "
+                     "that leaves the project)".format(path, target))
+        return None
+    data = block.encode()
+    lines = len(block.splitlines())
+    try:
+        if not path.exists():
+            note("COPY", "{} (new file: {})".format(path, what))
+            if not dry:
+                path.write_bytes(data)
+            return len(data)
+        existing = path.read_bytes()
+        if BEGIN_MARKER.encode() in existing and END_MARKER.encode() in existing:
+            note("SKIP", "{} already has UNIVERSAL-HARNESS markers -- left untouched "
+                         "(never overwrite)".format(path))
+            return len(existing)
+        # One blank line, then the block. A file with no final newline first gets one, so
+        # that the undo (delete the block and the blank line) gives the file back, and the
+        # report says it did.
+        if not existing:
+            lead, extra = b"", ""
+        elif existing.endswith(b"\n"):
+            lead, extra = b"\n", ""
+        else:
+            lead, extra = b"\n\n", "; the file had no final newline, so one newline " \
+                                    "was added after its last line"
+        note("MERGE", "append {} lines to {} ({}) after one blank line "
+                      "(existing content untouched{})".format(lines, path, what, extra))
+        if not dry:
+            with open(str(path), "ab") as f:
+                f.write(lead + data)
+        return len(existing) + len(lead) + len(data)
+    except OSError as e:
+        _fail(note, problems, path, e)
+        return None
+
+
+def _gemini_wanted(target):
+    return ((target / "GEMINI.md").exists() or (target / ".gemini").exists()
+            or bool(os.environ.get("GEMINI_CLI")))
+
+
+def _loads_agents_md(path):
+    try:
+        lines = [ln.strip() for ln in path.read_text(encoding="utf-8", errors="replace").splitlines()]
+    except OSError:
+        return False
+    return "@AGENTS.md" in lines or "@./AGENTS.md" in lines
+
+
+def _integrate_agent_files(target, note, dry, problems):
+    claude, agents = target / "CLAUDE.md", target / "AGENTS.md"
+    inside = {n: _resolves_inside(target, target / n) for n in ("CLAUDE.md", "AGENTS.md")}
+    one_file = inside["CLAUDE.md"] and inside["AGENTS.md"] and claude.resolve() == agents.resolve()
+    claude_what = "{} / {} / {}".format(BEGIN_MARKER, LOAD_LINE, END_MARKER)
+    agents_what = "the harness work rules for any coding agent, between the same markers"
+    if one_file:
+        note("NOTE", "CLAUDE.md and AGENTS.md are the same file: one block is written, "
+                     "to AGENTS.md, and it also loads {}".format(RULES_REL))
+        agents_size = _add_block(target, "AGENTS.md", AGENTS_BLOCK_LINKED,
+                                 agents_what + " and the line " + LOAD_LINE, note, dry, problems)
+    else:
+        _add_block(target, "CLAUDE.md", BLOCK, claude_what, note, dry, problems)
+        agents_size = _add_block(target, "AGENTS.md", AGENTS_BLOCK, agents_what, note, dry, problems)
+    if agents_size is not None and agents_size > CODEX_AGENTS_LIMIT:
+        note("NOTE", "{} is {} bytes: Codex reads only its first 32 KiB (32,768 bytes), so the "
+                     "end of the file, with the harness block, may not be read".format(agents, agents_size))
+
+    gemini = target / "GEMINI.md"
+    if not _gemini_wanted(target):
+        note("SKIP", "{} not touched: the project has no GEMINI.md and no .gemini/ folder, and "
+                     "GEMINI_CLI is not set".format(gemini))
+    elif not _resolves_inside(target, gemini):
+        _add_block(target, "GEMINI.md", GEMINI_BLOCK, "", note, dry, problems)
+    elif gemini.exists() and gemini.resolve() in (claude.resolve(), agents.resolve()):
+        note("SKIP", "{} is the same file as CLAUDE.md or AGENTS.md -- left alone".format(gemini))
+    elif gemini.exists() and _loads_agents_md(gemini):
+        note("SKIP", "{} already loads AGENTS.md -- left alone".format(gemini))
+    else:
+        _add_block(target, "GEMINI.md", GEMINI_BLOCK, "{} / @AGENTS.md / {}".format(
+            BEGIN_MARKER, END_MARKER), note, dry, problems)
+
+
+def _integrate(target, note, dry, problems):
     dst_rules = target / ".harness" / RULES_NAME
     src_path, rules = _source_rules()
     if rules is None:
         note("SKIP", "source rules (claude.md) not found -- nothing to integrate")
     else:
-        note("COPY", "{} -> {} (the rules, byte for byte)".format(src_path, dst_rules))
+        if not rules.startswith(AGENTS_BODY.encode()):
+            rules = RULES_HEAD.encode() + rules
+        note("COPY", "{} -> {} (the four work rules, a line with ---, then the rules)".format(
+            src_path, dst_rules))
         if not dry:
             dst_rules.parent.mkdir(parents=True, exist_ok=True)
             dst_rules.write_bytes(rules)
-        if dst_claude.exists():
-            existing = dst_claude.read_bytes()
-            if BEGIN_MARKER.encode() in existing and END_MARKER.encode() in existing:
-                note("SKIP", "{} already has UNIVERSAL-HARNESS markers -- left untouched "
-                             "(never overwrite)".format(dst_claude))
-            else:
-                # One blank line, then the block. A file with no final newline first gets
-                # one, so that the undo (delete the three lines and the blank line) gives
-                # the file back, and the report says it did.
-                if not existing:
-                    lead, extra = b"", ""
-                elif existing.endswith(b"\n"):
-                    lead, extra = b"\n", ""
-                else:
-                    lead, extra = b"\n\n", "; the file had no final newline, so one newline " \
-                                            "was added after its last line"
-                note("MERGE", "append 3 lines to {} ({} / {} / {}) after one blank line "
-                              "(existing content untouched{})".format(
-                                  dst_claude, BEGIN_MARKER, LOAD_LINE, END_MARKER, extra))
-                if not dry:
-                    with open(dst_claude, "ab") as f:
-                        f.write(lead + BLOCK.encode())
-        else:
-            note("COPY", "{} (new file: the 3 lines that load {})".format(dst_claude, RULES_REL))
-            if not dry:
-                dst_claude.write_bytes(BLOCK.encode())
+        _integrate_agent_files(target, note, dry, problems)
 
     if not _is_git_repo(target):
         note("SKIP", "{} is not a git repo -- .gitignore left untouched".format(target))
         return
     gi = target / ".gitignore"
-    existing_lines = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
-    to_add = [e for e in GITIGNORE_ENTRIES if e not in existing_lines]
-    if not to_add:
-        note("SKIP", "{} already has all harness ignore entries".format(gi))
-    else:
-        note("APPEND", "{} += {} line(s): {}".format(gi, len(to_add), ", ".join(to_add)))
-        if not dry:
-            with open(gi, "a", encoding="utf-8") as f:
-                if existing_lines:
-                    f.write("\n")
-                f.write("\n".join(to_add) + "\n")
+    if not _resolves_inside(target, gi):
+        note("SKIP", "{} resolves outside {} -- left alone (never written through a link "
+                     "that leaves the project)".format(gi, target))
+        return
+    try:
+        existing_lines = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
+        to_add = [e for e in GITIGNORE_ENTRIES if e not in existing_lines]
+        if not to_add:
+            note("SKIP", "{} already has all harness ignore entries".format(gi))
+        else:
+            note("APPEND", "{} += {} line(s): {}".format(gi, len(to_add), ", ".join(to_add)))
+            if not dry:
+                with open(str(gi), "a", encoding="utf-8") as f:
+                    if existing_lines:
+                        f.write("\n")
+                    f.write("\n".join(to_add) + "\n")
+    except OSError as e:
+        _fail(note, problems, gi, e)
 
 
 # --------------------------------------------------------------------------
@@ -494,16 +648,25 @@ def _render_report(target, dry, report):
     return "\n".join(lines)
 
 
-def _next_steps_text(target):
-    return (
+def _next_steps_text(target, settings_kept, problems):
+    hooks = ("Hooks: off, because the project's own .claude/settings.json was kept."
+             if settings_kept else
+             "Hooks: Claude Code 2.1.257 or newer has them on already; an older one, from the next "
+             "time it opens here. Other agents have no hooks: they follow AGENTS.md.")
+    text = (
         "\nNext steps:\n"
-        "  1. Work in {t}. Read ORCHESTRATION.md section 9 (Size first) before you create a task.\n"
-        "  2. If one agent can finish the job in one sitting: do it now, with no board and no plan.\n"
+        "  1. Go on in this same conversation: nobody has to reopen anything. If the user gave no "
+        "goal, ask for it now in one sentence.\n"
+        "  2. Work in {t}. Read ORCHESTRATION.md section 9 (Size first) before you create a task.\n"
+        "  3. If one agent can finish the job in one sitting: do it now, with no board and no plan.\n"
         "     Build first the part a person can see. End with one closing check by a different agent.\n"
-        "  3. If the job is larger: read USAGE.md, then have the planner split it onto the board.\n"
-        "  4. Hooks load only when Claude Code starts IN {t}. Reopen it there before board work.\n"
-        "  5. To watch the board in a browser: python3 .harness/bin/console.py --open\n"
-    ).format(t=target)
+        "  4. If the job is larger: read USAGE.md, then have the planner split it onto the board.\n"
+        "  5. {hooks}\n"
+        "  6. To watch the board in a browser: python3 .harness/bin/console.py --open\n"
+    ).format(t=target, hooks=hooks)
+    for path, reason in problems:
+        text += "NOT WRITTEN: {} ({}). The install went on without it.\n".format(path, reason)
+    return text
 
 
 # --------------------------------------------------------------------------
@@ -545,6 +708,9 @@ def main(argv):
         backup_dst = _next_backup_path(dst_harness)
 
     report = []
+    problems = []
+    # Without --force a settings.json the project already has is kept, and then the hooks are off.
+    settings_kept = (target / ".claude" / "settings.json").exists() and not args.force
 
     def note(tag, text):
         report.append((tag, text))
@@ -561,14 +727,14 @@ def main(argv):
     source_bb = hc.read_json(SRC_BLACKBOARD, default={}) or {}
     _reset_state(target, note, dry, source_state, source_bb, now)
 
-    _integrate(target, note, dry)
+    _integrate(target, note, dry, problems)
 
     print(_render_report(target, dry, report))
     if dry:
         print("\nDRY-RUN: no files were written. Re-run without --dry-run to perform "
               "the migration.")
     else:
-        print(_next_steps_text(target))
+        print(_next_steps_text(target, settings_kept, problems))
     return 0
 
 

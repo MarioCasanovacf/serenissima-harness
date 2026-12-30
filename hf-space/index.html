@@ -99,6 +99,15 @@ details.alt[open] summary { margin-bottom:10px; }
 .cases p { margin:0 0 6px; max-width:none; text-align:left; hyphens:none; -webkit-hyphens:none; }
 .cases a { font-family:var(--font-sans); font-size:13px; line-height:20px; overflow-wrap:anywhere; }
 #caught p, #limits p, #start p { text-align:left; hyphens:none; -webkit-hyphens:none; }
+.answer { max-width:980px; margin:24px auto; padding:0 24px; display:grid; grid-template-columns:minmax(0,420px) minmax(0,1fr); gap:32px 48px; align-items:start; }
+.answer .run-pic { margin:0; }
+.answer .run-pic img { display:block; width:100%; height:auto; }
+.answer ul { margin:20px 0 0; }
+.record { list-style:none; margin:0 0 8px; padding:12px 16px; background:var(--paper-hi); border:1px solid var(--rule-soft); font-family:var(--font-mono); font-size:12.5px; line-height:1.55; }
+.record li { display:grid; grid-template-columns:72px minmax(0,1fr); gap:0 10px; padding:5px 0; overflow-wrap:anywhere; }
+.record li + li { border-top:1px solid var(--rule-soft); }
+.record b { font-weight:500; color:var(--ink-3); }
+@media (max-width:820px) { .answer { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:480px) { .cases li { grid-template-columns:52px minmax(0,1fr); gap:0 12px; } }
 ul.limits { margin:0 0 16px; padding-left:20px; max-width:var(--measure); }
 ul.limits li { font-family:var(--font-serif); font-size:16px; line-height:24px; margin-bottom:12px; text-align:left; }
@@ -230,9 +239,10 @@ footer.col p { font-family:var(--font-sans); font-size:13px; line-height:20px; c
     <h1 class="name">Serenissima <em>Harness</em></h1>
     <p class="tagline">Your agent says it’s done. A different agent has to agree.</p>
     <p class="what">Run several coding agents on one repository. A shared task board splits the work, file locks keep the agents off each other’s files, and the command refuses to let an agent approve its own work.</p>
-    <p class="needs"><b>Made for Claude Code.</b> Any agent that can run a command line, such as Codex or Gemini
-    CLI, can use the same board. Plain files and Python&rsquo;s standard library: no hosted service, no extra API
-    keys.</p>
+    <p class="needs"><b>Made for Claude Code.</b> One message sets it up and starts on your goal, in Claude Code,
+    Codex and Antigravity (tested on macOS, 30 December 2026). The automatic guards (hooks) are for Claude Code; in
+    any agent, the board command itself refuses. Plain files and Python&rsquo;s standard library: no hosted
+    service, no extra API keys.</p>
     <div class="start" id="start-box">
       <p class="label">Start: say this to your agent</p>
       <div class="say-row"><pre class="say" id="say-hero" tabindex="0">Bring the harness from https://github.com/MarioCasanovacf/serenissima-harness into this project, then: &lt;your goal&gt;</pre><button type="button" class="copy" data-copy="say-hero" data-msg="msg-hero" data-ok="Copied. Paste it into your agent." aria-label="Copy the sentence to say to your agent">Copy</button></div>
@@ -246,7 +256,8 @@ footer.col p { font-family:var(--font-sans); font-size:13px; line-height:20px; c
         <p class="note"><span class="copy-msg" id="msg-plug-hero" role="status" aria-live="polite"></span></p>
       </details>
     </div>
-    <p class="adds">It adds a <code>.harness</code> folder, a few files and three lines in your <code>CLAUDE.md</code>.
+    <p class="adds">It adds a <code>.harness</code> folder, a few files, three lines in your <code>CLAUDE.md</code> and a short
+    block of work rules in your <code>AGENTS.md</code>. The same message is enough: no second chat and nothing to reopen.
     Nothing of yours is overwritten.
     <a href="#undo">How to undo it</a></p>
     <p class="hero-links"><a href="https://github.com/MarioCasanovacf/serenissima-harness" target="_blank" rel="noopener">Source on GitHub</a><a
@@ -281,8 +292,40 @@ footer.col p { font-family:var(--font-sans); font-size:13px; line-height:20px; c
   </div>
 </section>
 
+<section id="answer">
+  <div class="sec-head"><h2><span class="sec-num">02</span>If you have to answer for the code</h2></div>
+  <div class="col">
+    <p>Whoever prepares a paycheck should not also authorize it. That rule for people is old and has a name,
+    <a href="https://csrc.nist.gov/glossary/term/separation_of_duty" target="_blank" rel="noopener">separation of duty</a>. This applies it to coding
+    agents, and leaves the record in your repository.</p>
+  </div>
+  <div class="answer">
+    <figure class="run-pic"><img src="three-companies.svg" width="456" height="726" style="max-width:min(456px,100%)" alt="A timeline of 2 minutes and 15 seconds with three columns: Codex, Antigravity and Claude Code. Codex builds a CSV reader. Claude Code sends it back, because it blames line 1 for an error on line 3, and repairs it. Then Codex, not the agent that repaired it, checks the repair and approves it."></figure>
+    <div>
+      <ol class="record" aria-label="The notes of one real task, in order"><li><b>codex-1</b><span>HANDOFF -&gt; verifier: [...] test_ledger.py passed.</span></li><li><b>claude-1</b><span>REJECTED: wrong line number. [...] raises &#x27;line 1: utf-8 codec ...&#x27;; bad row is line 3</span></li><li><b>claude-1</b><span>HANDOFF -&gt; verifier: [...] ledger.py now decodes the whole file and names the bad line.</span></li><li><b>codex-1</b><span>Verified claude-1&#x27;s replacement handoff after rejection. All four ledger tests pass [...]</span></li></ol>
+      <p class="small">The record of one real task, word for word. <code>[...]</code> marks a cut.</p>
+      <ul class="limits">
+        <li><b>You can ask who approved it.</b> Each task keeps who built it, who checked it and what the checker
+        wrote, in files that you commit with the code.</li>
+        <li><b>The checker can come from another company.</b> On 30 December 2026 Codex called a CSV reader finished,
+        with its own tests passing. Claude Code ran them again, tried a file they did not cover, and sent it back:
+        for an error on line 3, the reader blamed line 1. Claude Code repaired it. No agent approves its own repair,
+        so Codex checked that one.
+        <a href="https://github.com/MarioCasanovacf/serenissima-harness/tree/main/projects/three-companies" target="_blank" rel="noopener">The run, second by second</a></li>
+        <li><b>A forced approval shows.</b> It needs a written reason, and the task file marks it as forced.</li>
+        <li><b>You decide what goes out.</b> Every agent is told to push or publish only when you asked for it or
+        said yes.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col">
+    <p class="small">It is a control, not a certificate: names are labels, and the rule about pushing is text, not a
+    lock. Read the <a href="#limits">limits</a>.</p>
+  </div>
+</section>
+
 <section>
-  <div class="sec-head"><h2><span class="sec-num">02</span>The load-bearing layer</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">03</span>The load-bearing layer</h2></div>
   <div class="col">
     <p>There is no database, no hosted service and no framework to buy into. There are plain files, 34
     Python command-line tools that use only the standard library, and a set of rules written as programs.
@@ -297,7 +340,7 @@ footer.col p { font-family:var(--font-sans); font-size:13px; line-height:20px; c
 </section>
 
 <section>
-  <div class="sec-head"><h2><span class="sec-num">03</span>Why it exists, and who does the work</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">04</span>Why it exists, and who does the work</h2></div>
   <div class="col">
     <p>Two failures show up the moment you run more than one coding agent at once. The first is
     <b>unmanaged parallelism</b>: with no shared index and no ownership, agents duplicate work and overwrite
@@ -317,7 +360,7 @@ footer.col p { font-family:var(--font-sans); font-size:13px; line-height:20px; c
 </section>
 
 <section>
-  <div class="sec-head" id="size"><h2><span class="sec-num">04</span>When not to use it: size first</h2></div>
+  <div class="sec-head" id="size"><h2><span class="sec-num">05</span>When not to use it: size first</h2></div>
   <div class="col">
     <p>For a small job, do not open the board. A board costs time, so the first rule is to ask whether you
     need one. If one agent can finish the job in one sitting, it works alone, builds first the part a person can see, and a different agent makes one
@@ -335,7 +378,7 @@ footer.col p { font-family:var(--font-sans); font-size:13px; line-height:20px; c
 </section>
 
 <section>
-  <div class="sec-head"><h2><span class="sec-num">05</span>Three layers on plain files</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">06</span>Three layers on plain files</h2></div>
   <div class="col">
     <p>The design has three layers. <b>Control</b> is the rules and personas, written as documents an agent
     reads. <b>Agency</b> is the command-line tools that enforce those rules. <b>Runtime</b> is the files that
@@ -357,7 +400,7 @@ SOCIETY.md             names and signed acts, and what each one does not prove</
 </section>
 
 <section>
-  <div class="sec-head"><h2><span class="sec-num">06</span>The rules, and what enforces them</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">07</span>The rules, and what enforces them</h2></div>
   <div class="col">
     <p>An agent claims a task, does the work and hands it off; a different agent reads the evidence and gives
     the verdict. Where a rule can be a refusal, it is one. The rule that matters most, that nobody approves
@@ -394,7 +437,7 @@ SOCIETY.md             names and signed acts, and what each one does not prove</
 </section>
 
 <section>
-  <div class="sec-head"><h2><span class="sec-num">07</span>What you see while it runs</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">08</span>What you see while it runs</h2></div>
   <div class="col">
     <p><code class="cmd">python3 .harness/bin/console.py --open</code>, run from your project&rsquo;s root, serves a
     page on your own machine and nowhere else. It shows which agents are working and on what, the events as they happen, and how long each wave of
@@ -408,7 +451,7 @@ SOCIETY.md             names and signed acts, and what each one does not prove</
 </section>
 
 <section>
-  <div class="sec-head"><h2><span class="sec-num">08</span>The evolution ledger</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">09</span>The evolution ledger</h2></div>
   <div class="col">
     <p>The harness rewrites its own rules through an audit loop: logs, then proposals that cite their
     evidence, a review that tries to break them, a person&rsquo;s approval, and a new generation. There are
@@ -469,7 +512,7 @@ SOCIETY.md             names and signed acts, and what each one does not prove</
 </section>
 
 <section>
-  <div class="sec-head"><h2><span class="sec-num">09</span>The board, six months of it</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">10</span>The board, six months of it</h2></div>
   <div class="col">
     <p>Every unit of work is a task on a shared board. Each square below is one task, in the week it closed.
     218 of the 269 finished tasks were closed by a different agent than the one that did the work. Of
@@ -500,7 +543,7 @@ SOCIETY.md             names and signed acts, and what each one does not prove</
 </section>
 
 <section>
-  <div class="sec-head"><h2><span class="sec-num">10</span>Proof, and what it doesn&rsquo;t prove</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">11</span>Proof, and what it doesn&rsquo;t prove</h2></div>
   <div class="stats">
     <div class="stat"><b>218</b><span>tasks closed by a different agent</span></div>
     <div class="stat"><b>1,685</b><span>tests pass on a fresh clone</span></div>
@@ -522,13 +565,13 @@ SOCIETY.md             names and signed acts, and what each one does not prove</
   <aside class="callout">
     <div class="head">How to check this</div>
     <div class="body"><p>You can replay the tests and read the tasks, notes and verdicts in the repository. The
-    run times in section 04 are a few measured runs, written down in ORCHESTRATION.md, and not a log you
+    run times in section 05 are a few measured runs, written down in ORCHESTRATION.md, and not a log you
     can recount.</p></div>
   </aside>
 </section>
 
 <section id="limits">
-  <div class="sec-head"><h2><span class="sec-num">11</span>Limits</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">12</span>Limits</h2></div>
   <div class="col">
     <p>Said in plain words, once.</p>
     <ul class="limits">
@@ -537,14 +580,16 @@ SOCIETY.md             names and signed acts, and what each one does not prove</
       <li>The second agent is also a model. It can miss things.</li>
       <li>Two agents cost more tokens than one.</li>
       <li>It is not a sandbox. Your agents keep the permissions you gave them.</li>
-      <li>The test suite runs on Linux and macOS. The code has paths for Windows, with no test run on record
-      yet.</li>
+      <li>The automatic guards (hooks) exist only in Claude Code, and they do not stop a normal push. In other
+      agents the rules are text that the agent reads, and only the board command refuses.</li>
+      <li>Every pull request runs the test suite on Linux, and on macOS when GitHub has a free machine. The code has
+      paths for Windows, with no test run on record yet.</li>
     </ul>
   </div>
 </section>
 
 <section id="start">
-  <div class="sec-head"><h2><span class="sec-num">12</span>Start</h2></div>
+  <div class="sec-head"><h2><span class="sec-num">13</span>Start</h2></div>
   <div class="col">
     <p><b>What it needs:</b> Python 3.9 or newer, git, and Claude Code or another agent that can run commands.
     There is nothing to install. Pick one of three ways.</p>
@@ -578,8 +623,13 @@ python3 serenissima-harness/.harness/bin/migrate_project.py &lt;your-project&gt;
       file, yours stays as it is and the hooks stay off until you add them by hand;</li>
       <li><code>ORCHESTRATION.md</code>, <code>SOCIETY.md</code> and <code>USAGE.md</code> at the root;</li>
       <li>three lines at the end of <code>CLAUDE.md</code>, between two markers, that load
-      <code>.harness/harness-rules.md</code>: the rules your agent reads when a session starts. The file is
-      created if it is missing;</li>
+      <code>.harness/harness-rules.md</code>. Claude Code reads that file, and the four work rules are at the top of it.
+      The file is created if it is missing;</li>
+      <li>a block with the same four work rules at the end of <code>AGENTS.md</code>, between the same two markers. Codex and
+      Antigravity read that file when a session starts. If <code>CLAUDE.md</code> and <code>AGENTS.md</code> are
+      one file, it gets one block, with the line that loads the rules file;</li>
+      <li>three lines at the end of <code>GEMINI.md</code> that load <code>AGENTS.md</code>, only if the project
+      already has a <code>GEMINI.md</code> or a <code>.gemini/</code> folder, or you run Gemini CLI;</li>
       <li>if the project is a git repository, about ten lines in <code>.gitignore</code> for the board&rsquo;s
       runtime files.</li>
     </ul>
@@ -593,8 +643,8 @@ python3 serenissima-harness/.harness/bin/migrate_project.py &lt;your-project&gt;
       <li>the <code>.harness/</code> folder, which holds <code>harness-rules.md</code>;</li>
       <li>the new guide files at the root, and in <code>.claude/</code> the new agents, the new skills
       (<code>harness-status</code> and <code>live-lane</code>) and the new <code>settings.json</code>;</li>
-      <li>in <code>CLAUDE.md</code>, the three lines from <code>BEGIN UNIVERSAL-HARNESS</code> to
-      <code>END UNIVERSAL-HARNESS</code>, and the blank line before them;</li>
+      <li>in <code>CLAUDE.md</code> and <code>AGENTS.md</code>, and in <code>GEMINI.md</code> if it applies, the block from
+      <code>BEGIN UNIVERSAL-HARNESS</code> to <code>END UNIVERSAL-HARNESS</code>, and the blank line before it;</li>
       <li>in <code>.gitignore</code>, the lines under the comment <code>Universal Agent Harness</code>.</li>
     </ul>
     <p>In a git repository, commit your work before you install. Then <code>git status</code> lists every file it

@@ -19,7 +19,8 @@ This tool mechanically encodes the delegation topology (see ORCHESTRATION.md):
     not current status (P-011) -- a verifier who claimed/in_progress'd the
     review task may verdict done with no extra friction; only the original
     producer of record is blocked. Escape hatch: --override-producer-check
-    (requires --note); every refusal and override is logged to events.jsonl
+    (requires --note, saved in the task file with the mark FORCED APPROVAL);
+    every refusal and override is logged to events.jsonl
     with the acting agent recorded explicitly. EXCEPTION (P-022): a
     role=='verifier' task (the task itself IS the review/execution step --
     tournament verdicts, epic joins) may go straight to done with NO handoff
@@ -114,6 +115,9 @@ import lock as lockmod
 
 VALID_STATUS = ["open", "claimed", "in_progress", "blocked", "review", "done", "failed"]
 VALID_ROLES = ["thinker", "worker", "verifier"]
+# How the note of an --override-producer-check starts in the task file. That file is committed
+# with the code; events.jsonl, where the override is also logged, stays on the machine.
+FORCED_NOTE = "FORCED APPROVAL (no check by a different agent on record): "
 VALID_ENGINES = ["claude", "gemini", "codex", "any"]
 
 # T-426 / PR-062 (YIELD-AT-NEXT, docket C-002): `next`'s yield exit code.
@@ -1297,7 +1301,8 @@ def cmd_update(args):
                     arts.append(art)
         save_bb(bb, args.agent)
         if note:
-            append_note(args.task_id, args.agent, note)
+            append_note(args.task_id, args.agent,
+                        FORCED_NOTE + note if override_used else note)
     report_expirations(released)
     # F7: log the acting agent explicitly on every status change, not just the
     # ambient CLAUDE_HARNESS_AGENT_ID default -- makes producer != approver
@@ -1921,7 +1926,8 @@ def main(argv):
     p_upd.add_argument("--override-producer-check", dest="override_producer_check", action="store_true",
                        default=False,
                        help="escape hatch for the mechanical producer!=approver guardrail on "
-                            "--status done; requires --note/--note-file/--note-stdin (logged to events.jsonl)")
+                            "--status done; requires --note/--note-file/--note-stdin (logged to events.jsonl, "
+                            "and saved in the task file with the mark FORCED APPROVAL)")
     p_upd.add_argument("--allow-unconfirmed", dest="allow_unconfirmed", action="store_true",
                        default=False,
                        help="close the task even though it issued active precedent records that "

@@ -133,6 +133,27 @@ class LifecycleInvariants(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("note", (r.stdout + r.stderr).lower())
 
+    def test_a_forced_approval_is_marked_in_the_task_file(self):
+        """The task file is what a project commits (events.jsonl stays on the machine), so the
+        mark has to be there: a forced approval must not look like a check."""
+        self.seed_reviewed()
+        r = self.cli("update", "T-001", "--status", "done", "--agent", "worker-A",
+                     "--override-producer-check", "--note", "nobody else is here today")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        def last_note(tid):
+            path = self.root / ".harness" / "tasks" / (tid + ".json")
+            return json.loads(path.read_text(encoding="utf-8"))["notes"][-1]
+
+        last = last_note("T-001")
+        self.assertEqual((last["agent"], last["note"]),
+                         ("worker-A", "FORCED APPROVAL (no check by a different agent on record): "
+                                      "nobody else is here today"))
+        # an approval by a different agent has no mark, even if the flag is there for nothing
+        self.seed_reviewed("T-002")
+        self.cli("update", "T-002", "--status", "done", "--agent", "verifier-B",
+                 "--override-producer-check", "--note", "ran it, 3 passed")
+        self.assertEqual(last_note("T-002")["note"], "ran it, 3 passed")
+
     def test_the_picture_quotes_the_sentence_the_board_prints(self):
         """hf-space/refusal.svg is the card of the front door. Its lines, joined, must hold
         the sentence the board prints for T-001 and 'builder', or the picture lies."""

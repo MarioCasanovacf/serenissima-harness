@@ -1,0 +1,58 @@
+{"ts": "2026-12-30T08:51:34Z", "event": "task_claimed", "agent": "codex-1", "task": "T-001", "previous_status": "open"}
+{"ts": "2026-12-30T08:51:34Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-001", "path": "amounts.py"}
+{"ts": "2026-12-30T08:51:34Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-001", "path": "tests/test_amounts.py"}
+{"ts": "2026-12-30T08:51:34Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-001", "path": "README.md"}
+{"ts": "2026-12-30T08:51:34Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-001", "path": "test_amounts.py"}
+{"ts": "2026-12-30T08:51:34Z", "event": "task_updated", "agent": "codex-1", "task": "T-001", "status": "in_progress"}
+{"ts": "2026-12-30T08:51:42Z", "event": "task_claimed", "agent": "antigravity-1", "task": "T-003", "previous_status": "open"}
+{"ts": "2026-12-30T08:51:42Z", "event": "lock_acquired", "agent": "antigravity-1", "task": "T-003", "path": "settle.py"}
+{"ts": "2026-12-30T08:51:42Z", "event": "lock_acquired", "agent": "antigravity-1", "task": "T-003", "path": "tests/test_settle.py"}
+{"ts": "2026-12-30T08:51:46Z", "event": "lock_busy", "agent": "claude-1", "task": "T-002", "path": "README.md", "held_by": "codex-1"}
+{"ts": "2026-12-30T08:51:50Z", "event": "lock_released", "agent": "codex-1", "path": "README.md"}
+{"ts": "2026-12-30T08:51:50Z", "event": "lock_released", "agent": "codex-1", "path": "amounts.py"}
+{"ts": "2026-12-30T08:51:50Z", "event": "lock_released", "agent": "codex-1", "path": "test_amounts.py"}
+{"ts": "2026-12-30T08:51:50Z", "event": "lock_released", "agent": "codex-1", "path": "tests/test_amounts.py"}
+{"ts": "2026-12-30T08:51:50Z", "event": "task_handoff", "agent": "codex-1", "task": "T-001", "to_role": "verifier"}
+{"ts": "2026-12-30T08:51:50Z", "event": "task_claimed", "agent": "codex-1", "task": "T-002", "previous_status": "open"}
+{"ts": "2026-12-30T08:51:50Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-002", "path": "ledger.py"}
+{"ts": "2026-12-30T08:51:50Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-002", "path": "tests/test_ledger.py"}
+{"ts": "2026-12-30T08:51:50Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-002", "path": "README.md"}
+{"ts": "2026-12-30T08:51:50Z", "event": "task_updated", "agent": "codex-1", "task": "T-002", "status": "in_progress"}
+{"ts": "2026-12-30T08:52:06Z", "event": "lock_released", "agent": "codex-1", "path": "README.md"}
+{"ts": "2026-12-30T08:52:06Z", "event": "lock_released", "agent": "codex-1", "path": "ledger.py"}
+{"ts": "2026-12-30T08:52:06Z", "event": "lock_released", "agent": "codex-1", "path": "tests/test_ledger.py"}
+{"ts": "2026-12-30T08:52:06Z", "event": "task_handoff", "agent": "codex-1", "task": "T-002", "to_role": "verifier"}
+{"ts": "2026-12-30T08:52:09Z", "event": "task_updated", "agent": "antigravity-1", "task": "T-003", "status": "in_progress"}
+{"ts": "2026-12-30T08:52:27Z", "event": "task_claimed", "agent": "claude-1", "task": "T-001", "previous_status": "review"}
+{"ts": "2026-12-30T08:52:27Z", "event": "task_claimed", "agent": "claude-1", "task": "T-002", "previous_status": "review"}
+{"ts": "2026-12-30T08:52:34Z", "event": "task_updated", "agent": "claude-1", "task": "T-001", "status": "done"}
+{"ts": "2026-12-30T08:52:34Z", "event": "task_updated", "agent": "claude-1", "task": "T-002", "status": "open"}
+{"ts": "2026-12-30T08:52:40Z", "event": "task_claimed", "agent": "claude-1", "task": "T-002", "previous_status": "open"}
+{"ts": "2026-12-30T08:52:40Z", "event": "lock_acquired", "agent": "claude-1", "task": "T-002", "path": "ledger.py"}
+{"ts": "2026-12-30T08:52:40Z", "event": "lock_acquired", "agent": "claude-1", "task": "T-002", "path": "tests/test_ledger.py"}
+{"ts": "2026-12-30T08:52:40Z", "event": "lock_acquired", "agent": "claude-1", "task": "T-002", "path": "README.md"}
+{"ts": "2026-12-30T08:52:40Z", "event": "task_updated", "agent": "claude-1", "task": "T-002", "status": "in_progress"}
+{"ts": "2026-12-30T08:52:43Z", "event": "lock_released", "agent": "antigravity-1", "path": "settle.py"}
+{"ts": "2026-12-30T08:52:43Z", "event": "lock_released", "agent": "antigravity-1", "path": "tests/test_settle.py"}
+{"ts": "2026-12-30T08:52:43Z", "event": "task_handoff", "agent": "antigravity-1", "task": "T-003", "to_role": "verifier"}
+{"ts": "2026-12-30T08:52:46Z", "event": "lock_released", "agent": "claude-1", "path": "README.md"}
+{"ts": "2026-12-30T08:52:46Z", "event": "lock_released", "agent": "claude-1", "path": "ledger.py"}
+{"ts": "2026-12-30T08:52:46Z", "event": "lock_released", "agent": "claude-1", "path": "tests/test_ledger.py"}
+{"ts": "2026-12-30T08:52:46Z", "event": "task_handoff", "agent": "claude-1", "task": "T-002", "to_role": "verifier"}
+{"ts": "2026-12-30T08:52:48Z", "event": "task_claimed", "agent": "claude-1", "task": "T-003", "previous_status": "review"}
+{"ts": "2026-12-30T08:52:54Z", "event": "task_claimed", "agent": "codex-1", "task": "T-002", "previous_status": "review"}
+{"ts": "2026-12-30T08:52:57Z", "event": "task_updated", "agent": "claude-1", "task": "T-003", "status": "done"}
+{"ts": "2026-12-30T08:52:59Z", "event": "task_updated", "agent": "codex-1", "task": "T-002", "status": "done"}
+{"ts": "2026-12-30T08:53:02Z", "event": "task_claimed", "agent": "codex-1", "task": "T-004", "previous_status": "open"}
+{"ts": "2026-12-30T08:53:02Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-004", "path": "cli.py"}
+{"ts": "2026-12-30T08:53:02Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-004", "path": "tests/test_cli.py"}
+{"ts": "2026-12-30T08:53:02Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-004", "path": "example.csv"}
+{"ts": "2026-12-30T08:53:02Z", "event": "lock_acquired", "agent": "codex-1", "task": "T-004", "path": "README.md"}
+{"ts": "2026-12-30T08:53:02Z", "event": "task_updated", "agent": "codex-1", "task": "T-004", "status": "in_progress"}
+{"ts": "2026-12-30T08:53:26Z", "event": "lock_released", "agent": "codex-1", "path": "README.md"}
+{"ts": "2026-12-30T08:53:26Z", "event": "lock_released", "agent": "codex-1", "path": "cli.py"}
+{"ts": "2026-12-30T08:53:26Z", "event": "lock_released", "agent": "codex-1", "path": "example.csv"}
+{"ts": "2026-12-30T08:53:26Z", "event": "lock_released", "agent": "codex-1", "path": "tests/test_cli.py"}
+{"ts": "2026-12-30T08:53:26Z", "event": "task_handoff", "agent": "codex-1", "task": "T-004", "to_role": "verifier"}
+{"ts": "2026-12-30T08:53:37Z", "event": "task_claimed", "agent": "claude-1", "task": "T-004", "previous_status": "review"}
+{"ts": "2026-12-30T08:53:49Z", "event": "task_updated", "agent": "claude-1", "task": "T-004", "status": "done"}

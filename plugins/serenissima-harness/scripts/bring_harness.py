@@ -8,11 +8,17 @@ nothing. Otherwise it finds a harness checkout, runs that checkout's
 .harness/bin/migrate_project.py on the project, and prints a short summary.
 
 It never deletes the project's files and never overwrites them: files the project
-already has are left as they are, and CLAUDE.md and .gitignore only get lines
-added at the end (to CLAUDE.md: one empty line and three lines that load
-.harness/harness-rules.md, where the rules are). The summary says which files are
-new and which only got lines, and how many, so that the undo it prints touches
-nothing that was yours and gives the files back byte for byte. Where it looks
+already has are left as they are, and CLAUDE.md, AGENTS.md, .gitignore and, when
+the project uses Gemini CLI, GEMINI.md only get lines added at the end (to
+CLAUDE.md: one empty line and three lines that load .harness/harness-rules.md, where
+the rules are, with the four work rules at the top; to AGENTS.md: one empty line and a
+short block of the same work rules; to GEMINI.md: three lines that load AGENTS.md).
+Claude Code reads CLAUDE.md, Codex and Antigravity read AGENTS.md.
+The summary says which files are new and which only got lines, and how many, so
+that the undo it prints touches nothing that was yours and gives the files back
+byte for byte. It also says whether the hooks are on: they start in the same
+session in Claude Code 2.1.257 or newer, and in an older one the next time it
+opens in the project. A file it could not write is named, with the reason. Where it looks
 for the checkout, in this order:
 
   1. --from <checkout>
@@ -39,7 +45,7 @@ CLONE_URL = os.environ.get("BRING_HARNESS_URL", PUBLIC_URL)
 MIGRATE_REL = Path(".harness") / "bin" / "migrate_project.py"
 TEMP_PREFIX = "serenissima-harness-"
 # Files the migration may only add lines to (it never rewrites them).
-EXTENDED = ("CLAUDE.md", ".gitignore")
+EXTENDED = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", ".gitignore")
 # From this many new files in one folder, the summary names the folder once.
 GROUP_FROM = 4
 LINE = re.compile(r"^\s*\[(?P<tag>[A-Z-]+)\s*\]\s+(?P<text>.*)$")
@@ -201,6 +207,22 @@ NEWLINE_NOTE = ("your last line had no newline at its end, so one newline was ad
                 "remove that newline too")
 LOAD_LINES = ("<!-- BEGIN UNIVERSAL-HARNESS -->, @.harness/harness-rules.md and "
               "<!-- END UNIVERSAL-HARNESS -->")
+BLOCK_BETWEEN = ("the block between <!-- BEGIN UNIVERSAL-HARNESS --> and "
+                 "<!-- END UNIVERSAL-HARNESS -->")
+NEW_LABELS = {
+    "CLAUDE.md": "CLAUDE.md (new: the three lines that load .harness/harness-rules.md)",
+    "AGENTS.md": "AGENTS.md (new: the work rules for any coding agent)",
+    "GEMINI.md": "GEMINI.md (new: three lines that load AGENTS.md)",
+}
+RULES_BY_HAND = "Your agent does not get the rules from it: tell it to read .harness/harness-rules.md first."
+LINKED_OUT = {
+    "CLAUDE.md": RULES_BY_HAND,
+    "AGENTS.md": RULES_BY_HAND,
+    "GEMINI.md": RULES_BY_HAND,
+    ".gitignore": "Git does not hide the harness's local state (locks, logs) until you add those lines yourself.",
+}
+HOOKS_ON = ("Hooks: on in Claude Code 2.1.257 or newer, from this same session; in an older one, from the "
+            "next time it opens in this project. Other agents have no hooks: they follow AGENTS.md.")
 
 
 def describe_added(name, text, dry, before, after):
@@ -209,18 +231,22 @@ def describe_added(name, text, dry, before, after):
     comment = "the block that starts with the harness comment (# Universal Agent Harness ...)"
     no_newline = bool(before) and not before.endswith(b"\n")
     if dry:
-        if name == "CLAUDE.md":
-            out = "3 lines at the end of the file, after one empty line: " + LOAD_LINES
+        counted = re.search(r"append (\d+) lines", text)
+        if counted:
+            out = "{} lines at the end of the file, after one empty line: {}".format(
+                counted.group(1), LOAD_LINES if name == "CLAUDE.md" else BLOCK_BETWEEN)
         else:
             found = re.search(r"\+= (\d+) line", text)
             out = "about {} lines at the end of the file: {}".format(found.group(1), comment) if found else comment
         return out + (", and {}".format(NEWLINE_NOTE.replace("was added", "would be added")) if no_newline else "")
     tail = added_tail(before, after)
     if not tail:
-        return LOAD_LINES if name == "CLAUDE.md" else comment
+        return LOAD_LINES if name == "CLAUDE.md" else (BLOCK_BETWEEN if name in ("AGENTS.md", "GEMINI.md") else comment)
     count, block, empty, newline_added = tail
     if name == "CLAUDE.md":
         what = LOAD_LINES
+    elif name in ("AGENTS.md", "GEMINI.md"):
+        what = BLOCK_BETWEEN
     else:
         what = "the block that starts with the line \"{}\"".format(block[0].strip() if block else "")
     front = "one empty line, then " if empty == 1 else ("{} empty lines, then ".format(empty) if empty else "")
@@ -236,7 +262,9 @@ def summarize(project, report, dry, before=None, after=None):
     after = after or {}
     new_files, extended, kept = [], {}, []
     settings_kept = False
-    markers_kept = False
+    markers_kept = []
+    linked_out = []
+    failed = []
     for tag, text in report:
         if tag == "COPY":
             path = rel(project, text, last=True)
@@ -253,7 +281,18 @@ def summarize(project, report, dry, before=None, after=None):
             else:
                 extended[path] = text
         elif tag == "SKIP" and "already has UNIVERSAL-HARNESS markers" in text:
-            markers_kept = True
+            path = rel(project, text)
+            if path:
+                markers_kept.append(path)
+        elif tag == "SKIP" and " resolves outside " in text:
+            path = rel(project, text)
+            if path:
+                linked_out.append(path)
+        elif tag == "FAILED":
+            path = rel(project, text)
+            found = re.search(r"could not be written: (.*?) \(the install goes on\)", text)
+            if path:
+                failed.append((path, found.group(1) if found else "see the full report with --verbose"))
         elif tag == "SKIP-EXISTS":
             path = rel(project, text)
             if path:
@@ -261,9 +300,13 @@ def summarize(project, report, dry, before=None, after=None):
                 if path.endswith(".claude/settings.json"):
                     settings_kept = True
 
+    # a file it could not write got nothing: it is neither new nor extended
+    failed_paths = {path for path, _ in failed}
+    new_files = [p for p in new_files if p not in failed_paths]
+    extended = {k: v for k, v in extended.items() if k not in failed_paths}
     items = group_new_files(new_files)
-    labels = {".harness/": ".harness/ (the board, the locks, the tools, and harness-rules.md with the rules)",
-              "CLAUDE.md": "CLAUDE.md (new: the three lines that load .harness/harness-rules.md)"}
+    labels = dict(NEW_LABELS)
+    labels[".harness/"] = ".harness/ (the board, the locks, the tools, and harness-rules.md with the rules)"
     items = [labels.get(i, i) for i in items]
     lines = []
     lines.append("Preview. Nothing was written." if dry else "The harness is now in {}.".format(project))
@@ -275,9 +318,17 @@ def summarize(project, report, dry, before=None, after=None):
             "It would add" if dry else "Added", "; ".join(parts)))
     if kept:
         lines.append("Left alone, because you already have them: {}.".format(", ".join(kept)))
-    if markers_kept:
+    if "CLAUDE.md" in markers_kept:
         lines.append("Your CLAUDE.md already has the harness markers, so it was left as it is. Make sure it "
                      "loads the rules with the line @.harness/harness-rules.md.")
+    for name in markers_kept:
+        if name != "CLAUDE.md":
+            lines.append("Your {} already has the harness markers, so it was left as it is.".format(name))
+    for name in linked_out:
+        lines.append("Your {} is a link that leaves the project, so it is left alone. {}".format(
+            name, LINKED_OUT.get(name, "")))
+    for name, reason in failed:
+        lines.append("Could not write {}: {}. The install went on without it.".format(name, reason))
     if settings_kept:
         lines.append("Your own .claude/settings.json was kept, so the hooks are not on (they keep agents off each "
                      "other's files, log what agents run and refuse commands that destroy work). To add them, "
@@ -290,9 +341,11 @@ def summarize(project, report, dry, before=None, after=None):
             undo += (" In the files under \"Added lines to files you already have\", delete only the last lines "
                      "named there (the count includes the empty line in front of them, where there is one) and keep the files.")
         undo += " Nothing of yours was overwritten."
+        if failed:
+            undo += " Files it could not write are named above: they were left as they were."
         lines.append(undo)
         if not settings_kept:
-            lines.append("The hooks start working the next time Claude Code opens in this project.")
+            lines.append(HOOKS_ON)
         lines.append("Next: read ORCHESTRATION.md section 9 (size first). To watch the board: "
                      "python3 .harness/bin/console.py --open")
     return "\n".join(lines)

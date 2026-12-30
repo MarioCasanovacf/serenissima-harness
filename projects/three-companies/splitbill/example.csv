@@ -1,0 +1,6 @@
+payer,amount,shared_by
+Ana,60.00,Ana;Luis;Marta;Pedro
+Luis,32.00,Ana;Luis;Marta;Pedro
+Marta,10.00,Marta;Pedro
+Pedro,8.00,Ana;Luis
+Ana,12.50,Luis;Marta;Pedro
