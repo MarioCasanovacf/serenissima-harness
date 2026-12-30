@@ -16,10 +16,11 @@ harness was installed into does not get it. Its
 [README](https://github.com/MarioCasanovacf/serenissima-harness/blob/main/examples/onboarding/README.md)
 has the sandbox commands and the `blackboard.py reset --yes` recipe for starting a board clean.
 
-A project that just got the harness starts with an empty board. The harness repository's own
-board is its working history, more than two hundred tasks deep, so a first `status` there is a
-wall of rows. Never run `reset` on that one: the precedent registry and the signed acts cite
-its task ids.
+A project that just got the harness starts with an empty board. What these guides cite as
+evidence (task numbers, audits, `projects/mdtoc/`) is in the
+[harness repository](https://github.com/MarioCasanovacf/serenissima-harness). The board there is
+its working history, more than two hundred tasks deep, so a first `status` is a wall of rows.
+Never run `reset` on that one: the precedent registry and the signed acts cite its task ids.
 
 ## 1. The mental model, in one paragraph
 
