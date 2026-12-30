@@ -167,9 +167,11 @@ def _git(root, *args, **kw):
     The bytes are decoded here and not by subprocess, for the leak scan's sake: a file that is
     not UTF-8 must not stop it (odd bytes become surrogates, and a file name keeps its exact
     bytes), and a carriage return must stay where it is instead of turning into a new line.
-    For the same reason the encoding of commit messages is set here: under a setting such as
-    i18n.logOutputEncoding=UTF-16 no pattern would match them."""
+    For the same reason the encoding of commit messages is set here (under a setting such as
+    i18n.logOutputEncoding=UTF-16 no pattern would match them), and `git replace` is off: a push
+    sends the original object, not its replacement."""
     env = dict(os.environ)
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_OPTIONAL_LOCKS"] = "0"
     text = kw.get("input")
@@ -266,9 +268,8 @@ def _scan_content(text, where, extra=()):
 # a file git takes for binary, and a textconv or an external tool would show something else.
 _DIFF = ("-U0", "--text", "--no-textconv", "--no-ext-diff", "--no-color")
 
-# "@@ -1,2 +3,4 @@", and "@@@ -1 -1 +1,2 @@@" for a merge: one more @ and one more mark
-# column per parent. The last number is how many lines of the new file follow.
-_HUNK = re.compile(r"(@{2,})(?: -\d+(?:,\d+)?)+ \+\d+(?:,(\d+))? @{2,}")
+# "@@ -1,2 +3,4 @@": the last number is how many lines of the new file follow, 1 if it is absent.
+_HUNK = re.compile(r"@@ -\d+(?:,\d+)? \+\d+(?:,(\d+))? @@")
 
 
 def _added_lines(diff_text):
@@ -277,18 +278,17 @@ def _added_lines(diff_text):
     Only "\\n" ends a line of a diff: a form feed or a lone carriage return belongs to the line,
     and cutting there would hide the rest of it from the scan. Inside a hunk the hunk's own
     count says what is content, so an added line that starts with "++" is not a header."""
-    cur, out, left, marks = None, [], 0, 1
+    cur, out, left = None, [], 0
     for ln in diff_text.split("\n"):
         if left and not ln.startswith("\\"):
-            if "-" not in ln[:marks]:
+            if not ln.startswith("-"):
                 left -= 1
-                if "+" in ln[:marks]:
-                    out.append((cur or "?", ln[marks:]))
+                if ln.startswith("+"):
+                    out.append((cur or "?", ln[1:]))
             continue
         hunk = _HUNK.match(ln)
         if hunk:
-            marks = len(hunk.group(1)) - 1
-            left = 1 if hunk.group(2) is None else int(hunk.group(2))
+            left = 1 if hunk.group(1) is None else int(hunk.group(1))
         elif ln.startswith("+++ "):
             cur = ln[4:]
             cur = cur[2:] if cur.startswith("b/") else cur
@@ -297,10 +297,10 @@ def _added_lines(diff_text):
     return out
 
 
-def _scan_added(diff_text, extra=()):
+def _scan_added(added, extra=()):
     hits = []
     grouped = {}
-    for f, t in _added_lines(diff_text):
+    for f, t in added:
         grouped.setdefault(f, []).append(t)
     for f, lines in grouped.items():
         hits += _scan_content("\n".join(lines), f, extra)
@@ -670,7 +670,7 @@ def scan_working_tree(root, message="", extra=()):
     for p in tracked + untracked:
         hits += scan_path_name(p, extra)
     base = "HEAD" if _has_head(root) else _empty_tree(root)
-    hits += _scan_added(_git_ok(root, "diff", base, *_DIFF), extra)
+    hits += _scan_added(_added_lines(_git_ok(root, "diff", *_DIFF, base)), extra)
     for p in untracked:
         text, why = _read_scannable(root / p)
         if why:
@@ -731,17 +731,28 @@ def _outgoing_range(root, remote, branch):
     return ["HEAD", "--not", "--remotes={}".format(remote)]
 
 
+def _brought_in(root, sha):
+    """The lines a commit brings in, [(file, text)]. For a merge, the ones that none of its parents
+    has: any other line is scanned in its own commit, or is on the remote already."""
+    parents = _git_ok(root, "rev-list", "--parents", "-1", sha).split()[1:] or [_empty_tree(root)]
+    found = [_added_lines(_git_ok(root, "diff", *_DIFF, p, sha)) for p in parents]
+    new = set(found[0]).intersection(*found[1:])
+    return [ln for ln in found[0] if ln in new]
+
+
 def scan_outgoing(root, remote, branch, extra=()):
     root = resolve_root(root)
     rng = _outgoing_range(root, remote, branch)
     shas = _git_ok(root, "rev-list", "--reverse", *rng).split()
     hits = []
     for sha in shas:
-        msg = _git_ok(root, "show", "-s", "--format=%an%n%ae%n%cn%n%ce%n%B", sha)
-        hits += [dict(h, where="commit " + sha[:8] + " message") for h in scan_text(msg, "m", extra)]
-        diff = _git_ok(root, "show", "--format=", "--root", *_DIFF, sha)
-        hits += [dict(h, where=h["where"] + " @" + sha[:8]) for h in _scan_added(diff, extra)]
-        names = _git_ok(root, "show", "--format=", "--name-only", "-z", sha).split("\0")
+        # as git shows it, and as it is stored: the two differ when the encoding it declares is wrong
+        hits += [dict(h, where="commit " + sha[:8] + " message") for h in
+                 scan_text(_git_ok(root, "show", "-s", "--format=%an%n%ae%n%cn%n%ce%n%B", sha), "m", extra)
+                 or scan_text(_git_ok(root, "cat-file", "commit", sha), "m", extra)]
+        hits += [dict(h, where=h["where"] + " @" + sha[:8])
+                 for h in _scan_added(_brought_in(root, sha), extra)]
+        names = _git_ok(root, "show", "--format=", "--root", "--name-only", "-z", sha).split("\0")
         for n in names:
             if n:
                 hits += [dict(h, where=h["where"] + " @" + sha[:8]) for h in scan_path_name(n, extra)]

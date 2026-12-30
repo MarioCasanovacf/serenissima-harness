@@ -196,7 +196,7 @@ class LeakScanPins(unittest.TestCase):
     def test_only_added_lines_of_a_diff_are_scanned(self):
         diff = ("+++ b/a.txt\n-" + HOME_LEAK + "\n " + HOME_LEAK + "\n+clean line\n"
                 "+++ b/b.txt\n+" + HOME_LEAK + "\n")
-        hits = od._scan_added(diff)
+        hits = od._scan_added(od._added_lines(diff))
         self.assertEqual([(h["where"], h["rule"]) for h in hits], [("b.txt", "home-path-macos")])
 
 
@@ -204,7 +204,8 @@ class AddedLines(unittest.TestCase):
     """The scan reads every added line, and each one to its end (T-543)."""
 
     def scan(self, *lines):
-        return [(h["where"], h["rule"]) for h in od._scan_added("\n".join(lines) + "\n")]
+        added = od._added_lines("\n".join(lines) + "\n")
+        return [(h["where"], h["rule"]) for h in od._scan_added(added)]
 
     def in_two_files(self, *hunk):
         """`hunk` in a.txt, then one leak in b.txt: a hunk read short or long loses one of them."""
@@ -241,10 +242,7 @@ class AddedLines(unittest.TestCase):
                 ("after a hunk that only deletes", ("@@ -1 +0,0 @@", "-old", "@@ -7,0 +7 @@ f()")),
                 ("after a line that stays", ("@@ -1 +1,2 @@", " same")),
                 ("after a file with no newline at its end",
-                 ("@@ -1 +1 @@", "-old", "\\ No newline at end of file")),
-                # a merge has one more @ and one more column of marks per parent
-                ("in a merge", ("@@@ -1 -1 +1,2 @@@", "- ours", " -theirs", "++both")),
-                ("in a merge of three", ("@@@@ -1 -1 -1 +1 @@@@", "-  a", " - b", "  -c"))):
+                 ("@@ -1 +1 @@", "-old", "\\ No newline at end of file"))):
             self.assertEqual(self.in_two_files(*(hunk + (looks_like_a_header,))), self.LEAK, name)
 
     def test_a_line_that_is_not_added_is_not_scanned(self):
@@ -252,8 +250,7 @@ class AddedLines(unittest.TestCase):
                 ("deleted", ("@@ -1 +1 @@", "-" + HOME_LEAK, "+clean")),
                 ("deleted, like a header", ("@@ -1,2 +1 @@", "-@@ -0,0 +1,9 @@", "-++ b/c.txt",
                                             "+clean")),
-                ("kept", ("@@ -1 +1,2 @@", " " + HOME_LEAK, "+clean")),
-                ("kept by a merge", ("@@@ -1 -1 +1,2 @@@", "  " + HOME_LEAK, "++clean"))):
+                ("kept", ("@@ -1 +1,2 @@", " " + HOME_LEAK, "+clean"))):
             self.assertEqual(self.in_two_files(*hunk), self.CLEAN, name)
 
 
@@ -828,11 +825,14 @@ class CommitCase(Fixture):
         (self.root / "new.txt").write_bytes(b"\xe9\n")
         message = self.base / "message.txt"
         message.write_bytes("caf\u00e9 \u2014 same bytes in the commit\n".encode("utf-8"))
+        self.git("config", "i18n.commitEncoding", "ISO-8859-1")  # not what this message is in
         self.assertTrue(od.commit(self.root, message)["committed"])
         self.assertEqual(self.git("status", "--porcelain"), "")
         stored = subprocess.run(["git", "cat-file", "commit", "HEAD"], cwd=str(self.root),
                                 stdout=subprocess.PIPE).stdout
-        self.assertEqual(stored.split(b"\n\n", 1)[1], message.read_bytes())
+        headers, body = stored.split(b"\n\n", 1)
+        self.assertEqual(body, message.read_bytes())
+        self.assertNotIn(b"\nencoding", headers)
 
     def test_leak_in_a_new_untracked_file_refuses(self):
         self.write("docs/new.md", "key\n" + KEY_LEAK + "\n")
@@ -1009,17 +1009,62 @@ class PushCase(Fixture):
             self.assertIn("odd.txt", str(cm.exception))
         self.assertEqual(self.remote_branches(), ["main"])
 
-    def test_a_leak_that_only_the_merge_adds_refuses(self):
-        self.add_commit("README.md", "ours\n", "ours")
-        self.git("checkout", "-q", "-b", "feature/y", "main")
-        self.add_commit("README.md", "theirs\n", "theirs")
-        self.git("merge", "-q", "feature/x", check=False)  # both sides changed the line
-        self.add_commit("README.md", "both\n" + HOME_LEAK + "\n", "merge")
+    def merge(self, name, ours, theirs, both):
+        """main changed on the remote, and a branch that merges it: `both` is the merged file."""
+        branch = "feature/" + name
+        self.git("checkout", "-q", "-b", branch, "main")
+        self.add_commit(name, ours, "ours")
+        self.git("checkout", "-q", "main")
+        self.add_commit(name, theirs, "theirs")
+        self.git("push", "-q", "origin", "main")  # test fixture: bare repo in own temp dir
+        self.git("checkout", "-q", branch)
+        self.git("merge", "-q", "main", check=False)  # both sides changed the file
+        self.add_commit(name, both, "merge")
         self.assertEqual(len(self.git("rev-list", "--parents", "-1", "HEAD").split()), 3)
-        with self.assertRaises(od.Refused) as cm:
+
+    def test_a_leak_that_only_the_merge_adds_refuses(self):
+        for name, first in (("a.txt", ""), ("a.bin", "\0\n")):
+            self.merge(name, first + "ours\n", first + "theirs\n",
+                       first + "ours\ntheirs\n" + HOME_LEAK + "\n")
+            with self.assertRaises(od.Refused) as cm:
+                od.push(self.root)
+            self.assertIn(name + " @", str(cm.exception))
+            self.assertIsNone(self.remote_ref("feature/" + name))
+
+    def test_what_is_public_on_either_side_of_a_merge_does_not_stop_a_push(self):
+        # refusing it would block every branch that merges main
+        for n, (ours, theirs) in enumerate((("ours", HOME_LEAK), (HOME_LEAK, "theirs"))):
+            self.merge("{}.txt".format(n), ours + "\n", theirs + "\n", ours + "\n" + theirs + "\n")
+            ours_only = self.git("rev-parse", "HEAD~1")
+            self.git("push", "-q", "origin", ours_only + ":refs/heads/public-{}".format(n))
+            self.assertTrue(od.push(self.root)["pushed"])
+
+    def test_a_message_is_read_as_git_shows_it_and_as_it_is_stored(self):
+        message = self.base / "message.txt"
+        self.git("config", "i18n.logOutputEncoding", "UTF-16")  # what the reader prefers
+        for n, (label, text, term) in enumerate((
+                ("UTF-16", HOME_LEAK.encode() + b"\n", "home-path-macos"),     # not true: it is
+                ("UTF-16", HOME_LEAK.encode() + b" \n", "home-path-macos"),    # plain ASCII
+                ("ISO-8859-1", b"caf\xe9-zz\n", "operator-term"))):            # true
+            self.git("checkout", "-q", "-b", "feature/message-{}".format(n), "main")
+            message.write_bytes(text)
+            self.git("config", "i18n.commitEncoding", label)
+            self.git("commit", "-q", "--allow-empty", "--cleanup=verbatim", "-F", str(message))
+            with self.assertRaises(od.Refused) as cm:
+                od.push(self.root, extra=["caf\u00e9-zz"])
+            self.assertIn("message ({})".format(term), str(cm.exception))
+
+    def test_a_replaced_commit_is_scanned_as_it_will_be_sent(self):
+        self.add_commit("a.txt", HOME_LEAK + "\n", "work")
+        original = self.git("rev-parse", "HEAD")
+        self.write("a.txt", "clean\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "--amend", "-m", "work")
+        clean = self.git("rev-parse", "HEAD")
+        self.git("update-ref", "refs/heads/feature/x", original)
+        self.git("replace", original, clean)
+        with self.assertRaises(od.Refused):
             od.push(self.root)
-        self.assertIn("README.md", str(cm.exception))
-        self.assertEqual(self.remote_branches(), ["main"])
 
     def test_no_attribute_or_setting_hides_a_leak(self):
         settings = (("i18n.logOutputEncoding", "UTF-16"), ("diff.upper.textconv", "echo x #"),
@@ -1041,12 +1086,13 @@ class PushCase(Fixture):
         self.assertEqual(self.remote_branches(), ["main"])
 
     def test_a_leak_in_the_first_commit_of_a_repository_refuses(self):
-        self.git("checkout", "-q", "--orphan", "feature/first")
         self.git("config", "log.showRoot", "false")  # git then shows a first commit as empty
-        self.add_commit("a.txt", HOME_LEAK + "\n", "first")
-        with self.assertRaises(od.Refused) as cm:
-            od.push(self.root)
-        self.assertIn("a.txt", str(cm.exception))
+        for name, text in (("a.txt", HOME_LEAK), ("id_ed25519", "clean")):
+            self.git("checkout", "-q", "--orphan", "first-" + name)
+            self.add_commit(name, text + "\n", "first")
+            with self.assertRaises(od.Refused) as cm:
+                od.push(self.root)
+            self.assertIn(name + " @", str(cm.exception))
 
     def test_a_branch_name_with_odd_bytes_can_be_shown_and_is_not_pushed(self):
         with mock.patch.object(od, "_git", return_value=mock.Mock(returncode=0, stdout="x\udcff\n")):
