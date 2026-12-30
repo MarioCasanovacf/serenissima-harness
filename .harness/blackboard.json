@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-26T12:51:08Z",
+  "updated_at": "2026-12-30T09:26:27Z",
   "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
@@ -8335,7 +8335,7 @@
     "T-536": {
       "epic": "front-door",
       "title": "Front door 6: the test suite runs on GitHub for Linux and macOS",
-      "status": "review",
+      "status": "done",
       "role": "worker",
       "engine": "any",
       "depends_on": [],
@@ -8354,7 +8354,13 @@
       "created_by": "main",
       "files": [
         ".github/workflows/tests.yml"
-      ]
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T09:00:01Z"
+      },
+      "completed_at": "2026-12-30T09:00:01Z",
+      "completed_by": "check-record"
     },
     "T-537": {
       "epic": "front-door",
@@ -8429,6 +8435,340 @@
       },
       "completed_at": "2026-12-26T12:51:07Z",
       "completed_by": "check-stranger"
+    },
+    "T-539": {
+      "epic": "front-door",
+      "title": "Front door 9: the tests run on Linux, so every surface says so",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-539.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "T-539 handoff (producer: main). Commits 8bbddbe and 432f511.\nExpected before acting: the sentence about the systems changes only after a green Linux run, and it is the same on every surface.\nActual: the run on ad6fb36 + 8bbddbe is green on Linux: Python 3.9 gives 1688 passed, 6 skipped; Python 3.13 gives 1692 passed, 2 skipped; both sample projects pass there too. Then README, public page and plugin README say \"The test suite runs on Linux and macOS. The code has paths for Windows, with no test run on record yet.\" README has the live badge of the workflow for main.\nAdded to this task: the undo text. The automatic review of pull request 9 was right that it told people to delete files that could have been theirs. README and page now say to delete only what the install added and to keep a file that was already yours.\nAlso here: one more case in the driver test of T-542, bytes that are not UTF-8, the gap its verifier named. It fails without \"replace\".\nTouched tests: 121 passed. index.html is rebuilt with build_page.py.",
+        "ts": "2026-12-30T07:33:31Z"
+      },
+      "created_at": "2026-12-30T07:21:31Z",
+      "created_by": "main",
+      "files": [
+        "README.md",
+        "hf-space/build_page.py",
+        "hf-space/index.html",
+        "plugins/serenissima-harness/README.md",
+        ".harness/tests/test_claude_plugin.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T07:34:36Z"
+      },
+      "completed_at": "2026-12-30T07:34:36Z",
+      "completed_by": "check-door"
+    },
+    "T-540": {
+      "epic": "front-door",
+      "title": "Front door 10: the papers leave the public tree, a list with links stays",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-539"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-540.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "commit 59a18bd, fixed after REJECTED: papers/README.md now says that the 3 MB is a shallow clone (git clone --depth 1), and that a full clone still brings the history. Nothing else changed since the last review.",
+        "ts": "2026-12-30T07:44:48Z"
+      },
+      "created_at": "2026-12-30T07:21:31Z",
+      "created_by": "main",
+      "files": [
+        "README.md",
+        ".gitignore",
+        "papers/README.md",
+        ".claude/agents/research-librarian.md",
+        "hf-space/build_page.py",
+        "hf-space/index.html"
+      ],
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2026-12-30T07:36:35Z"
+      },
+      "completed_at": "2026-12-30T07:45:39Z",
+      "completed_by": "check-papers"
+    },
+    "T-541": {
+      "epic": "front-door",
+      "title": "Front door 11: publish the page, the release and the web page, and look at each one live",
+      "status": "open",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-540"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-541.json",
+      "artifacts": [],
+      "handoff": null,
+      "created_at": "2026-12-30T07:21:31Z",
+      "created_by": "main"
+    },
+    "T-542": {
+      "epic": "front-door",
+      "title": "Front door 12: stopping a run ends its agents on Linux too",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-542.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "T-542 handoff (producer: main).\nExpected before acting: the first Linux run of the suite shows failures that a Mac cannot show.\nActual: one failure of 1,691, the same on Python 3.9 and 3.13: test_stop_ends_an_in_flight_session_and_its_child, \"signalled\" False.\nCause, seen and not guessed: a temporary branch printed what Linux shows. Run by plain python, ps gave the whole line and the test passed. Run by pytest, ps cut the line at 80 columns: '/opt/hostedtoolcache/Python/3.9.25/x64/bin/python <runner home>/work/serenissima-'. COLUMNS is not in os.environ in either case; pytest loads readline, which sets it in the process environment that children inherit. So _is_our_driver did not find \"flow_runner.py\", stop marked the run stopped and left the driver and its agents alive.\nWho meets it: a person on Linux who exports COLUMNS, or whose machine has no ps (small containers).\nFix: _command_line reads /proc/<pid>/cmdline; where there is no /proc it asks ps with -ww.\nTests: three, on any system, with a fake ps and a fake /proc. Breakage tried in a scratch copy: without -ww the first fails; without /proc the second fails.\nTouched tests: 58 passed on macOS. Linux evidence: the next run of pull request 9.",
+        "ts": "2026-12-30T07:28:35Z"
+      },
+      "created_at": "2026-12-30T07:27:41Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/flow_runner.py",
+        ".harness/tests/test_flow_runner.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T07:29:25Z"
+      },
+      "completed_at": "2026-12-30T07:29:25Z",
+      "completed_by": "check-linux"
+    },
+    "T-543": {
+      "epic": "front-door",
+      "title": "Front door 13: the leak scan reads any file, and no line break hides a leak",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 6,
+      "detail_file": ".harness/tasks/T-543.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "commit caaa1aa. expected: a commit that adds or removes non-UTF-8 text no longer stops the guard; an added line is read to its newline; a line that starts with ++ is scanned; merges are read with one mark column per parent; push, commit and dry run behave as before. actual: 90 tests pass in test_operator_desk.py on Python 3.9.6 (81 before, 9 new); 11 separate breakages of the fix each make a test fail; the 13 commits of the branch and all tracked files were scanned again with the fixed guard: 0 hits in the commits, only old published ones in the tree.",
+        "ts": "2026-12-30T07:44:48Z"
+      },
+      "created_at": "2026-12-30T07:37:10Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/operator_desk.py",
+        ".harness/tests/test_operator_desk.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T07:49:15Z"
+      },
+      "completed_at": "2026-12-30T07:49:15Z",
+      "completed_by": "check-scan"
+    },
+    "T-544": {
+      "epic": "front-door",
+      "title": "Front door 14: no setting, attribute, binary file or link hides a leak from the scan",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 6,
+      "detail_file": ".harness/tasks/T-544.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "HANDOFF -> verifier, second round: commit 9a3f4d4. expected: a binary file that only a merge changed is seen, and a message with a false encoding label is read; nothing the scan saw before is lost. actual: 99 tests pass in test_operator_desk.py (96 before), 26 separate breakages of the scan each make a test fail.",
+        "ts": "2026-12-30T08:12:14Z"
+      },
+      "created_at": "2026-12-30T07:56:27Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/operator_desk.py",
+        ".harness/tests/test_operator_desk.py"
+      ],
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2026-12-30T07:59:27Z"
+      },
+      "completed_at": "2026-12-30T08:17:03Z",
+      "completed_by": "lens-scan"
+    },
+    "T-545": {
+      "epic": "front-door",
+      "title": "Front door 15: the web page sells to companies again, with claims that hold",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 6,
+      "detail_file": ".harness/tasks/T-545.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "HANDOFF -> verifier: commit 581468b in the web page's repository (branch harness-front-door, not pushed). expected: the two claims a company cares about (trust, cost) are back, stronger, and each rests on a mechanism or a count that a second agent can recompute. actual: site builds (17 pages), no sideways scroll at 1280 or 390; numbers come from hf-space/data/state.json (41 of 258) and from pricing the recorded tokens at the public list prices of 2026-12-30.",
+        "ts": "2026-12-30T08:16:38Z"
+      },
+      "created_at": "2026-12-30T08:15:57Z",
+      "created_by": "main",
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T08:19:16Z"
+      },
+      "completed_at": "2026-12-30T08:19:16Z",
+      "completed_by": "check-web-claims"
+    },
+    "T-546": {
+      "epic": "front-door",
+      "title": "First use 1: one message is enough in every agent (AGENTS.md, true words about hooks)",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-546.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Round 3, by the coordinator. Changed since the GO of round 2: (1) bring_harness.py summarize() names CLAUDE.md, AGENTS.md, GEMINI.md and .gitignore when they are a link that leaves the project, with what to do; (2) migrate_project.py no longer writes .gitignore through such a link; (3) work rule 3 ends with: Push or publish only when the user asked for it or said yes. README line on the four rules follows. New test: test_a_link_that_leaves_the_project_is_named_and_the_file_outside_is_not_touched. Replay: fast_tests.py test_migrate_next_steps.py test_claude_plugin.py test_migrate_live_lane.py (expect 103 passed); four hand-made breaks on a copy each failed a test. Real sessions: round 2 covered install, goal, closing check and a second session in Claude Code, Codex and Antigravity; a new launch in round 3 was refused by the permission system and was not retried, so change (3) is checked in the files, not in a session.",
+        "ts": "2026-12-30T09:18:18Z"
+      },
+      "created_at": "2026-12-30T08:38:21Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/migrate_project.py",
+        "README.md",
+        "plugins/serenissima-harness/README.md",
+        "plugins/serenissima-harness/skills/start/SKILL.md",
+        "plugins/serenissima-harness/scripts/bring_harness.py",
+        "hf-space/build_page.py",
+        "hf-space/index.html",
+        ".harness/tests/test_migrate_next_steps.py",
+        ".harness/tests/test_claude_plugin.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T09:19:13Z"
+      },
+      "completed_at": "2026-12-30T09:19:13Z",
+      "completed_by": "check-first-use"
+    },
+    "T-547": {
+      "epic": "front-door",
+      "title": "First use 2: agents of three companies on one board, one real run",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-546"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-547.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Changed: projects/three-companies/ (new: the recorded run of 30 December 2026, the picture, the project as the agents left it); README.md and the public page have the section 'If you have to answer for the code', which quotes four notes of T-002 word for word (the page builder refuses a quote that is not in board.json, and test_the_record_in_the_front_door_is_the_real_one checks README and page); the limits say that the hooks do not stop a normal push and where the suite runs; blackboard.py saves the note of --override-producer-check with the mark FORCED APPROVAL, because the task file is committed and events.jsonl is not. Replay: fast_tests.py test_migrate_next_steps.py test_claude_plugin.py test_lifecycle_invariants.py test_advance_start.py test_claim_locks.py test_blackboard_confirmation_gate.py (expect 233 passed); in projects/three-companies/splitbill: python3 -m unittest discover -s tests (24 OK). Hand-made breaks on a copy (no mark, mark always, README misquote, page misquote, builder misquote) were all caught.",
+        "ts": "2026-12-30T09:22:07Z"
+      },
+      "created_at": "2026-12-30T08:38:21Z",
+      "created_by": "main",
+      "files": [
+        "projects/three-companies",
+        "README.md",
+        "plugins/serenissima-harness/README.md",
+        "hf-space/build_page.py",
+        "hf-space/index.html",
+        "hf-space/three-companies.svg",
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_lifecycle_invariants.py",
+        ".harness/tests/test_claude_plugin.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T09:23:39Z"
+      },
+      "completed_at": "2026-12-30T09:23:39Z",
+      "completed_by": "check-three-companies"
+    },
+    "T-548": {
+      "epic": "console-look",
+      "title": "Console look: three working directions on real data, for the operator to choose",
+      "status": "open",
+      "role": "thinker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 2,
+      "detail_file": ".harness/tasks/T-548.json",
+      "artifacts": [],
+      "handoff": null,
+      "created_at": "2026-12-30T08:38:21Z",
+      "created_by": "main"
+    },
+    "T-549": {
+      "epic": "front-door",
+      "title": "The record of a refused command names the right agent",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-549.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: the record of a refused command carries the declared name, main inside Claude Code, codex otherwise. Actual: as expected. prevent_data_loss.py has _agent(); the new test covers the four cases and failed when I broke the rule on purpose (codex in place of main), then passed again: fast_tests.py test_data_loss_guard.py, 45 passed. Old records stay as they are. To replay: set CLAUDE_PROJECT_DIR, unset CLAUDE_HARNESS_AGENT_ID, send the hook a destructive command as JSON on stdin with cwd in a temporary folder, read the last line of its .harness/logs/events.jsonl.",
+        "ts": "2026-12-30T08:56:52Z"
+      },
+      "created_at": "2026-12-30T08:56:18Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/prevent_data_loss.py",
+        ".harness/tests/test_data_loss_guard.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T09:00:01Z"
+      },
+      "completed_at": "2026-12-30T09:00:01Z",
+      "completed_by": "check-record"
     }
   }
 }

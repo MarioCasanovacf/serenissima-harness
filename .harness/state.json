@@ -160,9 +160,9 @@
         "last_outcome_at": "2026-07-05T05:16:11Z"
       },
       "main": {
-        "tasks_done": 56,
+        "tasks_done": 65,
         "tasks_failed": 1,
-        "last_outcome_at": "2026-12-26T12:51:07Z"
+        "last_outcome_at": "2026-12-30T09:23:39Z"
       },
       "tournament-judge": {
         "tasks_done": 2,
@@ -1050,9 +1050,9 @@
         "last_outcome_at": "2026-12-26T12:22:36Z"
       },
       "door-readme": {
-        "tasks_done": 1,
+        "tasks_done": 2,
         "tasks_failed": 0,
-        "last_outcome_at": "2026-12-26T12:28:25Z"
+        "last_outcome_at": "2026-12-30T09:00:01Z"
       },
       "door-space": {
         "tasks_done": 1,

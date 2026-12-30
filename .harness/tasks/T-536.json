@@ -23,6 +23,11 @@
       "ts": "2026-12-26T12:51:08Z",
       "agent": "main",
       "note": "Before the first run on GitHub, checked from here (main). (1) ubuntu-latest points to Ubuntu 26.04 today, and the actions/python-versions manifest has no Python 3.9 for 26.04, so the job ubuntu-latest with 3.9 would have stopped at setup-python. Pinned to ubuntu-24.04, which has both 3.9.25 and 3.13.18 (commit 6b78be3). macos-latest is macOS 26 on arm64 and has both. (2) The suite in a fresh clone with an empty environment like the runner's, no git identity allowed to be guessed, and a HOME that does not exist: Python 3.9 passes; Python 3.13.13 gives 1689 passed, 2 skipped, 0 failed. (3) Both sample projects pass their own tests. Still open: Linux itself has never run it. This task closes with the first green run on the pull request.\n"
+    },
+    {
+      "ts": "2026-12-30T09:00:01Z",
+      "agent": "check-record",
+      "note": "Workflow parses, permissions contents read, no secret or token use, push to main runs Linux only. Run 52709575647 (head 9a3f4d4): both Linux jobs pass (3.9, 3.13); both macOS jobs cancelled with 0 steps ('job was not acquired by Runner'), so the PR run shows failure. macOS proven: 3.13 passed on e7221b7 and 432f511. NOT proven: macOS 3.9 never started in any run; macOS not run at head. A cancelled macOS job exists only in pull_request runs, so it cannot turn the main badge red (badge is branch=main; branch not protected, no required check). Run steps are the commands the producer ran by hand; Linux CI ran them green at head. Caveat: README Limits line 'runs on Linux and macOS' is true of the workflow, but macOS 3.9 has no result on record; consider adding 'macOS is not always available on GitHub'."
     }
   ]
 }

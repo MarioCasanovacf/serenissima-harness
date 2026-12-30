@@ -1,0 +1,19 @@
+{
+  "id": "T-545",
+  "title": "Front door 15: the web page sells to companies again, with claims that hold",
+  "description": "The operator, 2026-12-30: do not remove the selling point for companies when correcting it; make it more attractive. Rework the two claims (trust, cost) on the operator's web page so that each has a mechanism or a measured number behind it. Files live in the web page's repository, not in this one. Review: amber (public text): a different agent recomputes the numbers and reads the page as a hiring manager.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T08:16:38Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: HANDOFF -> verifier: commit 581468b in the web page's repository (branch harness-front-door, not pushed). expected: the two claims a company cares about (trust, cost) are back, stronger, and each rests on a mechanism or a count that a second agent can recompute. actual: site builds (17 pages), no sideways scroll at 1280 or 390; numbers come from hf-space/data/state.json (41 of 258) and from pricing the recorded tokens at the public list prices of 2026-12-30."
+    },
+    {
+      "ts": "2026-12-30T08:19:16Z",
+      "agent": "check-web-claims",
+      "note": "VERDICT: APPROVED. Own recompute from raw transcripts (19,659 unique message.id): delegated cheap-tier share 78.5% of tokens, all-token cheap share 50.1%, saving delegated 39.3%, total 25.6%; matches page (78%, half, 39%, 25%). 41 of 258 and 34 CLIs match hf-space/data/state.json counts. Behaviour: producer!=approver refusal is real but has --override-producer-check (needs note, logged; 8 raw events, duplicates not removed) so 'never' is the default not absolute. human_gates covers git push/network publication, deleting files, first webhook, claude.md mutation: 'a person decides what ships' is true only for what leaves the machine, not each job. No certification or compliance is claimed (ISO 27001 A.5.3, SOC 2 CC5.1, PCI DSS 6.2.3.1 not named). To fix (not blocking): (1) studies.ts dek says 26 accepted mutations over four generations; .harness/state.json lists 28 at generation 6, so revert to July value or update; (2) home Result line omits that the 39% is priced from recorded tokens, no job run twice (case study says it); (3) say 'of the delegated tokens' for 78%. Links HF/GitHub 200, MIT license, case-study 200, mobile and desktop render clean."
+    }
+  ]
+}

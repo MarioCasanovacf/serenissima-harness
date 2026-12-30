@@ -1,0 +1,19 @@
+{
+  "id": "T-543",
+  "title": "Front door 13: the leak scan reads any file, and no line break hides a leak",
+  "description": "Found while pushing T-540. (1) A commit that adds or removes a text file whose bytes are not UTF-8 stops the push guard with a traceback: nothing is pushed, and nothing can be. (2) Worse, seen while reading it: an added line is cut at a lone carriage return, a form feed, U+2028 or U+0085, and the rest of that line is never scanned, so a private path after it would be published. (3) An added line whose own text starts with ++ (a patch file inside the repository) is taken for a header and never scanned. Expected: git output is read as bytes, decoded without failing and without touching line ends; added lines are taken by the hunk's own count; each case has a test that fails without the change; push, commit and dry run behave as before. Review: red (push guard), one verifier plus a second lens.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T07:44:48Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: commit caaa1aa. expected: a commit that adds or removes non-UTF-8 text no longer stops the guard; an added line is read to its newline; a line that starts with ++ is scanned; merges are read with one mark column per parent; push, commit and dry run behave as before. actual: 90 tests pass in test_operator_desk.py on Python 3.9.6 (81 before, 9 new); 11 separate breakages of the fix each make a test fail; the 13 commits of the branch and all tracked files were scanned again with the fixed guard: 0 hits in the commits, only old published ones in the tree."
+    },
+    {
+      "ts": "2026-12-30T07:49:15Z",
+      "agent": "check-scan",
+      "note": "APPROVED: randomized real-git fuzz (non-UTF-8, lone CR, CRLF, FF, U+2028, U+0085, ++ and +++ and @@ lines, no-newline, empty, 70k-char lines, 2 and 3 parent merges with an added line) vs independent multiset and numstat truth: 120 base seeds 438 checks 88 merges, plus 10 git settings x 25 seeds, 0 mismatches; same fuzz crashes on the old code. push and commit, dry and real, clean and planted: refusals exit 2, nothing sent or committed, match never printed. pytest 90 passed. 11 mutants of the fix in a copy: all caught."
+    }
+  ]
+}

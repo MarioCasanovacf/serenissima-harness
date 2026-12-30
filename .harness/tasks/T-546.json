@@ -1,0 +1,44 @@
+{
+  "id": "T-546",
+  "title": "First use 1: one message is enough in every agent (AGENTS.md, true words about hooks)",
+  "description": "Operator request of 2026-12-30: from the first use it must be ready, with no second chat, in Claude Code, Codex, Antigravity and Gemini CLI. Real sessions showed that one message is already enough in three agents, that our text about reopening is wrong since Claude Code 2.1.257, and that Codex and Antigravity get no rules in later sessions.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T08:46:37Z",
+      "agent": "first-use",
+      "note": "HANDOFF -> verifier: Changed: .harness/bin/migrate_project.py (one _add_block helper for CLAUDE.md/AGENTS.md/GEMINI.md, link and outside-target handling, FAILED lines + NOT WRITTEN last lines, 32 KiB note, new Next steps), README.md, plugin README/SKILL.md/bring_harness.py, hf-space/build_page.py + rebuilt hf-space/index.html, tests test_migrate_next_steps.py and test_claude_plugin.py. Evidence: fast_tests.py test_migrate_next_steps.py test_claude_plugin.py test_migrate_live_lane.py -> 98 passed; --changed -> 113 passed; 17 hand-made breaks of migrate_project.py each failed a test and were undone. Departure: block step 3 says safe_delete.py quarantine <path> (verb corrected)."
+    },
+    {
+      "ts": "2026-12-30T08:53:30Z",
+      "agent": "first-use",
+      "note": "taking it back for fixes"
+    },
+    {
+      "ts": "2026-12-30T08:57:49Z",
+      "agent": "first-use",
+      "note": "HANDOFF -> verifier: Fixes: (1) summary drops files that failed to write, plugin tests for read-only AGENTS.md and CLAUDE.md; (2) docstring names AGENTS.md/GEMINI.md; (3) CLAUDE.md block back to 3 lines, four work rules now head .harness/harness-rules.md (RULES_HEAD in migrate_project.py, not doubled when source rules already start with them); README, plugin README/SKILL/bring_harness.py, hf-space/build_page.py+index.html realigned; tests in test_migrate_next_steps.py and test_claude_plugin.py (102 pass), mutations caught. (4) codex check not re-run, see report."
+    },
+    {
+      "ts": "2026-12-30T09:12:20Z",
+      "agent": "first-use",
+      "note": "taking it back for fixes"
+    },
+    {
+      "ts": "2026-12-30T09:16:51Z",
+      "agent": "main",
+      "note": "Coordinator takes it over from first-use, whose turn ended without an edit: the lock hook did not know its name. Rounds 1 and 2 (code reader and real sessions) are GO on the installer. Open: the plugin summary is silent about a CLAUDE.md or AGENTS.md that is a link out of the project. Also added: the work rules ask for the user's yes before a push or a publication, which until now only USAGE.md said."
+    },
+    {
+      "ts": "2026-12-30T09:18:18Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Round 3, by the coordinator. Changed since the GO of round 2: (1) bring_harness.py summarize() names CLAUDE.md, AGENTS.md, GEMINI.md and .gitignore when they are a link that leaves the project, with what to do; (2) migrate_project.py no longer writes .gitignore through such a link; (3) work rule 3 ends with: Push or publish only when the user asked for it or said yes. README line on the four rules follows. New test: test_a_link_that_leaves_the_project_is_named_and_the_file_outside_is_not_touched. Replay: fast_tests.py test_migrate_next_steps.py test_claude_plugin.py test_migrate_live_lane.py (expect 103 passed); four hand-made breaks on a copy each failed a test. Real sessions: round 2 covered install, goal, closing check and a second session in Claude Code, Codex and Antigravity; a new launch in round 3 was refused by the permission system and was not retried, so change (3) is checked in the files, not in a session."
+    },
+    {
+      "ts": "2026-12-30T09:19:13Z",
+      "agent": "check-first-use",
+      "note": "VERIFIED round 3: fast_tests on the 3 files: 103 passed. bring_harness in throwaway git projects: (A) four links to files outside: preview wrote nothing; real run exit 0, summary names all four with what to do, outside files byte-identical, undo text true; (D) same links dangling: exit 0, nothing created outside, CLAUDE.md, AGENTS.md and .gitignore named; (I) three links to one file inside plus .gitignore link inside: exit 0, rules block once, push-rule sentence once, .gitignore content kept and lines added once; (N) normal project: sentence once in AGENTS.md and once at head of .harness/harness-rules.md, rerun keeps it once. README lines on install checked: no false sentence. Remarks: a dangling GEMINI.md link is silently skipped (treated as no GEMINI.md, nothing written, not false); in case A the closing line says other agents follow AGENTS.md although AGENTS.md was left alone (the per-file lines before it say so)."
+    }
+  ]
+}

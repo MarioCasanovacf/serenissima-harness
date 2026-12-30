@@ -1,0 +1,29 @@
+{
+  "id": "T-540",
+  "title": "Front door 10: the papers leave the public tree, a list with links stays",
+  "description": "Operator ruling 2026-12-30, card F. Expected: 12 PDF files are no longer tracked; they stay on the operator's disk, ignored by git, with a second copy outside the repository; papers/README.md lists the 11 papers with their arXiv links; README and the research-librarian agent say where the papers are; history is not rewritten. A shallow clone falls from 42 MB to about 3.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T07:35:42Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: T-540 handoff (producer: main). Commits 3846375 and ac66880.\nExpected before acting: 12 PDF files leave the public tree, nothing is lost for the operator, and a reader still finds each paper.\nActual: git rm --cached, so all 12 files are still on the operator's disk, ignored by git; a second copy of each sits outside the repository, compared by SHA-256, 12 of 12 equal. papers/README.md lists 11 papers by the old file name with title and arXiv link; the 12th file was a 419-byte error page and the list says so. README has one line instead of eleven. The research-librarian agent reads papers/README.md first, uses a local PDF when there is one, and otherwise gives the link and does not answer from memory.\nMeasured: a shallow clone of this commit has a 3.3 MB pack; at the previous commit it was 42 MB. A full clone still downloads the history, PDFs included: the history is not rewritten.\nNo test references the PDFs (fast_tests --changed selects none).\nAlso here: the page's undo list says \"new\" for each thing, as the verifier of T-539 advised."
+    },
+    {
+      "ts": "2026-12-30T07:36:35Z",
+      "agent": "check-papers",
+      "note": "REJECTED (one small text fix): papers/README.md line 3 says 'trying the harness downloads about 3 MB instead of 42' with no qualifier. A plain git clone still downloads the history with the PDFs: a clone of the pushed branch tip measured 40.48 MiB pack, and only a --depth 1 clone of the local commit measured 3.31 MiB. Say 'a shallow clone (git clone --depth 1)' there. Everything else held: 12 of 12 SHA-256 equal to the parent blob, files ignored and untracked; 11 of 11 arXiv titles and versions match the table, 4 local PDF first pages (conductor, trinity, recontext, coffee_bench) match title and arXiv number; no clickable link or tool to a missing PDF; 69 tests passed on a shallow clone of the local commit; build_page.py leaves git status clean; research-librarian front matter valid. Note: the remote branch is still at 432f511, so commits 3846375 and ac66880 are not pushed yet."
+    },
+    {
+      "ts": "2026-12-30T07:44:48Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: commit 59a18bd, fixed after REJECTED: papers/README.md now says that the 3 MB is a shallow clone (git clone --depth 1), and that a full clone still brings the history. Nothing else changed since the last review."
+    },
+    {
+      "ts": "2026-12-30T07:45:39Z",
+      "agent": "check-papers",
+      "note": "APPROVED: 59a18bd changes only papers/README.md, one line. The sentence now says a shallow clone (--depth 1, the one the README and the plugin use) downloads about 3 MB instead of 42, and that a full clone still brings the history; both true by my earlier measures (3.31 MiB shallow, 40.48 MiB at the old tip). README lines 39 and 118 and bring_harness.py line 91 use --depth 1. The diff ac66880..59a18bd also shows operator_desk.py and its test, which come from caaa1aa (T-543), not T-540. Earlier checks (SHA-256 12 of 12, arXiv titles, tests, page build) stand."
+    }
+  ]
+}

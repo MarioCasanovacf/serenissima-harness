@@ -1,0 +1,19 @@
+{
+  "id": "T-549",
+  "title": "The record of a refused command names the right agent",
+  "description": "prevent_data_loss.py writes agent codex for commands that it stops in Claude Code sessions (190 records in this repository's log). The public pages say that what was refused stays on record, so the name must be right. Expected: the name in CLAUDE_HARNESS_AGENT_ID when it is set; main when Claude Code runs the hook (it sets CLAUDE_PROJECT_DIR), as the other hooks write; codex otherwise. Old records stay as they are.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T08:56:52Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Expected: the record of a refused command carries the declared name, main inside Claude Code, codex otherwise. Actual: as expected. prevent_data_loss.py has _agent(); the new test covers the four cases and failed when I broke the rule on purpose (codex in place of main), then passed again: fast_tests.py test_data_loss_guard.py, 45 passed. Old records stay as they are. To replay: set CLAUDE_PROJECT_DIR, unset CLAUDE_HARNESS_AGENT_ID, send the hook a destructive command as JSON on stdin with cwd in a temporary folder, read the last line of its .harness/logs/events.jsonl."
+    },
+    {
+      "ts": "2026-12-30T09:00:01Z",
+      "agent": "check-record",
+      "note": "Replayed the hook in 4 environments (bare, Claude Code, Claude Code with declared name, bare with declared name): all exit 2, last record agent = codex, main, builder, builder. Diff touches only a new _agent() and one call site, plus the test. In a copy with the rule broken the new test fails (1 failed, 11 passed); fast_tests.py test_data_loss_guard.py: 45 passed."
+    }
+  ]
+}

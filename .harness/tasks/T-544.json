@@ -1,0 +1,29 @@
+{
+  "id": "T-544",
+  "title": "Front door 14: no setting, attribute, binary file or link hides a leak from the scan",
+  "description": "The second look at T-543 said NO-GO: with i18n.logOutputEncoding=UTF-16 the push scan stopped seeing commit messages (before T-543 it crashed, which was safe). It also listed older gaps in the same scan: a NUL byte hides a file, a .gitattributes with -diff or a textconv hides a change, an untracked link is read as its target. Expected: each one is closed with a test that fails without its part; clean binary files still go in; nothing the scan saw before is lost. Review: red (push guard): the second reviewer checks it again.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2026-12-30T07:56:38Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: commit 3ea18b0. expected: the UTF-16 hole of T-543 is closed, and so are the older gaps the second look listed (NUL byte, -diff and textconv, first commit under log.showRoot=false, untracked link); clean binary files still go in. actual: 96 tests pass in test_operator_desk.py (90 before), and 10 separate breakages of the new parts each make a test fail."
+    },
+    {
+      "ts": "2026-12-30T07:59:27Z",
+      "agent": "lens-scan",
+      "note": "REJECTED: a binary file whose content only a merge introduces is not scanned. Case: base, side and topic each change f.bin (NUL byte first), the merge resolves it with a private term, then scan_outgoing gives 0 hits and push sends it. git show uses the combined diff, which prints Binary files differ even with --text. Fix: show -m (diff against each parent) in scan_outgoing. Second, older gap: a commit whose encoding header lies (encoding UTF-16, text is UTF-8) is re-encoded into garbage, so the message scan sees nothing and the push goes; read the raw message with cat-file commit. All other cases pass, 96 tests pass, history compare loses only emoji on be5b29e1 PDFs."
+    },
+    {
+      "ts": "2026-12-30T08:12:14Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: HANDOFF -> verifier, second round: commit 9a3f4d4. expected: a binary file that only a merge changed is seen, and a message with a false encoding label is read; nothing the scan saw before is lost. actual: 99 tests pass in test_operator_desk.py (96 before), 26 separate breakages of the scan each make a test fail."
+    },
+    {
+      "ts": "2026-12-30T08:17:03Z",
+      "agent": "lens-scan",
+      "note": "VERDICT: APPROVED. Commit 9a3f4d4. Binary file resolved only by a merge, false encoding header, octopus evil merge, merge in front of remote main with a binary, and git replace are all now blocked. Public-branch merge, clean rename merge and octopus of public branches pass. History compare 3ea18b0 vs 9a3f4d4 over 267 commits: no hit lost, none gained. 12 hand-made breaks of the new parts each fail a test. 99 tests pass in test_operator_desk.py. Open and older than this change: a message stored as raw UTF-16 bytes with no encoding header is not read; and when the branch already has a remote tracking ref, a side branch pushed under another name is rescanned and can stop the push (fails closed)."
+    }
+  ]
+}
