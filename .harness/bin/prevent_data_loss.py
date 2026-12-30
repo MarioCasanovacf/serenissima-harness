@@ -714,6 +714,13 @@ def _workspace(payload: dict) -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def _agent() -> str:
+    """The name for the record: the one the runner declared; without it, "main" when Claude
+    Code runs this hook (it sets CLAUDE_PROJECT_DIR), as the other hooks write, else "codex"."""
+    declared = os.environ.get("CLAUDE_HARNESS_AGENT_ID")
+    return declared or ("main" if os.environ.get("CLAUDE_PROJECT_DIR") else "codex")
+
+
 def _log_block(payload: dict, rule: str, text: str) -> None:
     """Append a compact structured event; logging failure never permits action."""
     try:
@@ -722,7 +729,7 @@ def _log_block(payload: dict, rule: str, text: str) -> None:
         record = {
             "ts": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "event": "data_loss_action_blocked",
-            "agent": os.environ.get("CLAUDE_HARNESS_AGENT_ID", "codex"),
+            "agent": _agent(),
             "session_id": payload.get("session_id"),
             "tool_name": payload.get("tool_name") or payload.get("tool"),
             "rule": rule,

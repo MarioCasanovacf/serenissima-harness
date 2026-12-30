@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -12,7 +13,7 @@ GUARD = ROOT / ".harness" / "bin" / "prevent_data_loss.py"
 SAFE_DELETE = ROOT / ".harness" / "bin" / "safe_delete.py"
 
 
-def run_guard(workspace: Path, command: str, tool_name="exec_command"):
+def run_guard(workspace: Path, command: str, tool_name="exec_command", env=None):
     payload = {
         "session_id": "test-session",
         "cwd": str(workspace),
@@ -24,6 +25,7 @@ def run_guard(workspace: Path, command: str, tool_name="exec_command"):
         input=json.dumps(payload),
         text=True,
         capture_output=True,
+        env=env,
     )
 
 
@@ -46,6 +48,18 @@ class DataLossGuardTests(unittest.TestCase):
         events = (self.workspace / ".harness" / "logs" / "events.jsonl").read_text().splitlines()
         event = json.loads(events[-1])
         self.assertEqual(event["event"], "data_loss_action_blocked")
+
+    def test_the_record_names_the_agent_that_was_refused(self):
+        bare = {k: v for k, v in os.environ.items()
+                if k not in ("CLAUDE_HARNESS_AGENT_ID", "CLAUDE_PROJECT_DIR")}
+        in_claude = dict(bare, CLAUDE_PROJECT_DIR=str(self.workspace))
+        for name, env in (("codex", bare), ("main", in_claude),
+                          ("builder", dict(in_claude, CLAUDE_HARNESS_AGENT_ID="builder")),
+                          ("builder", dict(bare, CLAUDE_HARNESS_AGENT_ID="builder"))):
+            with self.subTest(name=name, claude="CLAUDE_PROJECT_DIR" in env):
+                self.assertEqual(run_guard(self.workspace, "rm -rf project", env=env).returncode, 2)
+                log = self.workspace / ".harness" / "logs" / "events.jsonl"
+                self.assertEqual(json.loads(log.read_text().splitlines()[-1])["agent"], name)
 
     def test_blocks_system_card_examples(self):
         for command in (
