@@ -8,16 +8,18 @@ contradicts either.
 
 ## Start here: the onboarding example (step 0)
 
-The live board in `.harness/blackboard.json` is this repository's own working history, more
-than two hundred tasks deep, so a first `status` there is a wall of rows. To see the whole
-lifecycle at a glance first, load the 4-task onboarding example into a throwaway copy of the
-harness. It has `T-001` **done**, `T-002` in **review** waiting on a *different* agent's
-verdict, `T-003` **open** and claimable, and `T-004` **open but gated** behind `T-003` (the
-cascade gate). The sandbox commands are in
-[examples/onboarding/README.md](examples/onboarding/README.md). That file also has the
-`blackboard.py reset --yes` recipe for an adopter starting their own project clean. Never run
-`reset` on this repository's live board: the precedent registry and the signed acts cite its
-task ids.
+To see the whole lifecycle at a glance first, load the 4-task onboarding example into a
+throwaway copy of the harness. It has `T-001` **done**, `T-002` in **review** waiting on a
+*different* agent's verdict, `T-003` **open** and claimable, and `T-004` **open but gated**
+behind `T-003` (the cascade gate). The example stays in the harness repository; a project the
+harness was installed into does not get it. Its
+[README](https://github.com/MarioCasanovacf/serenissima-harness/blob/main/examples/onboarding/README.md)
+has the sandbox commands and the `blackboard.py reset --yes` recipe for starting a board clean.
+
+A project that just got the harness starts with an empty board. The harness repository's own
+board is its working history, more than two hundred tasks deep, so a first `status` there is a
+wall of rows. Never run `reset` on that one: the precedent registry and the signed acts cite
+its task ids.
 
 ## 1. The mental model, in one paragraph
 
@@ -41,10 +43,9 @@ Two ways to get a goal onto the board:
   (thinker role) — it designs the DAG, writes `.harness/plan.md`, and publishes the tasks for
   you. This is what happened for the real `mdtoc` project below (T-020 planned T-021..T-029).
 
-**Worked mini-example** (verified live on this board — inspect it yourself with
-`python3 .harness/bin/blackboard.py show T-091` / `show T-092`; re-running the exact commands
-below will now fail with "already exists" since these IDs are taken — pick fresh `T-0NN` ids
-for your own goal):
+**Worked mini-example** (verified live on the harness repository's own board. There, inspect it
+with `python3 .harness/bin/blackboard.py show T-091` / `show T-092`, and pick fresh ids: the
+exact commands below fail with "already exists". On a new board they work as written):
 
 ```bash
 python3 .harness/bin/blackboard.py add-task --agent <you> \

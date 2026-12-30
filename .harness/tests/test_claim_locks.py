@@ -86,6 +86,14 @@ class DeclaringFiles(unittest.TestCase):
         self.assertEqual(r.returncode, 0, out(r))
         self.assertEqual(board(root)["tasks"]["T-001"]["files"], ["src/a.py", "src/b.py"])
 
+    def test_the_event_of_a_new_task_names_the_agent_that_added_it(self):
+        """The console and a plain read of the log say who added a task, not `main`."""
+        root = scratch_tree(self, {})
+        r = run(root, BB, "add-task", "--id", "T-001", "--title", "x", "--agent", "alice")
+        self.assertEqual(r.returncode, 0, out(r))
+        self.assertEqual([(e["task"], e["agent"], e["by"]) for e in events(root, "task_added")],
+                         [("T-001", "alice", "alice")])
+
     def test_rule1_add_task_refuses_a_path_outside_the_workspace(self):
         root = scratch_tree(self, {})
         r = run(root, BB, "add-task", "--id", "T-001", "--title", "x", "--agent", "a",

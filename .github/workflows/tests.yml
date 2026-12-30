@@ -1,6 +1,6 @@
 name: tests
 
-# Runs the harness test suite and the two sample projects' own tests.
+# Runs the harness test suite and the three sample projects' own tests.
 # Read-only: no secret, no write to the repository, no deploy.
 on:
   pull_request:
@@ -63,3 +63,7 @@ jobs:
       - name: Sample project cronsplain
         working-directory: projects/cronsplain
         run: npm test
+
+      - name: Sample project splitbill
+        working-directory: projects/three-companies/splitbill
+        run: python -m unittest discover -s tests -v

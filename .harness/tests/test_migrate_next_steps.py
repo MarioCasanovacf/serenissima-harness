@@ -65,6 +65,21 @@ class MigrateNextSteps(unittest.TestCase):
             self.assertEqual(list(Path(d).rglob("*.pyc")), [])
             self.assertEqual([p for p in Path(d).rglob("__pycache__")], [])
 
+    def test_every_relative_link_of_the_copied_guides_was_installed(self):
+        """USAGE.md once sent a newcomer to examples/, a folder the install does not copy."""
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(migrate(d).returncode, 0)
+            seen, dead = 0, []
+            for guide in sorted(Path(d).rglob("*.md")):
+                for link in re.findall(r"\]\(([^)#\s]+)(?:#[^)\s]*)?\)", guide.read_text(encoding="utf-8")):
+                    if re.match(r"[a-z][a-z+.-]*:", link):
+                        continue
+                    seen += 1
+                    if not (guide.parent / link).exists():
+                        dead.append("{}: {}".format(guide.relative_to(d), link))
+            self.assertEqual(dead, [])
+            self.assertGreater(seen, 0)
+
     def test_provenance_names_the_project_and_its_url(self):
         import json
         with tempfile.TemporaryDirectory() as d:

@@ -49,11 +49,13 @@ GREY = "#B1AA9E"
 RULE = "rgba(26,24,20,0.16)"
 
 # ----------------------------------------------------------------------------- constants
-# Full suite of the harness, run twice on a fresh clone: 1,685 passed, 6 skipped, 0 failed,
-# 2026-12-26, task T-537. Of the 6 skips, 2 need the author's local (git-ignored) event log and
-# 4 need Python 3.11 or newer to read TOML. A fresh clone cannot give the harness count at
-# build time, so it stays a constant until someone repeats the run.
-HARNESS_TESTS, HARNESS_SKIPPED, SKIPPED_LOG, SKIPPED_TOML = 1685, 6, 2, 4
+# Full suite of the harness on a full fresh clone with Python 3.9, on TESTS_DATE, task T-550:
+# 0 failed. Of the skips, 2 need the author's local (git-ignored) event log and 4 need Python
+# 3.11 or newer to read TOML; a shallow clone skips 3 more, which read old commits. A fresh
+# clone cannot give the harness count at build time, so it stays a constant, and the page
+# prints it with its date, until someone repeats the run.
+TESTS_DATE = "30 December 2026"
+HARNESS_TESTS, HARNESS_SKIPPED, SKIPPED_LOG, SKIPPED_TOML = 1747, 6, 2, 4
 # Fallbacks for the two shipped projects: last confirmed all-green counts (2026-12-26).
 MDTOC_FALLBACK, CRONSPLAIN_FALLBACK = 74, 99
 
@@ -125,10 +127,10 @@ RUN_ALT = ("A timeline of 2 minutes and 15 seconds with three columns: Codex, An
            "error on line 3, and repairs it. Then Codex, not the agent that repaired it, checks the "
            "repair and approves it.")
 # The notes of its task T-002, word for word; [...] marks a cut. record_lines() refuses a line
-# that is not in the board of that run, so the page cannot misquote it.
-RECORD = [("codex-1", "HANDOFF -> verifier: [...] test_ledger.py passed."),
-          ("claude-1", "REJECTED: wrong line number. [...] raises 'line 1: utf-8 codec ...'; bad row is line 3"),
-          ("claude-1", "HANDOFF -> verifier: [...] ledger.py now decodes the whole file and names the bad line."),
+# that is not in the board of that run, or that leaves a cut unmarked at either end or inside.
+RECORD = [("codex-1", "HANDOFF -> verifier: [...] test_ledger.py passed. [...]"),
+          ("claude-1", "REJECTED: wrong line number. [...] raises 'line 1: utf-8 codec ...'; bad row is line 3 [...]"),
+          ("claude-1", "HANDOFF -> verifier: [...] now decodes the whole file and names the bad line. [...]"),
           ("codex-1", "Verified claude-1's replacement handoff after rejection. All four ledger tests pass [...]")]
 REFUSAL_ALT = ("A terminal. An agent called builder tries to mark its own task done, and the board refuses: the "
                "agent that did the work cannot approve it. Then an agent called checker finds that the login page "
@@ -658,7 +660,7 @@ def tests_chart(narrow, counts):
         body += '<rect x="{}" y="{}" width="{}" height="18" fill="{}"/>'.format(x0, y + 24, _n(w), INK)
         body += txt(x0 + w + 8, y + 38, "{:,} tests".format(v), size=13, fill=INK, anchor="start")
         y += 62
-    lab = "Tests that pass today: " + ", ".join("{} {:,}".format(l, v) for l, v in counts) + "."
+    lab = "Tests that passed on {}: ".format(TESTS_DATE) + ", ".join("{} {:,}".format(l, v) for l, v in counts) + "."
     return svg(W, y - 6, body, u, lab)
 
 
@@ -1461,8 +1463,8 @@ def render(bb, st):
   </table></div></details></div>
 </section>"""
 
-    f_unit = caption("One square per task, in the week it closed. A task that is not closed sits in the "
-                     "current week.")
+    f_unit = caption("The board on {}. One square per task, in the week it closed. A task that was not "
+                     "closed sits in the last week.".format(long_date(snap)))
     f_graph = caption("The dependency graph of one group of tasks. Each box is a task; an arrow runs from a "
                       "task to the one that consumes its output. A box with no arrows has no dependency inside "
                       "this group.")
@@ -1471,9 +1473,9 @@ def render(bb, st):
   {sec_head('board', 'The board, six months of it')}
   <div class="col">
     <p>Every unit of work is a task on a shared board. Each square below is one task, in the week it closed.
-    {cross} of the {done} finished tasks were closed by a different agent than the one that did the work. Of
-    the {failed} that failed, {probes} are disposable probes, created to exercise the board and to check
-    that the refusals really fire.</p>
+    On {long_date(snap)}, {cross} of the {done} finished tasks had been closed by a different agent than the one
+    that did the work. Of the {failed} that failed, {probes} are disposable probes, created to exercise the board
+    and to check that the refusals really fire.</p>
   </div>
   <div class="figure">
     <div class="rule"></div>
@@ -1498,15 +1500,16 @@ def render(bb, st):
   </div>
 </section>"""
 
-    f_tests = caption("Tests that pass today. On a fresh clone the harness suite also skips {}: {} need the "
-                      "author&rsquo;s local event log and {} need Python 3.11 or newer to read TOML."
-                      .format(HARNESS_SKIPPED, SKIPPED_LOG, SKIPPED_TOML))
+    f_tests = caption("Tests that passed on {}, with Python 3.9. On a fresh clone the harness suite also skips "
+                      "{}: {} need the author&rsquo;s local event log and {} need Python 3.11 or newer to read "
+                      "TOML. A shallow clone skips 3 more, which read old commits."
+                      .format(TESTS_DATE, HARNESS_SKIPPED, SKIPPED_LOG, SKIPPED_TOML))
     s09 = f"""
 <section>
   {sec_head('proof', 'Proof, and what it doesn&rsquo;t prove')}
   <div class="stats">
-    <div class="stat"><b>{cross}</b><span>tasks closed by a different agent</span></div>
-    <div class="stat"><b>{HARNESS_TESTS:,}</b><span>tests pass on a fresh clone</span></div>
+    <div class="stat"><b>{cross}</b><span>tasks closed by a different agent, to {long_date(snap)}</span></div>
+    <div class="stat"><b>{HARNESS_TESTS:,}</b><span>tests passed on a fresh clone, {TESTS_DATE}</span></div>
     <div class="stat"><b>2</b><span>small projects shipped</span></div>
     <div class="stat"><b>{gen}</b><span>generations of its own rules</span></div>
   </div>
@@ -1790,9 +1793,10 @@ def record_lines():
     board = json.loads((RUN_FOLDER / "board.json").read_text(encoding="utf-8"))
     notes = next(t for t in board["tasks"] if t["id"] == "T-002")["notes"]
     for agent, quote in RECORD:
-        parts = [part.strip() for part in quote.split("[...]") if part.strip()]
-        if not any(n["agent"] == agent and all(part in n["note"] for part in parts) for n in notes):
-            sys.exit("RECORD: not in the notes of T-002: {}: {}".format(agent, quote))
+        # a [...] stands for at least one word; everything else must be the whole note
+        whole = r"(?:\A|\s).*?\S.*?".join(re.escape(part.strip()) for part in quote.split("[...]"))
+        if not any(n["agent"] == agent and re.fullmatch(whole, n["note"].strip(), re.S) for n in notes):
+            sys.exit("RECORD: not in the notes of T-002, or a cut is not marked: {}: {}".format(agent, quote))
     return RECORD
 
 

@@ -1688,7 +1688,7 @@ def cmd_add_task(args):
             "context_files": [],
             "notes": [],
         })
-    hc.log_event("task_added", task=args.id, by=args.agent, depends_on=deps)
+    hc.log_event("task_added", task=args.id, agent=args.agent, by=args.agent, depends_on=deps)
     print("added {} (role {}, engine {}, depends_on: {}). Fill acceptance_criteria in {}".format(
         args.id, args.role, args.engine, ", ".join(deps) or "none", detail_path(args.id)))
     return 0

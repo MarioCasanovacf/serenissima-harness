@@ -231,13 +231,16 @@ def describe_added(name, text, dry, before, after):
     comment = "the block that starts with the harness comment (# Universal Agent Harness ...)"
     no_newline = bool(before) and not before.endswith(b"\n")
     if dry:
-        counted = re.search(r"append (\d+) lines", text)
-        if counted:
-            out = "{} lines at the end of the file, after one empty line: {}".format(
-                counted.group(1), LOAD_LINES if name == "CLAUDE.md" else BLOCK_BETWEEN)
-        else:
-            found = re.search(r"\+= (\d+) line", text)
-            out = "about {} lines at the end of the file: {}".format(found.group(1), comment) if found else comment
+        block = re.search(r"append (\d+) lines", text)
+        found = block or re.search(r"\+= (\d+) line", text)
+        what = comment if not block else LOAD_LINES if name == "CLAUDE.md" else BLOCK_BETWEEN
+        if not found:
+            return what
+        # the empty line in front counts, as in the real summary. Without a final newline,
+        # .gitignore gets only that newline and no empty line
+        empty = 1 if before and (block or not no_newline) else 0
+        out = "{} lines at the end of the file: {}{}".format(
+            int(found.group(1)) + empty, "one empty line, then " if empty else "", what)
         return out + (", and {}".format(NEWLINE_NOTE.replace("was added", "would be added")) if no_newline else "")
     tail = added_tail(before, after)
     if not tail:
@@ -336,7 +339,8 @@ def summarize(project, report, dry, before=None, after=None):
     if dry:
         lines.append("Run again without --dry-run to bring it.")
     else:
-        undo = "To undo: remove .harness/ and the new files listed under Added."
+        undo = ("To undo: remove .harness/, the new files listed under Added, and any folder that this "
+                "leaves empty.")
         if extended:
             undo += (" In the files under \"Added lines to files you already have\", delete only the last lines "
                      "named there (the count includes the empty line in front of them, where there is one) and keep the files.")

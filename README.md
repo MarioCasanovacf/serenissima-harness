@@ -94,9 +94,9 @@ Whoever prepares a paycheck should not also authorize it. That rule for people i
 This is the record of one real task, word for word. `[...]` marks a cut.
 
 ```text
-codex-1   HANDOFF -> verifier: [...] test_ledger.py passed.
-claude-1  REJECTED: wrong line number. [...] raises 'line 1: utf-8 codec ...'; bad row is line 3
-claude-1  HANDOFF -> verifier: [...] ledger.py now decodes the whole file and names the bad line.
+codex-1   HANDOFF -> verifier: [...] test_ledger.py passed. [...]
+claude-1  REJECTED: wrong line number. [...] raises 'line 1: utf-8 codec ...'; bad row is line 3 [...]
+claude-1  HANDOFF -> verifier: [...] now decodes the whole file and names the bad line. [...]
 codex-1   Verified claude-1's replacement handoff after rejection. All four ledger tests pass [...]
 ```
 
