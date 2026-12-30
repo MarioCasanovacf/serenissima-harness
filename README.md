@@ -6,7 +6,7 @@ Run several coding agents on one repository. A shared task board splits the work
 
 Made for Claude Code. Any agent that can run a command line, such as Codex or Gemini CLI, can use the same board. Plain files and Python's standard library: no hosted service, no extra API keys.
 
-[![Tests on Linux and macOS](https://github.com/MarioCasanovacf/serenissima-harness/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/MarioCasanovacf/serenissima-harness/actions/workflows/tests.yml?query=branch%3Amain)
+[![Tests](https://github.com/MarioCasanovacf/serenissima-harness/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/MarioCasanovacf/serenissima-harness/actions/workflows/tests.yml?query=branch%3Amain)
 
 ## Start: say this to your agent, inside your project
 

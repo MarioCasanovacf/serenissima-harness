@@ -23,7 +23,9 @@ jobs:
       fail-fast: false
       matrix:
         # Ubuntu is pinned: ubuntu-latest is 26.04, and setup-python has no 3.9 for it.
-        os: [ubuntu-24.04, macos-latest]
+        # A merge to main runs Linux only. Its pull request ran both, and when GitHub has no
+        # macOS machine to give it cancels the job, which would turn the README's badge red.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-latest"]') }}
         python: ['3.9', '3.13']
     defaults:
       run:
