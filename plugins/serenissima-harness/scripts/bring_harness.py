@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """Bring Serenissima Harness into a project (Python 3.9, standard library only).
 
-    bring_harness.py <project-dir> [--dry-run] [--from <checkout>]
+    bring_harness.py <project-dir> [--dry-run] [--no-git] [--from <checkout>]
 
 If the project already has .harness/bin/blackboard.py it says so and changes
 nothing. Otherwise it finds a harness checkout, runs that checkout's
 .harness/bin/migrate_project.py on the project, and prints a short summary.
+
+In a folder that held nothing and has no git, the migration also makes a local git repository with
+one first commit (--no-git turns that off); the summary says so in one sentence, and the undo says that
+.git is new too and may go only if the person has made no commits of their own. In a folder inside another
+repository, .gitignore is written as in any git project, so the log and the locks stay out of the outer one.
+The undo is by hand in a terminal: the hooks refuse it when an agent runs it.
 
 It never deletes the project's files and never overwrites them: files the project
 already has are left as they are, and CLAUDE.md, AGENTS.md, .gitignore and, when
@@ -214,6 +220,7 @@ NEW_LABELS = {
     "AGENTS.md": "AGENTS.md (new: the work rules for any coding agent)",
     "GEMINI.md": "GEMINI.md (new: three lines that load AGENTS.md)",
 }
+SHARED_NEW = ["CLAUDE.md", "AGENTS.md", "GEMINI.md", ".gitignore", ".claude/settings.json"]
 RULES_BY_HAND = "Your agent does not get the rules from it: tell it to read .harness/harness-rules.md first."
 LINKED_OUT = {
     "CLAUDE.md": RULES_BY_HAND,
@@ -223,6 +230,33 @@ LINKED_OUT = {
 }
 HOOKS_ON = ("Hooks: on in Claude Code 2.1.257 or newer, from this same session; in an older one, from the "
             "next time it opens in this project. Other agents have no hooks: they follow AGENTS.md.")
+
+
+def git_sentence(texts, dry):
+    """One plain sentence for what the migration reported about git (its GIT lines), or ""."""
+    for text in texts:
+        if text.startswith("would make a local git repository"):
+            return ("It would also make a local git repository with one first commit that holds only what "
+                    "this install adds. Nothing would be sent anywhere.")
+        if "first commit failed" in text:
+            reason = text.split("first commit failed: ", 1)[1].split(". The files", 1)[0]
+            return ("A local git repository was made, but its first commit failed ({}). The files are "
+                    "staged. The install went on.".format(reason))
+        if text.startswith("made a local git repository"):
+            return ("The folder was empty, so it also has a local git repository now, with one first commit "
+                    "that holds only what this install added. Nothing was sent anywhere.")
+        if text.startswith("no repository was made ("):
+            return "No git repository was made, because you asked for --no-git."
+        if text.startswith("no repository was made:"):
+            return "No git repository was made: {}. The install went on.".format(
+                text[len("no repository was made: "):].replace(" (the install goes on)", ""))
+        if "has files and no git" in text:
+            return ("This folder has files and no git, so no repository was made. Your agent should ask you "
+                    "once whether to make one.")
+        if " is inside the repository " in text:
+            root = text.split(" is inside the repository ", 1)[1].split(": no new", 1)[0]
+            return "This folder is inside the git repository {}, so no new repository was made.".format(root)
+    return ""
 
 
 def describe_added(name, text, dry, before, after):
@@ -314,6 +348,11 @@ def summarize(project, report, dry, before=None, after=None):
     lines = []
     lines.append("Preview. Nothing was written." if dry else "The harness is now in {}.".format(project))
     lines.append("{} {}".format("It would add:" if dry else "Added:", ", ".join(items) or "nothing new"))
+    git_texts = [text for tag, text in report if tag == "GIT"]
+    git_line = git_sentence(git_texts, dry)
+    if git_line:
+        lines.append(git_line)
+    repo_made = any(t.startswith("made a local git repository") for t in git_texts)
     if extended:
         parts = ["{} ({})".format(name, describe_added(name, extended[name], dry, before.get(name), after.get(name)))
                  for name in EXTENDED if name in extended]
@@ -339,8 +378,16 @@ def summarize(project, report, dry, before=None, after=None):
     if dry:
         lines.append("Run again without --dry-run to bring it.")
     else:
-        undo = ("To undo: remove .harness/, the new files listed under Added, and any folder that this "
-                "leaves empty.")
+        undo = ("To undo, by hand in a terminal (the hooks refuse it when an agent does it): remove .harness/, "
+                "the new files listed under Added, and any folder that this leaves empty.")
+        own = [n for n in SHARED_NEW if n in new_files]
+        if own:
+            undo += (" The exceptions are {}: by now {} may hold your own notes, ignore lines or settings, so "
+                     "remove only the harness block or lines from {}, and the file itself only if nothing else "
+                     "is in it.".format(", ".join(own[:-1]) + (" and " if len(own) > 1 else "") + own[-1],
+                                        "they" if len(own) > 1 else "it", "them" if len(own) > 1 else "it"))
+        if repo_made:
+            undo += " .git is new too: remove it only if you have made no commits of your own."
         if extended:
             undo += (" In the files under \"Added lines to files you already have\", delete only the last lines "
                      "named there (the count includes the empty line in front of them, where there is one) and keep the files.")
@@ -376,6 +423,8 @@ def run(args):
         cmd = [sys.executable, str(checkout / MIGRATE_REL), str(project)]
         if args.dry_run:
             cmd.append("--dry-run")
+        if args.no_git:
+            cmd.append("--no-git")
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as e:
@@ -396,6 +445,8 @@ def main(argv=None):
         description="Bring Serenissima Harness into a project. Never deletes, never overwrites.")
     ap.add_argument("project_dir", help="the project folder (it must exist)")
     ap.add_argument("--dry-run", action="store_true", help="show what would be added; write nothing")
+    ap.add_argument("--no-git", action="store_true",
+                    help="never make a git repository (passed on to the migration only when given)")
     ap.add_argument("--from", dest="source", metavar="CHECKOUT",
                     help="a folder that holds a checkout of the harness")
     ap.add_argument("--verbose", action="store_true", help="also print the full migration report")

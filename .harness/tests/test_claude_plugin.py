@@ -403,6 +403,14 @@ class BringHarness(unittest.TestCase):
                 data = data[:-1]
             path.write_bytes(data)
 
+    def test_the_undo_never_says_to_remove_a_file_that_may_hold_later_work(self):
+        r = self.bring()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        undo = line_after(r.stdout, "To undo")
+        self.assertIn("The exceptions are CLAUDE.md, AGENTS.md, .gitignore and .claude/settings.json", undo)
+        self.assertIn("remove only the harness block or lines from them", undo)
+        self.assertIn("only if nothing else is in it", undo)
+
     def test_added_names_no_file_the_project_already_had(self):
         self.write_own_files()
         for flags, added, lines_to in (

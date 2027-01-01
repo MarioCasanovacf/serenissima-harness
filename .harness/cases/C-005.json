@@ -1,0 +1,15 @@
+{
+  "id": "C-005",
+  "question": "How many agents may work at the same time, by default and when the user asks for heavy use?",
+  "task": "T-553",
+  "opened_by": "worker-t553",
+  "ts": "2027-01-01T20:45:27Z",
+  "status": "disposed",
+  "disposal": {
+    "verb": "publish",
+    "ref": "PR-065",
+    "by": "worker-t553",
+    "task": "T-553",
+    "ts": "2027-01-01T20:45:27Z"
+  }
+}

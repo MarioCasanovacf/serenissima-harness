@@ -1698,7 +1698,10 @@ def render(bb, st):
       <li>three lines at the end of <code>GEMINI.md</code> that load <code>AGENTS.md</code>, only if the project
       already has a <code>GEMINI.md</code> or a <code>.gemini/</code> folder, or you run Gemini CLI;</li>
       <li>if the project is a git repository, about ten lines in <code>.gitignore</code> for the board&rsquo;s
-      runtime files.</li>
+      runtime files;</li>
+      <li>in an empty folder with no git, a local git repository with one first commit that holds only what the
+      install added. Nothing is sent anywhere, and <code>--no-git</code> skips it. If the folder already has files
+      and no git, no repository is made: the agent asks you once.</li>
     </ul>
     <p>A file with the same name that you already have is left as it is, and the installer says so. Fetching
     the harness the first time needs git and a network connection.</p>
@@ -1712,7 +1715,9 @@ def render(bb, st):
       (<code>harness-status</code> and <code>live-lane</code>) and the new <code>settings.json</code>;</li>
       <li>in <code>CLAUDE.md</code> and <code>AGENTS.md</code>, and in <code>GEMINI.md</code> if it applies, the block from
       <code>BEGIN UNIVERSAL-HARNESS</code> to <code>END UNIVERSAL-HARNESS</code>, and the blank line before it;</li>
-      <li>in <code>.gitignore</code>, the lines under the comment <code>Universal Agent Harness</code>.</li>
+      <li>in <code>.gitignore</code>, the lines under the comment <code>Universal Agent Harness</code>;</li>
+      <li>if the install also started the git repository, the <code>.git</code> folder is new too. Delete it only if
+      you have made no commits of your own: it holds the history of your project.</li>
     </ul>
     <p>In a git repository, commit your work before you install. Then <code>git status</code> lists every file it
     added.</p>

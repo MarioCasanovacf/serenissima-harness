@@ -22,7 +22,8 @@ class CodexIntegrationTests(unittest.TestCase):
     @unittest.skipIf(tomllib is None, "TOML parsing requires Python 3.11+")
     def test_project_config_bounds_parallelism(self):
         config = tomllib.loads((ROOT / ".codex" / "config.toml").read_text())
-        self.assertEqual(config["agents"]["max_threads"], 4)
+        state = json.loads((ROOT / ".harness" / "state.json").read_text())["limits"]
+        self.assertEqual(config["agents"]["max_threads"], state["max_parallel_workers_heavy"] + 1)
         self.assertEqual(config["agents"]["max_depth"], 1)
 
     @unittest.skipIf(tomllib is None, "TOML parsing requires Python 3.11+")

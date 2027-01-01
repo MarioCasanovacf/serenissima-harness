@@ -55,7 +55,8 @@ Reusable Codex workflows live in `.agents/skills/`. `harness-status` is observat
 `harness-claim-next` runs the legal claim→lock→work→handoff lifecycle, and
 `harness-orchestrate` coordinates a whole frontier through native Codex subagents. The last
 skill explicitly requests delegation, so Codex may fan out independent tasks while respecting
-both `.harness/state.json limits.max_parallel_workers` and `.codex/config.toml agents.max_threads`.
+both `.harness/state.json limits.max_parallel_workers` (4 agents at the same time) and `.codex/config.toml agents.max_threads`.
+When the user asks for heavy use or for more agents, up to `limits.max_parallel_workers_heavy` (15) without asking; above 15, ask first.
 Every worker instance receives a distinct harness identity; every verdict comes from an identity
 different from the producer.
 

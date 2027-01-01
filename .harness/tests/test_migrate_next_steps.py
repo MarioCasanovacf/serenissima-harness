@@ -337,7 +337,7 @@ AGENTS_BLOCK = """<!-- BEGIN UNIVERSAL-HARNESS -->
 This project has a task board, file locks and work rules in `.harness/`. Before you change a file here:
 
 1. Size the job. If one agent can finish it in one sitting, do it directly: no board and no plan. When you finish, have a different agent (a subagent or another session, not you) run it and check it against the goal. Only then say that it is done.
-2. If the job is larger, read `USAGE.md` and use the board: `python3 .harness/bin/blackboard.py status`. Claim a task together with the files it will change before you edit them. The agent that did the work never approves it: the command refuses.
+2. If the job is larger, read `USAGE.md` and use the board: `python3 .harness/bin/blackboard.py status`. Claim a task together with the files it will change before you edit them. The agent that did the work never approves it: the command refuses. Run at most 4 agents at the same time. When the user asks for heavy use or for more agents, go up to 15 and do not ask first. Above 15, ask.
 3. Do not run commands that destroy work, such as `rm -rf`, `git reset --hard` or a force push. To take a file out, use `python3 .harness/bin/safe_delete.py quarantine <path>`. Push or publish only when the user asked for it or said yes.
 4. The full rules: `ORCHESTRATION.md` (section 9, "Size first", comes first) and `.harness/harness-rules.md`.
 <!-- END UNIVERSAL-HARNESS -->

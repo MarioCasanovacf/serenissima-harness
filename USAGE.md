@@ -140,7 +140,8 @@ anomalies), ask for it in a Claude Code session and the `harness-status` skill
 > 5. **Never hand-edit `blackboard.json`** (or `state.json`) — mutate only through the CLIs
 >    (`blackboard.py`, `lock.py`, `session.py`), which serialize writes under a single guard.
 > 6. **Respect `state.json` limits**: 50 steps/task, 300s/command, 3 retries per failure, 900s
->    default lock TTL, 3600s default claim lease, 3 max parallel workers.
+>    default lock TTL, 3600s default claim lease. At most 4 agents at the same time; when the user
+>    asks for heavy use or for more agents, up to 15 and do not ask first; above 15, ask.
 
 The cost of skipping rule 3 is not hypothetical: while verifying this doc's worked example, a
 `blackboard.py update` call that accidentally omitted `--agent` used the default identity and

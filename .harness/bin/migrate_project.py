@@ -12,7 +12,7 @@ GEMINI.md that load AGENTS.md. The same four work rules also head the rules file
 agent reads them. One idempotent, dry-run-able command.
 
 Usage:
-  python3 .harness/bin/migrate_project.py <target-dir> [--dry-run] [--force]
+  python3 .harness/bin/migrate_project.py <target-dir> [--dry-run] [--force] [--no-git]
 
 Examples:
   # Preview the full action plan without touching anything
@@ -23,6 +23,9 @@ Examples:
 
   # Re-run over an already-migrated target (backs up the old .harness first)
   python3 .harness/bin/migrate_project.py ~/Projects/my-app --force
+
+  # Bring it without ever making a git repository
+  python3 .harness/bin/migrate_project.py ~/Projects/my-app --no-git
 
 What it does:
   1. COPY MACHINERY -- .harness/bin/ (all CLIs, including this one), .harness/README.md,
@@ -95,6 +98,25 @@ What it does:
                         ephemeral runtime state IF the target is a git repo (creates
                         .gitignore if missing); none of them hides harness-rules.md. A
                         .gitignore that resolves outside the target folder is left alone too.
+  3b. GIT           -- the target is looked at BEFORE anything is written, and one case applies:
+                        it has its own .git: as before. A folder above it has .git: no new
+                        repository, the report says which one it belongs to, and .gitignore is
+                        written as in any git project (git reads a .gitignore in a subfolder), so
+                        the harness's log and locks stay out of the outer repository. No git and the
+                        folder held nothing (leftovers like .DS_Store, .localized, Thumbs.db,
+                        desktop.ini, and a .claude folder with only settings.local.json do not
+                        count): a local repository is made with `git init` (after the files are
+                        copied, before .gitignore is written; .gitignore as in any git project),
+                        .git/info/exclude gets the names of those leftovers, and, at the very
+                        end, one first commit, "Add Serenissima Harness (generation N)", that names the paths the install wrote (never
+                        .DS_Store or .claude/settings.local.json). Nothing is sent anywhere.
+                        No git and the folder had files: nothing is made, and the next steps
+                        tell the agent to ask the user once. --no-git: nothing is made and
+                        nothing is asked. Git runs without a shell, without input, with a
+                        60 second limit and without GIT_DIR and the like; the user's own
+                        settings are respected (no --no-verify, no identity invented, no
+                        branch name set). Any git failure is one [GIT] line with git's reason;
+                        it never stops the install and never changes the exit code.
   4. NEXT STEPS     -- the report ends with short next steps: go on in the same conversation
                         (nothing has to be reopened), size the job first, and one line about the
                         hooks. Claude Code 2.1.257 or newer starts the hooks in the same session;
@@ -121,6 +143,8 @@ SAFETY:
   - --dry-run prints the full action plan and writes NOTHING (verify with
     `find <target-dir> -newer <marker-file>` -- see T-032 acceptance probe a).
   - Never modifies the SOURCE repo: every write targets <target-dir>.
+  - Git is touched only in the target, and only to make a new local repository in a folder
+    that held nothing (never inside another repository, never with --no-git).
 
 Exit codes: 0 ok, 1 refused (safety gate), 2 bad invocation (argparse).
 """
@@ -128,6 +152,7 @@ import argparse
 import copy
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -184,6 +209,10 @@ RULES_NAME = "harness-rules.md"
 # Where the rules live in a project set up by the install, and the line that loads them.
 RULES_REL = ".harness/" + RULES_NAME
 LOAD_LINE = "@" + RULES_REL
+# The numbers are limits.max_parallel_workers and limits.max_parallel_workers_heavy in
+# .harness/state.json; a test compares this text with that file.
+AGENTS_LIMITS_SENTENCE = ("Run at most 4 agents at the same time. When the user asks for heavy use or "
+                          "for more agents, go up to 15 and do not ask first. Above 15, ask.")
 # What any coding agent reads in AGENTS.md (Codex and Antigravity read it when a session starts).
 AGENTS_BODY = (
     "## Serenissima Harness, for any coding agent\n"
@@ -196,7 +225,8 @@ AGENTS_BODY = (
     "it against the goal. Only then say that it is done.\n"
     "2. If the job is larger, read `USAGE.md` and use the board: "
     "`python3 .harness/bin/blackboard.py status`. Claim a task together with the files it will change "
-    "before you edit them. The agent that did the work never approves it: the command refuses.\n"
+    "before you edit them. The agent that did the work never approves it: the command refuses. "
+    + AGENTS_LIMITS_SENTENCE + "\n"
     "3. Do not run commands that destroy work, such as `rm -rf`, `git reset --hard` or a force push. "
     "To take a file out, use `python3 .harness/bin/safe_delete.py quarantine <path>`. "
     "Push or publish only when the user asked for it or said yes.\n"
@@ -232,6 +262,11 @@ GITIGNORE_ENTRIES = [
     ".harness/logs/goal_mode_last_failure.md",
     ".harness/index/",
 ]
+# The same rules, carried by the folder itself in .harness/.gitignore. They hold in a folder that has
+# no git yet, whoever makes the repository later. Private keys and flow runs are added here.
+OWN_IGNORES = (["# Written by migrate_project.py: what .harness/ keeps on this machine only"]
+               + ["/" + e[len(".harness/"):] for e in GITIGNORE_ENTRIES if e.startswith(".harness/")]
+               + ["/keys/", "/runs/"])
 
 
 # --------------------------------------------------------------------------
@@ -250,6 +285,132 @@ def _next_backup_path(path):
 
 def _is_git_repo(target):
     return (target / ".git").exists()
+
+
+# What a folder may hold and still count as empty: files that the system or Claude Code
+# writes by itself.
+IGNORABLE_NAMES = (".DS_Store", ".localized", "Thumbs.db", "desktop.ini")
+LOCAL_SETTINGS = "settings.local.json"
+# Variables that would send git to another repository than the target's.
+GIT_ENV_DROPPED = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                   "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX")
+GIT_TIMEOUT = 60
+
+NO_IDENTITY = "git has no name and e-mail set"
+
+
+def _held_nothing(target):
+    """True when the folder holds nothing of the user's: only the leftovers listed in
+    IGNORABLE_NAMES and a real .claude folder whose every file is settings.local.json."""
+    try:
+        for entry in target.iterdir():
+            if entry.name in IGNORABLE_NAMES:
+                continue
+            if entry.name == ".claude" and entry.is_dir() and not entry.is_symlink():
+                if all(f.name == LOCAL_SETTINGS for f in entry.rglob("*") if not f.is_dir()):
+                    continue
+            return False
+    except OSError:
+        return False
+    return True
+
+
+def _git_plan(target, no_git):
+    """Decided once, before anything is written: (mode, text). Modes: own, above, make,
+    files, off."""
+    if (target / ".git").exists():
+        return "own", ""
+    for parent in target.parents:
+        if (parent / ".git").exists():
+            return "above", str(parent)
+    if no_git:
+        return "off", ""
+    return ("make" if _held_nothing(target) else "files"), ""
+
+
+def _git_env():
+    env = {k: v for k, v in os.environ.items() if k not in GIT_ENV_DROPPED}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+def _git_reason(text):
+    """One line with git's own reason: the first line that starts with fatal: or error:,
+    else the first line."""
+    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    if any(k in (text or "") for k in ("Please tell me who you are", "empty ident name",
+                                       "unable to auto-detect email address")):
+        return NO_IDENTITY
+    line = next((ln for ln in lines if ln.startswith(("fatal:", "error:"))), lines[0] if lines else "git failed")
+    return line.rstrip(":").rstrip()
+
+
+def _git(target, args):
+    """Runs git in the target through one door: no shell, no input, output captured, 60 s.
+    Returns (True, stdout) or (False, the reason in one line)."""
+    try:
+        proc = subprocess.run(["git"] + list(args), cwd=str(target), stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=GIT_TIMEOUT, env=_git_env())
+    except FileNotFoundError:
+        return False, "git is not installed"
+    except subprocess.TimeoutExpired:
+        return False, "git took longer than {} seconds".format(GIT_TIMEOUT)
+    except OSError as e:
+        return False, e.strerror or str(e)
+    if proc.returncode != 0:
+        return False, _git_reason(proc.stderr + "\n" + proc.stdout if proc.stdout else proc.stderr)
+    return True, proc.stdout
+
+
+def _commit_paths(target):
+    """The files the install wrote, named one by one (never a blanket add): what git lists as
+    new and not ignored, without any .DS_Store, the other leftovers and .claude/settings.local.json.
+    Returns (True, paths) or (False, the reason)."""
+    ok, out = _git(target, ["ls-files", "--others", "--exclude-standard", "-z"])
+    if not ok:
+        return False, out
+    skip = ".claude/" + LOCAL_SETTINGS
+    return True, [p for p in out.split("\0")
+                  if p and p != skip and p not in IGNORABLE_NAMES and p.rpartition("/")[2] != ".DS_Store"]
+
+
+def _make_repository(target, note, problems):
+    """git init, before .gitignore is written. Returns True when the repository exists."""
+    ok, out = _git(target, ["init", "--quiet"])
+    if not ok:
+        note("GIT", "no repository was made: {} (the install goes on)".format(out))
+        problems.append(("Git", "no repository was made: " + out))
+        return False
+    # Local only, invisible to the user's files: these two never belong in a commit.
+    try:
+        info = target / ".git" / "info"
+        info.mkdir(parents=True, exist_ok=True)
+        with open(str(info / "exclude"), "a", encoding="utf-8") as f:
+            f.write("\n" + "\n".join(("/" + n if n != ".DS_Store" else n) for n in IGNORABLE_NAMES)
+                    + "\n.claude/settings.local.json\n")
+    except OSError:
+        pass
+    return True
+
+
+def _first_commit(target, generation, note, problems):
+    """One first commit, at the very end, with only what the install wrote."""
+    ok, names = _commit_paths(target)
+    if ok:
+        ok, names = _git(target, ["add", "--"] + names) if names else (False, "the install wrote no file")
+    out = names
+    if ok:
+        ok, out = _git(target, ["commit", "--quiet", "-m",
+                                "Add {} (generation {})".format(PROJECT_NAME, generation),
+                                "-m", PROJECT_URL])
+    if not ok:
+        note("GIT", "made a local git repository in {}, but the first commit failed: {}. "
+                    "The files are staged (the install goes on)".format(target, out))
+        problems.append(("Git", "a local repository was made, but the first commit failed: " + out))
+        return
+    ok, sha = _git(target, ["rev-parse", "--short", "HEAD"])
+    note("GIT", "made a local git repository in {}, with one first commit ({}) that holds only what "
+                "this install added. Nothing was sent anywhere.".format(target, sha.strip() if ok else "unknown"))
 
 
 def _source_rules():
@@ -472,6 +633,11 @@ def _reset_state(target, note, dry, source_state, source_bb, now):
             (dst_harness / "logs").mkdir(parents=True, exist_ok=True)
             (dst_harness / "logs" / f).write_text("", encoding="utf-8")
 
+    note("RESET", "{}/.gitignore -> keeps its locks, logs, keys and run state out of any "
+                  "repository".format(dst_harness))
+    if not dry:
+        (dst_harness / ".gitignore").write_text("\n".join(OWN_IGNORES) + "\n", encoding="utf-8")
+
     note("SKIP", "{}/session_holders.json -> NOT created (no session holders registered "
                  "yet in the target)".format(dst_harness))
 
@@ -596,7 +762,7 @@ def _integrate_agent_files(target, note, dry, problems):
             BEGIN_MARKER, END_MARKER), note, dry, problems)
 
 
-def _integrate(target, note, dry, problems):
+def _integrate(target, note, dry, problems, mode="own"):
     dst_rules = target / ".harness" / RULES_NAME
     src_path, rules = _source_rules()
     if rules is None:
@@ -611,7 +777,13 @@ def _integrate(target, note, dry, problems):
             dst_rules.write_bytes(rules)
         _integrate_agent_files(target, note, dry, problems)
 
-    if not _is_git_repo(target):
+    if mode == "make":
+        if dry:
+            note("GIT", "would make a local git repository in {}, with one first commit that holds only "
+                        "what this install adds. Nothing would be sent anywhere.".format(target))
+        elif not _make_repository(target, note, problems):
+            mode = "failed"
+    if mode not in ("own", "make", "above") or (mode != "above" and not dry and not _is_git_repo(target)):
         note("SKIP", "{} is not a git repo -- .gitignore left untouched".format(target))
         return
     gi = target / ".gitignore"
@@ -648,7 +820,29 @@ def _render_report(target, dry, report):
     return "\n".join(lines)
 
 
-def _next_steps_text(target, settings_kept, problems):
+def _git_next_step(mode, report, target):
+    """The one numbered line about git, or "" when it has nothing to say."""
+    lines = [text for tag, text in report if tag == "GIT"]
+    failed = [t for t in lines if t.startswith("no repository was made:") or "first commit failed" in t]
+    if failed:
+        what = failed[0]
+        if "first commit failed" in what:
+            reason = what.split("first commit failed: ", 1)[1].split(". The files", 1)[0]
+            what = "a local repository was made, but the first commit failed ({}); the files are staged".format(reason)
+        else:
+            what = what.replace(" (the install goes on)", "")
+        return "Git: {}. Tell the user in one line and go on.".format(what)
+    if mode == "make" and any(t.startswith("made a local git repository") for t in lines):
+        return ("Git: the folder was empty, so it now has a local git repository with a first commit. "
+                "Tell the user in one line; there is nothing to ask.")
+    if mode == "files":
+        return ("Git: this folder has files and no git, so nothing can bring them back after a bad change. "
+                "Ask the user once whether to make a local repository, together with your first report. "
+                "Do not stop the work for the answer.")
+    return ""
+
+
+def _next_steps_text(target, settings_kept, problems, git_step=""):
     hooks = ("Hooks: off, because the project's own .claude/settings.json was kept."
              if settings_kept else
              "Hooks: Claude Code 2.1.257 or newer has them on already; an older one, from the next "
@@ -660,11 +854,16 @@ def _next_steps_text(target, settings_kept, problems):
         "  2. Work in {t}. Read ORCHESTRATION.md section 9 (Size first) before you create a task.\n"
         "  3. If one agent can finish the job in one sitting: do it now, with no board and no plan.\n"
         "     Build first the part a person can see. End with one closing check by a different agent.\n"
-        "  4. If the job is larger: read USAGE.md, then have the planner split it onto the board.\n"
+        "  4. If the job is larger: read USAGE.md, then have the planner split it onto the board. "
+        + AGENTS_LIMITS_SENTENCE + "\n"
         "  5. {hooks}\n"
         "  6. To watch the board in a browser: python3 .harness/bin/console.py --open\n"
     ).format(t=target, hooks=hooks)
+    if git_step:
+        text += "  7. {}\n".format(git_step)
     for path, reason in problems:
+        if path == "Git":
+            continue
         text += "NOT WRITTEN: {} ({}). The install went on without it.\n".format(path, reason)
     return text
 
@@ -682,6 +881,8 @@ def parse_args(argv):
     parser.add_argument("--force", action="store_true",
                          help="if <target-dir>/.harness already exists, back it up "
                               "(rename to .harness.bak-<n>, never delete) and migrate again")
+    parser.add_argument("--no-git", action="store_true",
+                         help="never make a git repository, and do not tell the agent to ask about one")
     return parser.parse_args(argv)
 
 
@@ -709,6 +910,8 @@ def main(argv):
 
     report = []
     problems = []
+    # Looked at BEFORE anything is written: a folder the install fills is no longer empty.
+    git_mode, git_text = _git_plan(target, args.no_git)
     # Without --force a settings.json the project already has is kept, and then the hooks are off.
     settings_kept = (target / ".claude" / "settings.json").exists() and not args.force
 
@@ -727,14 +930,23 @@ def main(argv):
     source_bb = hc.read_json(SRC_BLACKBOARD, default={}) or {}
     _reset_state(target, note, dry, source_state, source_bb, now)
 
-    _integrate(target, note, dry, problems)
+    if git_mode == "above":
+        note("GIT", "{} is inside the repository {}: no new repository was made".format(target, git_text))
+    elif git_mode == "files":
+        note("GIT", "{} has files and no git: no repository was made, the user decides".format(target))
+    elif git_mode == "off":
+        note("GIT", "no repository was made (--no-git)")
+    _integrate(target, note, dry, problems, git_mode)
+    if git_mode == "make" and not dry and _is_git_repo(target):
+        _first_commit(target, source_state.get("harness_generation", source_bb.get("generation", 0)),
+                      note, problems)
 
     print(_render_report(target, dry, report))
     if dry:
         print("\nDRY-RUN: no files were written. Re-run without --dry-run to perform "
               "the migration.")
     else:
-        print(_next_steps_text(target, settings_kept, problems))
+        print(_next_steps_text(target, settings_kept, problems, _git_next_step(git_mode, report, target)))
     return 0
 
 

@@ -1,5 +1,6 @@
 [agents]
-max_threads = 4
+# 15 workers when the user asks for heavy use, plus the coordinator.
+max_threads = 16
 max_depth = 1
 interrupt_message = true
 

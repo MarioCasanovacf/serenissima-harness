@@ -16,7 +16,7 @@ https://github.com/MarioCasanovacf/serenissima-harness
 into this project, then: <your goal>
 ```
 
-The agent adds a `.harness/` folder, three documents, some agents and skills, three lines at the end of `CLAUDE.md`, a short block of work rules at the end of `AGENTS.md` and about ten lines at the end of `.gitignore`. That same message is enough: no second chat, and nothing to reopen. Nothing of yours is overwritten. [Here is how to undo it](#to-undo-it).
+The agent adds a `.harness/` folder, three documents, some agents and skills, three lines at the end of `CLAUDE.md`, a short block of work rules at the end of `AGENTS.md` and about ten lines at the end of `.gitignore`. That same message is enough: no second chat, and nothing to reopen. Nothing of yours is overwritten. In an empty folder it also starts a local git repository with a first commit, so your project has a history from the start. [Here is how to undo it](#to-undo-it).
 
 <p align="center">
   <img src="hf-space/refusal.svg" width="400" alt="A terminal card. An agent called builder tries to mark its own task done, and the board answers: refused, the agent that did the work cannot approve it. Then a different agent, checker, finds that the login page accepts an empty password and sends the task back. builder fixes it, and checker approves it.">
@@ -68,6 +68,7 @@ Did it fail on your machine? [Open an issue](https://github.com/MarioCasanovacf/
 - A block with the same four work rules at the end of `AGENTS.md`, between the same two markers. Codex and Antigravity read that file when a session starts. If `CLAUDE.md` and `AGENTS.md` are one file, it gets one block, with the line that loads the rules file. The file is created if it is missing.
 - Three lines at the end of `GEMINI.md` that load `AGENTS.md`, only if the project already has a `GEMINI.md` or a `.gemini/` folder, or you run Gemini CLI.
 - About ten lines at the end of `.gitignore` (git projects only) that keep the harness's local state out of git.
+- In an empty folder with no git, a local git repository with one first commit that holds only what the install added. Nothing is sent anywhere. Pass `--no-git` to `migrate_project.py` to skip it. If the folder already has files and no git, no repository is made: the agent asks you once.
 
 Nothing of yours is overwritten. When a file with the same name is already there, the install skips it and says so. The log is in `.harness/logs/`. It never leaves your machine, and `.gitignore` keeps it out of git.
 
@@ -75,7 +76,7 @@ Nothing of yours is overwritten. When a file with the same name is already there
 
 Take out only what the install added. There is no uninstall command, because the install only adds. If you already had a file with one of these names, the install left yours alone and said so. That file is yours: keep it.
 
-In a git project, commit your work before you install. Then `git status` lists every new file, and `git diff` shows the only files it edits, all by appending: `CLAUDE.md`, `AGENTS.md`, `.gitignore`, and `GEMINI.md` when it applies. Delete `.harness/`, the new documents, the new files under `.claude/`, the harness block in each of those files between the two markers (and the empty line before it) and the harness lines in `.gitignore`. Do the deleting yourself, in a terminal: once the hooks are on, they refuse `rm` when an agent runs it. The plugin's own summary at the end of the install lists what is new and what it left alone.
+In a git project, commit your work before you install. Then `git status` lists every new file, and `git diff` shows the only files it edits, all by appending: `CLAUDE.md`, `AGENTS.md`, `.gitignore`, and `GEMINI.md` when it applies. Delete `.harness/`, the new documents, the new files under `.claude/`, the harness block in each of those files between the two markers (and the empty line before it) and the harness lines in `.gitignore`. If the install also started the git repository, `.git` is new too. Delete it only if you have made no commits of your own: it holds the history of your project. Do the deleting yourself, in a terminal: once the hooks are on, they refuse `rm` when an agent runs it. The plugin's own summary at the end of the install lists what is new and what it left alone.
 
 ## What the second agent caught
 
@@ -147,7 +148,7 @@ python3 .harness/bin/console.py --open
 
 You were told to bring the harness into a project. Do these steps in order, from the project's root folder. Do not merge or copy this repository into the project: the command in step 4 adds only what it needs.
 
-1. Stop if `.harness/bin/blackboard.py` already exists here. The harness is already in this project: go to step 6.
+1. If `.harness/bin/blackboard.py` already exists here, the harness is installed: skip steps 2 to 5 and go to step 6.
 2. Clone it, shallow, over HTTPS, into a temporary folder:
    ```
    HARNESS="$(mktemp -d)/serenissima-harness"
@@ -164,9 +165,9 @@ You were told to bring the harness into a project. Do these steps in order, from
    python3 "$HARNESS/.harness/bin/migrate_project.py" .
    ```
    If it prints an error, show it to the user in plain words and stop.
-5. Tell the user in one line what the hooks do (they keep agents off each other's files and refuse commands that destroy work, such as `rm -rf`, `git reset --hard` or a force push) and whether they are on now, as the install's "Next steps" say: Claude Code 2.1.257 or newer has them on already, an older one from the next time it opens here, and other agents have no hooks. If the install kept their own `.claude/settings.json`, say that the hooks are off. Never ask the user to reopen anything.
+5. Tell the user in one line what the hooks do (they keep agents off each other's files and refuse commands that destroy work, such as `rm -rf`, `git reset --hard` or a force push) and whether they are on now, as the install's "Next steps" say: Claude Code 2.1.257 or newer has them on already, an older one from the next time it opens here, and other agents have no hooks. If the install kept their own `.claude/settings.json`, say that the hooks are off. Never ask the user to reopen anything. If the install's "Next steps" have a line that begins with "Git:" after its number, say it in that same line. If it says the folder has files and no git, ask the user once in that same message whether to make a local repository, and go on without waiting.
 6. Read `ORCHESTRATION.md`, section 9 ("Size first"), before you create any task.
-7. If the user gave no goal, ask for it in one sentence and go on in this same conversation. Then do the goal in the smallest shape that fits. A small job: do it directly, with no board and no plan. Build first the part a person can see, run it, then finish the rest. End with one closing check by a different agent, who runs it and reads the code once against the goal. A larger job: read `USAGE.md` and split it onto the board with `python3 .harness/bin/blackboard.py`. The agent that did the work never approves it.
+7. If the user gave no goal, ask for it in one sentence and go on in this same conversation. Then do the goal in the smallest shape that fits. A small job: do it directly, with no board and no plan. Build first the part a person can see, run it, then finish the rest. End with one closing check by a different agent, who runs it and reads the code once against the goal. A larger job: read `USAGE.md` and split it onto the board with `python3 .harness/bin/blackboard.py`. The agent that did the work never approves it. Run at most 4 agents at the same time. When the user asks for heavy use or for more agents, go up to 15 and do not ask first. Above 15, ask.
 8. Close with three lines: what works, what is missing, how to start it.
 
 ---

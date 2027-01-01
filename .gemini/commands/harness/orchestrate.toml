@@ -7,7 +7,7 @@ Read `gemini.md`, `ORCHESTRATION.md`, `.harness/state.json`, and the live board.
 project subagents are enabled, delegate new decomposition to `orchestration-planner`, each
 independent Gemini task to a separate `substrate-worker` with identities
 `gemini-worker-a`, `gemini-worker-b`, and so on, and review to `harness-verifier` using a
-different identity. Never exceed the harness parallel-worker limit.
+different identity. Never exceed the harness parallel-worker limit: 4 agents at the same time, or up to 15 when the user asks for heavy use or for more agents, without asking; above 15, ask first.
 
 If subagents are absent or fail, continue in the main session using the exact `/harness:claim`
 and `/harness:verify` protocols one task at a time; do not stop merely because preview
