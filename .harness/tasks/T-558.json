@@ -1,0 +1,8 @@
+{
+  "id": "T-558",
+  "title": "Two small faults of the tools: add-task keeps only the last --depends-on, and a plain file named .claude stops the install",
+  "description": "Found while building T-552 to T-557. (1) blackboard.py add-task accepts --depends-on once, as a comma list; given twice, it keeps the last one in silence. Expected: both are kept, or the command refuses. (2) migrate_project.py ends with a FileExistsError when the target holds a plain file named .claude. Expected: one line that names the file and what to do, and nothing half written.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": []
+}

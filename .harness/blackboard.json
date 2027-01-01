@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2027-01-01T22:13:21Z",
-  "updated_by": "verifier-t556",
+  "updated_at": "2027-01-01T22:23:39Z",
+  "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
     "write_rule": "NEVER hand-edit this file. All mutations go through `python3 .harness/bin/blackboard.py <command>`, which serializes writes through a guard flock and enforces the cascade gate (a task is claimable only when all depends_on are done).",
@@ -9025,6 +9025,57 @@
       },
       "completed_at": "2027-01-01T22:13:21Z",
       "completed_by": "verifier-t556"
+    },
+    "T-557": {
+      "epic": "front-door",
+      "title": "Only the exact local settings file counts as nothing in an empty folder",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-557.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: a folder that holds .claude/private/settings.local.json, or a folder named like a system leftover with files inside, is treated as a folder with files: no repository, the file stays as it was. Actual: _held_nothing accepts only .claude/settings.local.json at that exact place, and the leftovers only as plain files; two new tests in test_migrate_git.py (class Leftovers) fail on the code of commit 9c59f83 and pass now; 157 install tests pass. Replay: /usr/bin/python3 -m pytest -q .harness/tests/test_migrate_git.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py",
+        "ts": "2027-01-01T22:21:48Z"
+      },
+      "created_at": "2027-01-01T22:20:54Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/migrate_project.py",
+        ".harness/tests/test_migrate_git.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2027-01-01T22:23:14Z"
+      },
+      "completed_at": "2027-01-01T22:23:14Z",
+      "completed_by": "verifier-t557"
+    },
+    "T-558": {
+      "epic": "front-door",
+      "title": "Two small faults of the tools: add-task keeps only the last --depends-on, and a plain file named .claude stops the install",
+      "status": "open",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 7,
+      "detail_file": ".harness/tasks/T-558.json",
+      "artifacts": [],
+      "handoff": null,
+      "created_at": "2027-01-01T22:23:39Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/blackboard.py",
+        ".harness/bin/migrate_project.py"
+      ]
     }
   }
 }
