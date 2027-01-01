@@ -104,8 +104,8 @@ What it does:
                         written as in any git project (git reads a .gitignore in a subfolder), so
                         the harness's log and locks stay out of the outer repository. No git and the
                         folder held nothing (leftovers like .DS_Store, .localized, Thumbs.db,
-                        desktop.ini, and a .claude folder with only settings.local.json do not
-                        count): a local repository is made with `git init` (after the files are
+                        desktop.ini, and a .claude folder whose only file is
+                        .claude/settings.local.json do not count): a local repository is made with `git init` (after the files are
                         copied, before .gitignore is written; .gitignore as in any git project),
                         .git/info/exclude gets the names of those leftovers, and, at the very
                         end, one first commit, "Add Serenissima Harness (generation N)", that names the paths the install wrote (never
@@ -301,13 +301,15 @@ NO_IDENTITY = "git has no name and e-mail set"
 
 def _held_nothing(target):
     """True when the folder holds nothing of the user's: only the leftovers listed in
-    IGNORABLE_NAMES and a real .claude folder whose every file is settings.local.json."""
+    IGNORABLE_NAMES, as plain files, and a real .claude folder whose one file is
+    .claude/settings.local.json. The same name deeper down is somebody's file: these are the
+    only files that _commit_paths keeps out of the first commit."""
     try:
         for entry in target.iterdir():
-            if entry.name in IGNORABLE_NAMES:
+            if entry.name in IGNORABLE_NAMES and not entry.is_dir():
                 continue
             if entry.name == ".claude" and entry.is_dir() and not entry.is_symlink():
-                if all(f.name == LOCAL_SETTINGS for f in entry.rglob("*") if not f.is_dir()):
+                if all(f == entry / LOCAL_SETTINGS for f in entry.rglob("*") if not f.is_dir()):
                     continue
             return False
     except OSError:

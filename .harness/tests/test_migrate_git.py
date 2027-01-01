@@ -285,6 +285,26 @@ class Leftovers(GitCase):
         self.assertFalse((self.project / ".git").exists())
         self.assertIn("has files and no git", r.stdout)
 
+    def test_local_settings_deeper_down_are_the_users(self):
+        # only .claude/settings.local.json is kept out of the first commit, so the same name
+        # anywhere else must stop the repository: it may hold private settings
+        deep = self.project / ".claude" / "private" / "settings.local.json"
+        deep.parent.mkdir(parents=True)
+        deep.write_text('{"secret": 1}')
+        r = self.migrate()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((self.project / ".git").exists())
+        self.assertIn("has files and no git", r.stdout)
+        self.assertEqual(deep.read_text(), '{"secret": 1}')
+
+    def test_a_folder_with_the_name_of_a_leftover_is_the_users(self):
+        (self.project / "Thumbs.db").mkdir()
+        (self.project / "Thumbs.db" / "notes.md").write_text("mine")
+        r = self.migrate()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((self.project / ".git").exists())
+        self.assertIn("has files and no git", r.stdout)
+
     def test_claude_link_is_not_a_real_folder(self):
         (self.base / "real").mkdir()
         (self.project / ".claude").symlink_to(self.base / "real")
