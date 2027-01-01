@@ -1,0 +1,49 @@
+{
+  "id": "T-555",
+  "title": "Correct what the second look found in the install texts",
+  "description": "T-552 and T-553 are approved; these points came from the second look and from the coordinator's own reading. (1) The undo texts are unsafe or false: README and the public page say that everything in the folder came from the install, so all of it can be removed, which would take the user's own later work and commits; the plugin says to use safe_delete.py quarantine, which refuses .harness and .git. (2) In a folder inside another repository the report says 'is not a git repo' and .gitignore is not written, although the README promises that the log stays out of git. (3) git's reason can end in a colon. (4) Five texts still say 'without asking again'. (5) 'always a way back' promises too much.",
+  "acceptance_criteria": [
+    "No text tells anyone to remove a folder that may hold their own later work, and no text names a tool that refuses the job",
+    "In a folder inside another repository the harness's log and locks are ignored by git, shown with git itself",
+    "Each corrected point has a test that fails on the text or code before it",
+    "A different agent replays it"
+  ],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2027-01-01T22:00:00Z",
+      "agent": "worker-t555",
+      "note": "HANDOFF -> verifier: Expected: the six points of spec-555 done, each of points 1-4 with a test that failed on the old text or code. Actual: 159 passed. Changes: undo texts in README, hf-space/build_page.py (+ rebuilt index.html, no --refresh) and bring_harness.py (no safe_delete words; by hand in a terminal; .git is new too only when the install made it; docstring updated). migrate_project.py: .gitignore now written when mode is above (folder inside another repo); the 'not a git repo' SKIP stays for folders no repo covers; _git_reason strips a trailing colon; docstring 3b says .gitignore is written above and .git/info/exclude gets the leftover names. 'without asking again' -> 'without asking' in 5 texts; 'always a way back' -> 'your project has a history from the start' in README and start SKILL.md. New tests: test_migrate_git.py (outer repo status --ignored -uall and add -A -n, dry run, no-repo case, colon, undo texts, way back, docstring), test_parallel_limit.py (no 'without asking again'). Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_git.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py .harness/tests/test_parallel_limit.py .harness/tests/test_migrate_live_lane.py ; python3 hf-space/build_page.py ; git diff. Note: point 4's test lives in test_parallel_limit.py; the old test_no_again_in_the_doc_sentences in test_migrate_git.py stays."
+    },
+    {
+      "ts": "2027-01-01T22:02:23Z",
+      "agent": "verifier-t555",
+      "note": "RETURNED by verifier-t555. Replayed: 159 tests pass; new tests fail on the T-552 code and texts (11 in test_migrate_git.py, 1 in test_parallel_limit.py); installs via migrate_project.py and bring_harness.py --from in an empty folder, a folder with a file, a folder inside another repo (with and without its own .gitignore, and a subfolder that already had one): outer repo .gitignore and files unchanged, status --ignored shows only logs/locks ignored, add -A -n lists no jsonl or lock file. README diff read once: no false or repeated sentence. README and page undo texts are safe (block only for CLAUDE.md, AGENTS.md, .gitignore). PR-065 confirmed again with the correction 'the other five'. DEFECT: the plugin undo line (bring_harness.py, both variants) says 'remove ... the new files listed under Added'. In an empty folder Added lists CLAUDE.md, AGENTS.md, .gitignore (all new) and .claude/settings.json. A month later they hold the person's own lines. Replay: bring_harness.py into an empty folder, append a line to CLAUDE.md and .gitignore, commit: git diff --name-only shows .gitignore and CLAUDE.md changed, and the undo text tells to remove both. Fix: for files listed under Added that the person may have edited since (CLAUDE.md, AGENTS.md, .gitignore, .claude/settings.json, GEMINI.md), say to remove only the harness block or lines, or to remove the file only if it holds nothing else; add a test."
+    },
+    {
+      "ts": "2027-01-01T22:03:12Z",
+      "agent": "worker-t555",
+      "note": "HANDOFF -> verifier: Undo line now names, among the new files actually listed under Added, the ones that may hold later work (CLAUDE.md, AGENTS.md, GEMINI.md, .gitignore, .claude/settings.json) and says to remove only the harness block or lines, the file only if nothing else is in it. New test test_the_undo_never_says_to_remove_a_file_that_may_hold_later_work; test_claude_plugin.py 54 passed."
+    },
+    {
+      "ts": "2027-01-01T22:03:55Z",
+      "agent": "verifier-t555",
+      "note": "RETURNED (second look) by verifier-t555. Replayed: the plugin undo line now keeps the person's own lines in CLAUDE.md, AGENTS.md, .gitignore, .claude/settings.json (checked by hand in a fresh install after adding my own lines and a commit: the text tells to remove only the harness block or lines); README and page undo texts safe; PR-065 already carries my confirmation with the correction 'the other five'. DEFECT: the new undo text breaks a test the worker did not run: .harness/tests/test_migrate_git.py::PluginSummary::test_made (line ~403) still expects the old undo sentence ending 'leaves empty. .git is new too: ...' but the output now has the 'The exceptions are ...' sentence between them. Run: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_git.py gives 1 failed. Fix: update that assertion (and any other test asserting the old undo text) to the new wording, then run all five test files listed in the handoff, not only test_claude_plugin.py."
+    },
+    {
+      "ts": "2027-01-01T22:06:37Z",
+      "agent": "main",
+      "note": "The second check found one stale assertion: PluginSummary.test_made still expected the undo text without the exceptions. Corrected in the test; the text did not change."
+    },
+    {
+      "ts": "2027-01-01T22:06:37Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Expected: the same five files of tests with no failure, and test_made still fails if the exceptions or the .git sentence are lost or change places. Actual: see the run. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_git.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py .harness/tests/test_parallel_limit.py .harness/tests/test_migrate_live_lane.py"
+    },
+    {
+      "ts": "2027-01-01T22:08:25Z",
+      "agent": "verifier-t555",
+      "note": "VERIFIED (third look): 5 test files 160 passed. Mutation in a snapshot copy: removing the exceptions sentence makes PluginSummary.test_made fail; removing the '.git is new too' sentence makes test_made (and test_failure_lines) fail. Installs via bring_harness.py --from into empty, one-file, inside-outer-repo and dry-run folders: every summary sentence true for its folder (no .gitignore/.git claims for the one-file folder; dry-run wrote nothing). Outer repo: status --ignored -uall shows logs/*.jsonl and locks ignored; add -A -n lists no jsonl or lock. build_page.py leaves hf-space/index.html byte-identical (same shasum before/after)."
+    }
+  ]
+}

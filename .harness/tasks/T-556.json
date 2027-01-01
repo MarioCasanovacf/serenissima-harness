@@ -1,0 +1,19 @@
+{
+  "id": "T-556",
+  "title": "The harness folder carries its own ignore rules",
+  "description": "Found in a real session: in a folder with files and no git the install writes no .gitignore. If the user then says yes to a repository, the first commit can hold .harness/logs (what the agents ran) and, in a project that uses signatures, .harness/keys. Fix: the install always writes .harness/.gitignore, so the rules hold whoever makes the repository and whenever. The root .gitignore stays as it is.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2027-01-01T22:11:10Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Expected: after an install in a folder with files and no git (or with --no-git), somebody who later runs git init and git add -A stages none of the harness's logs, locks, keys, runs or trash, and the shared files are staged. Actual: OwnIgnoreRules, 5 tests, pass; five install test files: 173 passed. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_git.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py .harness/tests/test_migrate_live_lane.py .harness/tests/test_sync_pr3_coverage.py. The root .gitignore rules did not change."
+    },
+    {
+      "ts": "2027-01-01T22:13:21Z",
+      "agent": "verifier-t556",
+      "note": "VERIFIED: five test files 173 passed (my run, 82s). Teeth: in a snapshot copy with the .harness/.gitignore write replaced by pass, OwnIgnoreRules 3 failed/2 passed (keys/root_key and runs/r-1/step.json staged). Installs in throwaway folders: (a) files no git, (b) empty --no-git, (c) empty with first commit, (d) inside outer repo, (e) own repo with .gitignore; planted keys, logs/x.jsonl, locks/a.lock, runs/r/s.json, trash/t; git add -A -n lists none of them, git status --ignored shows all five dirs as ignored; blackboard.py, state.json, blackboard.json, harness-rules.md, CLAUDE.md, AGENTS.md, .harness/.gitignore all listed/tracked. (d) user.txt, sub/mine.txt and root .gitignore checksums unchanged, outer repo gets only the new folder. (e) .gitignore only gained the already-existing root harness lines (diff shown), user.txt unchanged. Rules vs shared: keys/runs/trash/index/locks *.lock/jsonl logs/session_holders/notify_config ignored; trust/, tasks/, other logs/*.md stay shared. bring_harness summary true for (a) (no root .gitignore listed, says no repository made) and (c) (.gitignore listed, local repo with one commit)."
+    }
+  ]
+}
