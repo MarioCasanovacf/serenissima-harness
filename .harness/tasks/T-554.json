@@ -9,5 +9,16 @@
     "git log origin/main..HEAD is empty on the operator's machine at the end"
   ],
   "context_files": [],
-  "notes": []
+  "notes": [
+    {
+      "ts": "2027-01-01T22:35:33Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Expected: main holds the two changes and the waiting corrections with the Linux checks green; the public page, the release notes and the operator's web page show the approved texts. Actual: PR #10 merged as fb85176 on 2027-01-01 (Linux checks of e5882ab green; macOS green on 9c59f83, still running on e5882ab); the public Space is at commit a9340d4 and its nine files equal hf-space/ on main byte for byte; the v6.0.0 notes differ from before in one line; the web page has been live since 2027-01-01 (PR #6 of that repository). The last criterion (no local commit ahead of origin/main) closes with the records-only pull request that carries this note."
+    },
+    {
+      "ts": "2027-01-01T22:37:02Z",
+      "agent": "verifier-t554",
+      "note": "VERIFIED by fresh clone of public main (fb85176): empty folder and folder with only .claude/settings.local.json each got one first commit without that file; folder with one own file and folder with only .claude/private/settings.local.json got no repository and the text said so; board round refused self-approval and accepted another agent; Space files equal hf-space/ of main (9 of 9 hashes); v6.0.0 notes line correct; both web pages return 200. Small notes: the served page carries 101 extra bytes injected by the host; the July case study still says nine Python CLIs. Remaining step: records pull request for git log origin/main..HEAD."
+    }
+  ]
 }

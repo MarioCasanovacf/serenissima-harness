@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2027-01-01T22:23:39Z",
-  "updated_by": "main",
+  "updated_at": "2027-01-01T22:37:02Z",
+  "updated_by": "verifier-t554",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
     "write_rule": "NEVER hand-edit this file. All mutations go through `python3 .harness/bin/blackboard.py <command>`, which serializes writes through a guard flock and enforces the cascade gate (a task is claimable only when all depends_on are done).",
@@ -8510,7 +8510,7 @@
     "T-541": {
       "epic": "front-door",
       "title": "Front door 11: publish the page, the release and the web page, and look at each one live",
-      "status": "open",
+      "status": "done",
       "role": "worker",
       "engine": "any",
       "depends_on": [
@@ -8521,9 +8521,20 @@
       "priority": 5,
       "detail_file": ".harness/tasks/T-541.json",
       "artifacts": [],
-      "handoff": null,
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "The pages, the release and the web page are live and were looked at again on 2027-01-01, after the corrections of T-550, T-551, T-552, T-553, T-555, T-556 and T-557. To check: start from the public links only, install the harness in an empty folder and in a folder with files, and find nothing false on any page.",
+        "ts": "2027-01-01T22:35:33Z"
+      },
       "created_at": "2026-12-30T07:21:31Z",
-      "created_by": "main"
+      "created_by": "main",
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2027-01-01T22:37:02Z"
+      },
+      "completed_at": "2027-01-01T22:37:02Z",
+      "completed_by": "verifier-t554"
     },
     "T-542": {
       "epic": "front-door",
@@ -8936,7 +8947,7 @@
     "T-554": {
       "epic": "front-door",
       "title": "Publish the two changes and the corrections that were waiting",
-      "status": "open",
+      "status": "done",
       "role": "worker",
       "engine": "any",
       "depends_on": [
@@ -8947,9 +8958,20 @@
       "priority": 1,
       "detail_file": ".harness/tasks/T-554.json",
       "artifacts": [],
-      "handoff": null,
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: main holds the two changes and the waiting corrections with the Linux checks green; the public page, the release notes and the operator's web page show the approved texts. Actual: PR #10 merged as fb85176 on 2027-01-01 (Linux checks of e5882ab green; macOS green on 9c59f83, still running on e5882ab); the public Space is at commit a9340d4 and its nine files equal hf-space/ on main byte for byte; the v6.0.0 notes differ from before in one line; the web page has been live since 2027-01-01 (PR #6 of that repository). The last criterion (no local commit ahead of origin/main) closes with the records-only pull request that carries this note.",
+        "ts": "2027-01-01T22:35:33Z"
+      },
       "created_at": "2027-01-01T20:42:29Z",
-      "created_by": "main"
+      "created_by": "main",
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2027-01-01T22:37:02Z"
+      },
+      "completed_at": "2027-01-01T22:37:02Z",
+      "completed_by": "verifier-t554"
     },
     "T-555": {
       "epic": "front-door",
@@ -9075,6 +9097,28 @@
       "files": [
         ".harness/bin/blackboard.py",
         ".harness/bin/migrate_project.py"
+      ]
+    },
+    "T-559": {
+      "epic": "front-door",
+      "title": "The install tells an agent how to see that the hooks are on, not to guess it from a version number",
+      "status": "open",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 3,
+      "detail_file": ".harness/tasks/T-559.json",
+      "artifacts": [],
+      "handoff": null,
+      "created_at": "2027-01-01T22:36:44Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/migrate_project.py",
+        "README.md",
+        "plugins/serenissima-harness/scripts/bring_harness.py",
+        "plugins/serenissima-harness/skills/start/SKILL.md"
       ]
     }
   }
