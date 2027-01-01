@@ -53,7 +53,7 @@ Agent id `orchestration-planner` — pass it as `--agent` in every harness CLI c
 - **Every worker chain terminates in verification**: the natural join is the hand-off
   to `verifier`; add explicit verifier tasks only for multi-task integration joins.
 - **Task size**: completable within `state.json limits.max_steps_per_task`; otherwise split.
-- **Fan-out cap**: at most `limits.max_parallel_workers` sibling worker tasks per join.
+- **Fan-out cap**: at most `limits.max_parallel_workers` (4) sibling worker tasks per join. When the user asks for heavy use or for more agents, up to `limits.max_parallel_workers_heavy` (15) and do not ask first; above 15, ask.
 - **Engine routing**: long-context digestion, heavy Python math, plotting → `--engine gemini`
   (via `.gemini/commands/claim-next` or a coordinator-written bridge prompt); judgment,
   synthesis, code architecture → `claude`.

@@ -2,7 +2,7 @@
 description: Execute the currently claimable Gemini frontier with unique workers, explicit locks, bounded loops, and handoffs
 ---
 
-Read the board and the parallel limit. When Antigravity can create separate conversations or
+Read the board and the parallel limit: at most 4 agents at the same time, and up to 15 when the user asks for heavy use or for more agents, without asking. Above 15, ask first. When Antigravity can create separate conversations or
 Agent Manager tasks, assign each independent frontier item a unique identity such as
 `gemini-worker-a`, `gemini-worker-b`, and `gemini-worker-c`. Each context must independently
 claim its own returned task, acquire all file locks, run bounded goal mode, register evidence,

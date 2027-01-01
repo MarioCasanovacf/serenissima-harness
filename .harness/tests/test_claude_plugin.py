@@ -153,8 +153,8 @@ class MarketplaceAndLayout(unittest.TestCase):
         self.assertIn("`CLAUDE.md`, `AGENTS.md`, `.gitignore`, and `GEMINI.md` when it applies", flat)
 
     def test_the_record_in_the_front_door_is_the_real_one(self):
-        """README and the public page quote the notes of a real task: every piece between two
-        cuts must be in a note of that agent, in the board of the recorded run."""
+        """README and the public page quote the notes of a real task word for word: outside the
+        marked cuts, a line must be a whole note of that agent, in the board of the recorded run."""
         run = ROOT / "projects" / "three-companies"
         notes = next(t for t in load_json(run / "board.json")["tasks"] if t["id"] == "T-002")["notes"]
         text = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -163,8 +163,9 @@ class MarketplaceAndLayout(unittest.TestCase):
         self.assertEqual(len(block.splitlines()), 4)
         for line in block.splitlines():
             agent, quote = line.split(None, 1)
-            pieces = [p.strip() for p in quote.split("[...]") if p.strip()]
-            self.assertTrue(any(n["agent"] == agent and all(p in n["note"] for p in pieces) for n in notes), line)
+            whole = r"(?:\A|\s).*?\S.*?".join(re.escape(p.strip()) for p in quote.split("[...]"))
+            self.assertTrue(any(n["agent"] == agent and re.fullmatch(whole, n["note"].strip(), re.S)
+                                for n in notes), line)
             self.assertIn("<b>{}</b><span>{}</span>".format(agent, quote), page)
         self.assertEqual((ROOT / "hf-space" / "three-companies.svg").read_bytes(), (run / "run.svg").read_bytes())
 
@@ -318,6 +319,7 @@ class BringHarness(unittest.TestCase):
                       "AGENTS.md.", r.stdout)
         self.assertNotIn("Reopen", r.stdout)
         self.assertIn("To undo", r.stdout)
+        self.assertIn("any folder that this leaves empty", r.stdout)
         self.assertIn("console.py --open", r.stdout)
         self.assertNotIn("Traceback", r.stdout + r.stderr)
         after_first = snapshot(self.project)
@@ -401,6 +403,14 @@ class BringHarness(unittest.TestCase):
                 data = data[:-1]
             path.write_bytes(data)
 
+    def test_the_undo_never_says_to_remove_a_file_that_may_hold_later_work(self):
+        r = self.bring()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        undo = line_after(r.stdout, "To undo")
+        self.assertIn("The exceptions are CLAUDE.md, AGENTS.md, .gitignore and .claude/settings.json", undo)
+        self.assertIn("remove only the harness block or lines from them", undo)
+        self.assertIn("only if nothing else is in it", undo)
+
     def test_added_names_no_file_the_project_already_had(self):
         self.write_own_files()
         for flags, added, lines_to in (
@@ -470,6 +480,23 @@ class BringHarness(unittest.TestCase):
         self.assertTrue(rules.endswith(b"\n---\n\n" + (ROOT / "claude.md").read_bytes()))
         self.assertIn("harness-rules.md", line_after(r.stdout, "Added:"))
         self.assertNotIn("no newline", extended)
+
+    def test_the_preview_and_the_summary_give_one_count_per_file(self):
+        names = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", ".gitignore")
+        for label, data in (("newline", b"mine\n"), ("no-newline", b"mine"), ("empty", b"")):
+            with self.subTest(label):
+                project = self.base / label
+                project.mkdir()
+                subprocess.run(["git", "init", "-q", str(project)], check=True)
+                for name in names:
+                    (project / name).write_bytes(data)
+                dry = run_bring(project, "--from", ROOT, "--dry-run")
+                real = run_bring(project, "--from", ROOT)
+                front = r"((?:one empty line, then )?)"
+                said = re.findall(r"(\S+) \((\d+) lines at the end of the file: " + front, dry.stdout)
+                done = re.findall(r"(\S+) \(the last (\d+) lines of the file: " + front, real.stdout)
+                self.assertEqual(sorted(n for n, _, _ in said), sorted(names), dry.stdout)
+                self.assertEqual(said, done)
 
     def test_a_new_claude_md_is_listed_as_new_with_its_three_lines(self):
         r = self.bring("--dry-run")

@@ -1,0 +1,19 @@
+{
+  "id": "T-557",
+  "title": "Only the exact local settings file counts as nothing in an empty folder",
+  "description": "Codex, review of PR #10: a folder that holds only .claude/private/settings.local.json counted as empty, so the install made a repository and its first commit held that private file. Expected: only .claude/settings.local.json at the root of .claude, and the system leftovers as plain files, count as nothing; any other file means the folder has files, and no repository is made. Tests fail on the code before the change.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2027-01-01T22:21:48Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: Expected: a folder that holds .claude/private/settings.local.json, or a folder named like a system leftover with files inside, is treated as a folder with files: no repository, the file stays as it was. Actual: _held_nothing accepts only .claude/settings.local.json at that exact place, and the leftovers only as plain files; two new tests in test_migrate_git.py (class Leftovers) fail on the code of commit 9c59f83 and pass now; 157 install tests pass. Replay: /usr/bin/python3 -m pytest -q .harness/tests/test_migrate_git.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py"
+    },
+    {
+      "ts": "2027-01-01T22:23:14Z",
+      "agent": "verifier-t557",
+      "note": "VERIFIED: real installs in throwaway folders. Repo made, no pre-existing file in HEAD (.DS_Store,.localized,Thumbs.db,desktop.ini,.claude/settings.local.json excluded): empty, onlyok(.claude/settings.local.json+.DS_Store), emptyclaude(empty nested dir), dsl, symlinked .DS_Store, symlinked settings.local.json. No repo, file untouched: .claude/private/settings.local.json, nested x/settings.local.json beside the root one, .DS_Store/ and Thumbs.db/ as folders with files, empty nested dirs a/b, .hidden, lowercase .ds_store, THUMBS.DB, .CLAUDE, Settings.Local.json, settings.local.json as a folder, symlink to a file outside. Two new tests fail on 9c59f83 code (2 failed) and 157 pass in repo. Unrelated: .claude as a plain file crashes installer (FileExistsError), not from this change."
+    }
+  ]
+}

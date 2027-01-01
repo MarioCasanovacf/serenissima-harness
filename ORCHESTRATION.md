@@ -99,7 +99,7 @@ layout-matching criterion command is `node --test tests/*.js` (T-044/T-052 join 
 | Producer ≠ approver (PR-038) | Workers can only `handoff`; a different agent verdicts | Cognitive monoculture, self-graded homework |
 | Replay, don't trust (PR-039) | Verifiers re-run hand-off commands themselves | Dynamic cloaking (falsified logs) |
 | Human gates (PR-040) | `state.json human_gates` list (push, NLAH mutation, webhooks, deletions) | Automation bias |
-| Bounded everything (PR-041) | `state.json limits` (steps, retries, timeouts, fan-out) | Runaway loops, rate-limit burn |
+| Bounded everything (PR-065) | `state.json limits` (steps, retries, timeouts, fan-out) | Runaway loops, rate-limit burn |
 | Hook-fed logging (PR-042) | PostToolUse hook appends tool calls to `transcript.jsonl` in sessions rooted in this repo; `events.jsonl` (CLI-written) is the engine-agnostic floor | Unobservable trajectories (no evolution evidence) |
 
 **Pre-gate ritual (U4) (PR-057)**: before any heavyweight human gate fires (first `git push`, first

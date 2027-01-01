@@ -1,0 +1,38 @@
+{
+  "id": "T-553",
+  "title": "Four agents at the same time by default, and up to fifteen when the user asks for heavy use",
+  "description": "Operator ruling 2027-01-01, point 2. state.json already has limits.max_parallel_workers = 4 and limits.max_parallel_workers_heavy = 15. Make every text that agents read say the same rule: at most 4 agents at the same time; when the user asks for heavy use or for more agents, up to 15 without asking again; above 15, ask first. Places: USAGE.md rule 6, .claude/agents/orchestration-planner.md fan-out cap, AGENTS.md (Codex adapter), skills/harness-orchestrate/SKILL.md, .agents/skills/harness-orchestrate/SKILL.md, .agents/workflows/work-frontier.md, .gemini/commands/harness/orchestrate.toml, .codex/config.toml (max_threads is a hard ceiling, so it must allow 15) and its test, ORCHESTRATION.md line 102. A new test pins the numbers in those texts to state.json. Publish one precedent that supersedes PR-041 (its ratio still says 3, and its own revisit trigger is a change of any limit).",
+  "acceptance_criteria": [
+    "Every live text that agents read says 4 by default and 15 on request, and a test pins them to state.json",
+    "Codex's hard ceiling allows 15 workers and the coordinator",
+    "One precedent supersedes PR-041, matches the ruling, is confirmed by a different agent, and adds no dangling citation"
+  ],
+  "context_files": [],
+  "notes": [
+    {
+      "ts": "2027-01-01T20:46:21Z",
+      "agent": "worker-t553",
+      "note": "plan done"
+    },
+    {
+      "ts": "2027-01-01T20:46:25Z",
+      "agent": "worker-t553",
+      "note": "HANDOFF -> verifier: Expected: 4 default and 15 on request in all 7 live texts, codex max_threads 16 (heavy+1), ORCHESTRATION.md line 102 cites PR-065 (same line count), PR-065 supersedes PR-041 (tier 1, case C-005, unconfirmed), no new dangling citation. Actual: all so; rehearsed in a mktemp copy first. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_parallel_limit.py .harness/tests/test_codex_integration.py .harness/tests/test_precedent*.py (406 passed; codex test skips on py3.9, needs tomllib); python3 .harness/bin/precedent.py show PR-065; python3 .harness/bin/precedent.py show PR-041 | grep superseded_by; python3 .harness/bin/precedent.py cite --all | grep -ci dangling (0); git diff ORCHESTRATION.md .codex/config.toml. Confirm PR-065 as a different agent. Other 3s in live files: none found; only dated history (plan.md, context-brief-precedent-layer.md) and test fixtures."
+    },
+    {
+      "ts": "2027-01-01T20:48:15Z",
+      "agent": "verifier-t553",
+      "note": "RETURNED. Replayed: 7 live texts, codex 16, ORCHESTRATION.md line 102, PR-065 vs ruling and state.json, cite --all (live 0 dangling; HEAD copy only C-002 x2, old), conflicts 0, tests 410 passed 2 skipped (codex test skips on py3.9), git grep for other live 3s found none. Defect 1 (PR-065 sources): '.harness/state.json:11' is the line of the limits opening brace; the values are at lines 18-19 and the comment at line 12. Use state.json:12-19. PR-065 not confirmed; republish or amend, then verify again. Defect 2 (test_parallel_limit.py): has() only looks for the number anywhere in the file. Changing '(15)' to '(14)' in the planner alone still passes, because 'above 15' is on the same line; only changing state.json or changing every occurrence fails. Check the number next to its key or phrase (up to N, at most N). Rest is true: 3->4 and 15 in the ratio, validity conditions, tier 1, supersedes PR-041, PR-041 marked superseded."
+    },
+    {
+      "ts": "2027-01-01T20:49:03Z",
+      "agent": "worker-t553",
+      "note": "HANDOFF -> verifier: Fix 1: PR-065 source now .harness/state.json:12-19 (comment at 12, values at 18-19); cite --all OK. Fix 2: test_parallel_limit now reads each stated number by its context (key (N), N agents at the same time, up to N, above N) and requires every one to equal state.json; in a throwaway copy, (15)->(14), above 15->above 14, up to 15->up to 14 and (4 agents->(5 agents each fail. Tests: test_parallel_limit and test_codex_integration pass."
+    },
+    {
+      "ts": "2027-01-01T20:50:14Z",
+      "agent": "verifier-t553",
+      "note": "APPROVED. Replayed: both returned defects fixed (PR-065 source is state.json:12-19; test reads each number by context). Broke the test in throwaway copies: planner (15)->(14), USAGE above 15->above 14, USAGE at most 4->5: each fails. PR-065 read against ruling point 2 and state.json: numbers, sources, validity conditions true; supersedes PR-041 (marked superseded). Confirmed PR-065 as verifier-t553. git grep over the repo for other live text limiting agents to 3 or contradicting 4/15/ask-above-15: none (only dated records, fixtures). cite --all: 0 dangling in live tree; conflicts 0; tests 410 passed 2 skipped (codex test skips on py3.9). Codex max_threads 16; ORCHESTRATION.md line 102 cites PR-065, same line count."
+    }
+  ]
+}

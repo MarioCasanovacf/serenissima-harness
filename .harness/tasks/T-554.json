@@ -1,0 +1,13 @@
+{
+  "id": "T-554",
+  "title": "Publish the two changes and the corrections that were waiting",
+  "description": "Operator ruling 2027-01-01, point 3. One pull request from gen-9/front-door-fixes-2026-12-30, merged when its Linux tests pass; the public page uploaded to its Space and compared with main; one line of the 6.0.0 release notes; the corrected sentences on the operator's web page. Then look at every page live.",
+  "acceptance_criteria": [
+    "Also waits for T-552 (add-task kept only the last --depends-on)",
+    "main holds the two changes and the waiting corrections, merged with the Linux checks green",
+    "The public Space, the release notes and the web page show the approved texts, looked at live",
+    "git log origin/main..HEAD is empty on the operator's machine at the end"
+  ],
+  "context_files": [],
+  "notes": []
+}

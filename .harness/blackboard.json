@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "generation": 4,
-  "updated_at": "2026-12-30T09:26:27Z",
+  "updated_at": "2027-01-01T22:23:39Z",
   "updated_by": "main",
   "protocol": {
     "single_source_of_truth": "This file is the shared index of all tasks and the FIRST thing every agent must read before acting (claude.md §2A, gemini.md §2B).",
@@ -8726,7 +8726,7 @@
     "T-548": {
       "epic": "console-look",
       "title": "Console look: three working directions on real data, for the operator to choose",
-      "status": "open",
+      "status": "done",
       "role": "thinker",
       "engine": "any",
       "depends_on": [],
@@ -8735,9 +8735,20 @@
       "priority": 2,
       "detail_file": ".harness/tasks/T-548.json",
       "artifacts": [],
-      "handoff": null,
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: three self-contained screens that draw only real tasks, agents, files, checks and refusals of one real morning, for the operator to choose. Nothing enters the console.\nActual: three screens (a map, a circular clock of the day, one line per task) in a private page made for the operator, each with what it gains and what it loses, and three prepared decisions. All draw the same record of 26 December 2026, 10:38 to 12:51 UTC: 9 agents, 8 tasks. No file of the console changed. They replay a saved morning; they do not read the live board, and the page says so.\nTo check: the record that the screens embed against .harness/logs/events.jsonl and the task files of that morning; the three totals the page prints (133.5 minutes, 374 minutes waiting, 148 worked); no invented agent, task, file or refusal.\n",
+        "ts": "2026-12-30T10:04:25Z"
+      },
       "created_at": "2026-12-30T08:38:21Z",
-      "created_by": "main"
+      "created_by": "main",
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T10:13:45Z"
+      },
+      "completed_at": "2026-12-30T10:13:45Z",
+      "completed_by": "look-check-1"
     },
     "T-549": {
       "epic": "front-door",
@@ -8769,6 +8780,302 @@
       },
       "completed_at": "2026-12-30T09:00:01Z",
       "completed_by": "check-record"
+    },
+    "T-550": {
+      "epic": "front-door",
+      "title": "Front door fixes: what the readers of the live pages found confusing",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-550.json",
+      "artifacts": [
+        "README.md",
+        "USAGE.md",
+        "hf-space/index.html"
+      ],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Commit b4d57d1 on the local branch gen-9/front-door-fixes-2026-12-30, on top of main (924b2c9). Nothing is pushed.\nExpected: what fresh readers of the live pages found confusing is corrected, and each correction has a check that fails on the old code.\nActual:\n1. USAGE.md step 0 and its worked example are true in this repository and in a project it was copied into. New test: every relative link of the copied guides exists where the install puts them (test_migrate_next_steps.py).\n2. hf-space: the counts of the board say 26 December 2026, the test count says 30 December 2026 and was measured again: 1,747 passed and 6 skipped on a full clean clone with Python 3.9.\n3. README and page: the quoted record marks every cut. The builder (record_lines) and test_claude_plugin.py refuse an unmarked one.\n4. projects/three-companies/README.md says to enter splitbill/ first; tests.yml runs its 24 tests.\n5. bring_harness.py: the preview gives the same count of lines per file as the real summary (new test with a final newline, without one, and with empty files); the undo names the folders left empty.\n6. task_added names the agent that added the task (new test in test_claim_locks.py). The split between agent and holder/from_agent in the other events is the design of USAGE.md section 6 and did not change.\nThe four new or stronger checks fail on 924b2c9 and pass on b4d57d1.\n",
+        "ts": "2026-12-30T10:06:14Z"
+      },
+      "created_at": "2026-12-30T09:57:26Z",
+      "created_by": "main",
+      "files": [
+        "USAGE.md",
+        "projects/three-companies/README.md",
+        ".github/workflows/tests.yml",
+        "plugins/serenissima-harness/scripts/bring_harness.py",
+        ".harness/bin/blackboard.py",
+        ".harness/tests/test_claude_plugin.py",
+        ".harness/tests/test_migrate_next_steps.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T10:08:30Z"
+      },
+      "completed_at": "2026-12-30T10:08:30Z",
+      "completed_by": "door-check-1"
+    },
+    "T-551": {
+      "epic": "front-door-2026-12-26",
+      "title": "Say where the evidence that the guides cite is kept",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-551.json",
+      "artifacts": [
+        "USAGE.md"
+      ],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: a newcomer who reads an installed USAGE.md knows that the task numbers, audits and projects/mdtoc/ it cites are in the harness repository, not in their project. Actual: one sentence with the link, in 'Start here', second paragraph. Text only; no other file changed. Tests: test_migrate_next_steps.py 50 passed. Commit 93c8374, local.",
+        "ts": "2026-12-30T10:11:03Z"
+      },
+      "created_at": "2026-12-30T10:10:41Z",
+      "created_by": "main",
+      "files": [
+        "USAGE.md"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2026-12-30T10:11:56Z"
+      },
+      "completed_at": "2026-12-30T10:11:56Z",
+      "completed_by": "text-check-1"
+    },
+    "T-552": {
+      "epic": "front-door",
+      "title": "An empty folder gets a local git repository when the harness is installed",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-552.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t552",
+        "note": "Expected: empty folder gets git init + one first commit of only the install's files (status clean), files-and-no-git asks once, nested repo never made, any git failure is one [GIT] line with exit 0, --dry-run writes nothing, --no-git makes nothing; rule 2 and next step 4 carry 4/15 equal to state.json. Actual: all as expected; 36 new tests in test_migrate_git.py plus the four installer test files: 157 passed, with an identity and with HOME=<empty> GIT_CONFIG_GLOBAL=/dev/null (unittest). Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_git.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py .harness/tests/test_migrate_live_lane.py .harness/tests/test_sync_pr3_coverage.py ; cd .harness/tests && HOME=$(mktemp -d) GIT_CONFIG_GLOBAL=/dev/null python3 -m unittest test_migrate_git test_migrate_next_steps test_claude_plugin test_migrate_live_lane test_sync_pr3_coverage ; python3 hf-space/build_page.py && git diff --stat hf-space. Python 3.13 not run here.",
+        "ts": "2027-01-01T20:50:12Z"
+      },
+      "created_at": "2027-01-01T20:42:29Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/migrate_project.py",
+        "plugins/serenissima-harness/scripts/bring_harness.py",
+        "plugins/serenissima-harness/skills/start/SKILL.md",
+        "README.md",
+        "hf-space/build_page.py",
+        ".harness/tests/test_migrate_git.py",
+        ".harness/tests/test_migrate_next_steps.py",
+        ".harness/tests/test_claude_plugin.py",
+        ".harness/tests/test_migrate_live_lane.py",
+        ".harness/tests/test_sync_pr3_coverage.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2027-01-01T20:52:30Z"
+      },
+      "completed_at": "2027-01-01T20:52:30Z",
+      "completed_by": "verifier-t552"
+    },
+    "T-553": {
+      "epic": "front-door",
+      "title": "Four agents at the same time by default, and up to fifteen when the user asks for heavy use",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-553.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "worker-t553",
+        "note": "Fix 1: PR-065 source now .harness/state.json:12-19 (comment at 12, values at 18-19); cite --all OK. Fix 2: test_parallel_limit now reads each stated number by its context (key (N), N agents at the same time, up to N, above N) and requires every one to equal state.json; in a throwaway copy, (15)->(14), above 15->above 14, up to 15->up to 14 and (4 agents->(5 agents each fail. Tests: test_parallel_limit and test_codex_integration pass.",
+        "ts": "2027-01-01T20:49:03Z"
+      },
+      "created_at": "2027-01-01T20:42:29Z",
+      "created_by": "main",
+      "files": [
+        "USAGE.md",
+        ".claude/agents/orchestration-planner.md",
+        "AGENTS.md",
+        "skills/harness-orchestrate/SKILL.md",
+        ".agents/skills/harness-orchestrate/SKILL.md",
+        ".agents/workflows/work-frontier.md",
+        ".gemini/commands/harness/orchestrate.toml",
+        ".codex/config.toml",
+        ".harness/tests/test_codex_integration.py",
+        ".harness/tests/test_parallel_limit.py",
+        "ORCHESTRATION.md",
+        ".harness/precedents/PR-065.json"
+      ],
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2027-01-01T20:48:15Z"
+      },
+      "completed_at": "2027-01-01T20:50:14Z",
+      "completed_by": "verifier-t553"
+    },
+    "T-554": {
+      "epic": "front-door",
+      "title": "Publish the two changes and the corrections that were waiting",
+      "status": "open",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [
+        "T-553"
+      ],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-554.json",
+      "artifacts": [],
+      "handoff": null,
+      "created_at": "2027-01-01T20:42:29Z",
+      "created_by": "main"
+    },
+    "T-555": {
+      "epic": "front-door",
+      "title": "Correct what the second look found in the install texts",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-555.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: the same five files of tests with no failure, and test_made still fails if the exceptions or the .git sentence are lost or change places. Actual: see the run. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_git.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py .harness/tests/test_parallel_limit.py .harness/tests/test_migrate_live_lane.py",
+        "ts": "2027-01-01T22:06:37Z"
+      },
+      "created_at": "2027-01-01T20:58:44Z",
+      "created_by": "main",
+      "files": [
+        "README.md",
+        "hf-space/build_page.py",
+        "hf-space/index.html",
+        "plugins/serenissima-harness/scripts/bring_harness.py",
+        "plugins/serenissima-harness/skills/start/SKILL.md",
+        ".harness/bin/migrate_project.py",
+        ".harness/tests/test_migrate_git.py",
+        ".harness/tests/test_migrate_next_steps.py",
+        ".harness/tests/test_claude_plugin.py",
+        "AGENTS.md",
+        ".agents/workflows/work-frontier.md",
+        ".gemini/commands/harness/orchestrate.toml",
+        ".agents/skills/harness-orchestrate/SKILL.md",
+        "skills/harness-orchestrate/SKILL.md",
+        ".harness/tests/test_parallel_limit.py"
+      ],
+      "first_verdict": {
+        "outcome": "returned",
+        "ts": "2027-01-01T22:02:23Z"
+      },
+      "completed_at": "2027-01-01T22:08:25Z",
+      "completed_by": "verifier-t555"
+    },
+    "T-556": {
+      "epic": "front-door",
+      "title": "The harness folder carries its own ignore rules",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 1,
+      "detail_file": ".harness/tasks/T-556.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: after an install in a folder with files and no git (or with --no-git), somebody who later runs git init and git add -A stages none of the harness's logs, locks, keys, runs or trash, and the shared files are staged. Actual: OwnIgnoreRules, 5 tests, pass; five install test files: 173 passed. Replay: python3 .harness/bin/fast_tests.py .harness/tests/test_migrate_git.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py .harness/tests/test_migrate_live_lane.py .harness/tests/test_sync_pr3_coverage.py. The root .gitignore rules did not change.",
+        "ts": "2027-01-01T22:11:10Z"
+      },
+      "created_at": "2027-01-01T22:10:44Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/migrate_project.py",
+        ".harness/tests/test_migrate_git.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2027-01-01T22:13:21Z"
+      },
+      "completed_at": "2027-01-01T22:13:21Z",
+      "completed_by": "verifier-t556"
+    },
+    "T-557": {
+      "epic": "front-door",
+      "title": "Only the exact local settings file counts as nothing in an empty folder",
+      "status": "done",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 5,
+      "detail_file": ".harness/tasks/T-557.json",
+      "artifacts": [],
+      "handoff": {
+        "to_role": "verifier",
+        "from": "main",
+        "note": "Expected: a folder that holds .claude/private/settings.local.json, or a folder named like a system leftover with files inside, is treated as a folder with files: no repository, the file stays as it was. Actual: _held_nothing accepts only .claude/settings.local.json at that exact place, and the leftovers only as plain files; two new tests in test_migrate_git.py (class Leftovers) fail on the code of commit 9c59f83 and pass now; 157 install tests pass. Replay: /usr/bin/python3 -m pytest -q .harness/tests/test_migrate_git.py .harness/tests/test_migrate_next_steps.py .harness/tests/test_claude_plugin.py",
+        "ts": "2027-01-01T22:21:48Z"
+      },
+      "created_at": "2027-01-01T22:20:54Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/migrate_project.py",
+        ".harness/tests/test_migrate_git.py"
+      ],
+      "first_verdict": {
+        "outcome": "approved",
+        "ts": "2027-01-01T22:23:14Z"
+      },
+      "completed_at": "2027-01-01T22:23:14Z",
+      "completed_by": "verifier-t557"
+    },
+    "T-558": {
+      "epic": "front-door",
+      "title": "Two small faults of the tools: add-task keeps only the last --depends-on, and a plain file named .claude stops the install",
+      "status": "open",
+      "role": "worker",
+      "engine": "any",
+      "depends_on": [],
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "priority": 7,
+      "detail_file": ".harness/tasks/T-558.json",
+      "artifacts": [],
+      "handoff": null,
+      "created_at": "2027-01-01T22:23:39Z",
+      "created_by": "main",
+      "files": [
+        ".harness/bin/blackboard.py",
+        ".harness/bin/migrate_project.py"
+      ]
     }
   }
 }

@@ -4,5 +4,16 @@
   "description": "Operator ruling 2026-12-30, card E. Expected: the Space serves the files of main byte for byte; the repository has description, link, topics and release v6.0.0; the operator's web page is live with the two corrected sentences; a different agent, starting from the public links only, installs the harness and finds nothing false on any page.",
   "acceptance_criteria": [],
   "context_files": [],
-  "notes": []
+  "notes": [
+    {
+      "ts": "2026-12-30T10:15:37Z",
+      "agent": "main",
+      "note": "Live since 2026-12-30: PR #9 merged (924b2c9), release v6.0.0, the public page and the personal page. Five readers used the public links only: nothing broken, 11 details confirmed. 9 are corrected in local commits b4d57d1 and 93c8374 and in one commit of the personal page, each approved by a different agent (T-550, T-551); 2 stay as they are on purpose. Waits for the operator: the corrections need a new yes, because the ruling of 2026-12-30 covers the first publication only."
+    },
+    {
+      "ts": "2026-12-30T10:18:37Z",
+      "agent": "main",
+      "note": "To be exact: the five readers in the last note, and in T-550, were AI agents that played newcomers. No outside person has reported a first run yet."
+    }
+  ]
 }

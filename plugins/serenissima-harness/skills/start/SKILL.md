@@ -35,14 +35,19 @@ Check whether `.harness/bin/blackboard.py` exists in the project (the folder Cla
      files, keep a local log of what your agents run, and refuse commands that destroy work, such as `rm -rf`,
      `git reset --hard` or a force push. If the project has its own settings file, yours stays as it is and the
      hooks stay off until you add them by hand."
+   - If the preview says it would make a local git repository: "The folder is empty, so it also starts a local git
+     repository with one first commit that holds only what the install adds, so your project has a history from the start.
+     Nothing is sent anywhere." If the preview says the folder has files and no git, no repository is made: ask
+     the user once, in your first report, whether to make one, and go on without waiting.
 3. Bring it:
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bring_harness.py" .`
-   If it prints an error (no git, no network), show the error to the user in plain words and stop.
-4. Remember two things for your last message. Whether the hooks are on: in Claude Code 2.1.257 or newer they
+   If it prints an error (for example no network), show it to the user in plain words and stop. A missing git repository is not an error.
+4. Remember these things for your last message. Whether the hooks are on: in Claude Code 2.1.257 or newer they
    work from this same session, and in an older one from the next time it opens here. Nobody has to reopen
-   anything to go on. And if the summary says the project's own `.claude/settings.json` was kept, the hooks
+   anything to go on. If the summary says the project's own `.claude/settings.json` was kept, the hooks
    are not on: repeat the one line that says how to add them. If the summary names a file it could not write,
-   say which file and why.
+   say which file and why. If the summary says a local git repository was made, say it in one line; there is
+   nothing to ask. If it says the repository or the first commit failed, say that in one line, with the reason.
 
 ## 3. Do the goal
 
@@ -55,11 +60,13 @@ Build in this project's own files; do not publish anything anywhere else.
   try the likeliest way to break it. Do not say the job is done before that agent has answered.
 - **A larger job** (two or more parts in different files, each more than a sitting, or work that outlives this
   session): read `USAGE.md`, then split it onto the board with `python3 .harness/bin/blackboard.py`. The agent
-  that did the work never approves it; a different agent does.
+  that did the work never approves it; a different agent does. Run at most 4 agents at the same time. When the
+  user asks for heavy use or for more agents, go up to 15 and do not ask first. Above 15, ask.
 
 ## 4. Your last message
 
 Three lines: what works, what is missing, how to start it. Then, if you brought the harness in during this run,
 one more line, always: what the hooks do (they keep agents off each other's files and refuse commands that
 destroy work) and whether they are on now, as the summary says. Never ask the user to reopen anything. Add the
-settings.json line from step 2 when it applies.
+settings.json line from step 2 when it applies. If the summary said the folder has files and no git, the
+question about a local repository goes in this message if you have not asked it yet.

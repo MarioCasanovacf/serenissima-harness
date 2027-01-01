@@ -23,7 +23,7 @@ Four tasks, done in 2 minutes and 15 seconds.
 
 - `events.jsonl`: what the board recorded, with the agent, the task and the time. Session ids and folder names were taken out.
 - `board.json`: the four tasks, with every note that the agents wrote.
-- `splitbill/`: the finished project, as the agents left it. From inside it, `python3 -m unittest discover -s tests` runs its 24 tests and `python3 cli.py example.csv` runs the example.
+- `splitbill/`: the finished project, as the agents left it. Enter it first (`cd splitbill`). Then `python3 -m unittest discover -s tests` runs its 24 tests, and `python3 cli.py example.csv` runs the example.
 - `build_run.py` draws the picture from the two records.
 
 ## Limits
