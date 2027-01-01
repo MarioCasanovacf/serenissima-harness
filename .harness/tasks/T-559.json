@@ -1,0 +1,8 @@
+{
+  "id": "T-559",
+  "title": "The install tells an agent how to see that the hooks are on, not to guess it from a version number",
+  "description": "Found on 2027-01-01 in a real first run from the public address, in an empty folder. The hooks were on (three lines in .harness/logs/transcript.jsonl of that same session), but the agent told the user that they were off and advised a new session. It compared 2.1.257 with what 'claude --version' printed (2.1.245): the command in PATH was another copy, older than the one that ran the session, as happens with the editor extension. Expected: the texts say to look at the log after one command, and that the version in PATH can be another copy; no text advises to reopen.",
+  "acceptance_criteria": [],
+  "context_files": [],
+  "notes": []
+}

@@ -14,6 +14,16 @@
       "ts": "2026-12-30T10:18:37Z",
       "agent": "main",
       "note": "To be exact: the five readers in the last note, and in T-550, were AI agents that played newcomers. No outside person has reported a first run yet."
+    },
+    {
+      "ts": "2027-01-01T22:35:33Z",
+      "agent": "main",
+      "note": "HANDOFF -> verifier: The pages, the release and the web page are live and were looked at again on 2027-01-01, after the corrections of T-550, T-551, T-552, T-553, T-555, T-556 and T-557. To check: start from the public links only, install the harness in an empty folder and in a folder with files, and find nothing false on any page."
+    },
+    {
+      "ts": "2027-01-01T22:37:02Z",
+      "agent": "verifier-t554",
+      "note": "VERIFIED by fresh clone of public main (fb85176): empty folder and folder with only .claude/settings.local.json each got one first commit without that file; folder with one own file and folder with only .claude/private/settings.local.json got no repository and the text said so; board round refused self-approval and accepted another agent; Space files equal hf-space/ of main (9 of 9 hashes); v6.0.0 notes line correct; both web pages return 200. Small notes: the served page carries 101 extra bytes injected by the host; the July case study still says nine Python CLIs. Remaining step: records pull request for git log origin/main..HEAD."
     }
   ]
 }
